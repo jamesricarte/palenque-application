@@ -4,7 +4,8 @@ import {
     TextInputInstance,
     TextInputKeyPressEvent,
 } from "react-native";
-import axios from "axios";
+import { supabaseFunctions } from "@/src/config/supabaseFunctions";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 import { useLocalSearchParams } from "expo-router";
 
@@ -77,18 +78,11 @@ export function useVerifyNumber() {
         try {
             setLoading(true);
 
-            const response = await axios.post(
-                "https://bprcrthwboowrexrvplu.supabase.co/functions/v1/verify-otp",
+            const response = await supabaseFunctions.post(
+                "verify-otp",
                 {
                     phone,
                     otp,
-                },
-                {
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization:
-                            `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
-                    },
                 },
             );
 
@@ -102,10 +96,8 @@ export function useVerifyNumber() {
                     throw new Error("User already exists.");
                 }
             }
-        } catch (error: any) {
-            const message = error?.response?.data?.error ||
-                error?.response?.data || error?.message ||
-                "Unknown error";
+        } catch (error: unknown) {
+            const message = getErrorMessage(error);
 
             setError(message);
             console.error(message);
@@ -119,27 +111,18 @@ export function useVerifyNumber() {
             setError("");
             setLoading(true);
 
-            const response = await axios.post(
-                "https://bprcrthwboowrexrvplu.supabase.co/functions/v1/generate-otp",
+            const response = await supabaseFunctions.post(
+                "generate-otp",
                 {
                     phone,
-                },
-                {
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization:
-                            `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
-                    },
                 },
             );
 
             if (response.data.success) {
                 setResendTimeout(60);
             }
-        } catch (error: any) {
-            const message = error?.response?.data?.error ||
-                error?.response?.data || error?.message ||
-                "Unknown error";
+        } catch (error: unknown) {
+            const message = getErrorMessage(error);
 
             setError(message);
             console.error(message);

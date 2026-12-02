@@ -2,6 +2,7 @@ import "react-native-url-polyfill";
 import { createClient } from "@supabase/supabase-js";
 import * as SecureStorage from "expo-secure-store";
 import { Platform } from "react-native";
+import { supabaseConfig } from "@/src/config/supabaseConfig";
 
 export const ExpoSecureStorageAdapter = {
   getItem: (key: string) => SecureStorage.getItemAsync(key),
@@ -11,8 +12,8 @@ export const ExpoSecureStorageAdapter = {
 };
 
 export const supabase = createClient(
-  process.env.EXPO_PUBLIC_SUPABASE_URL!,
-  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+  supabaseConfig.url,
+  supabaseConfig.publishableKey,
   {
     auth: {
       storage: Platform.OS === "web" ? undefined : ExpoSecureStorageAdapter,

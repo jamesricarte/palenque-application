@@ -1,5 +1,6 @@
 import { useState } from "react";
-import axios from "axios";
+import { supabaseFunctions } from "@/src/config/supabaseFunctions";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 import { router } from "expo-router";
 import { supabase } from "@/src/config/supabaseClient";
 
@@ -64,17 +65,10 @@ export function useRegister() {
                 throw new Error("User already existed.");
             }
 
-            const response = await axios.post(
-                "https://bprcrthwboowrexrvplu.supabase.co/functions/v1/generate-otp",
+            const response = await supabaseFunctions.post(
+                "generate-otp",
                 {
                     phone: fullPhone,
-                },
-                {
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization:
-                            `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY}`,
-                    },
                 },
             );
 
@@ -84,10 +78,8 @@ export function useRegister() {
                     params: { phone: response.data.phone },
                 });
             }
-        } catch (error: any) {
-            const message = error?.response?.data?.error ||
-                error?.response?.data || error?.message ||
-                "Unknown error";
+        } catch (error: unknown) {
+            const message = getErrorMessage(error);
 
             setError(message);
             console.error(message);
