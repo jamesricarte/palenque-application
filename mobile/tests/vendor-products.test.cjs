@@ -55,9 +55,9 @@ const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]).toString(
 const originalPath = "product-images/vendor-10/original.png";
 const fields = {
   name: "Fresh tuna",
-  category: "Seafood",
+  category: 6,
   price: 190.5,
-  unit: "kg",
+  unit: 1,
   stock: 8,
   status: "active",
 };
@@ -93,8 +93,8 @@ const createBackend = () => {
         { id: 11, user_id: "foreign", vendor_status: "approved" },
         { id: 12, user_id: "inactive", vendor_status: "approved" },
       ],
-      categories: [{ name: "Seafood" }, { name: "Vegetables" }],
-      units: [{ name: "kg" }, { name: "pc" }],
+      categories: [{ id: 6, name: "Seafood" }, { id: 8, name: "Vegetables" }],
+      units: [{ id: 1, name: "kg" }, { id: 2, name: "pc" }],
       cart_items: [
         { id: 1, product_id: 1 },
         { id: 2, product_id: 2 },
@@ -122,6 +122,7 @@ const createBackend = () => {
     },
     from(table) {
       let operation = "select";
+      let selectedColumns = "";
       let values;
       let head = false;
       let singular = false;
@@ -129,6 +130,7 @@ const createBackend = () => {
       const filters = [];
       const query = {
         select(columns, options) {
+          selectedColumns = columns;
           head = options?.head ?? false;
           return query;
         },
@@ -203,6 +205,17 @@ const createBackend = () => {
           const count = rows.length;
 
           if (range) rows = rows.slice(range[0], range[1] + 1);
+          if (table === "products") {
+            rows = rows.map((row) => ({
+              ...row,
+              ...(selectedColumns.includes("categories(name)")
+                ? { categories: state.tables.categories.find((category) => category.id === row.category) ?? null }
+                : {}),
+              ...(selectedColumns.includes("units(name)")
+                ? { units: state.tables.units.find((unit) => unit.id === row.unit) ?? null }
+                : {}),
+            }));
+          }
           const data = head
             ? null
             : singular
@@ -317,7 +330,7 @@ test("owner list pagination and category filtering hide deleted records and prov
   const original = backend.state.tables.products[0];
 
   backend.state.tables.products.push(
-    { ...original, id: 3, category: "Vegetables" },
+    { ...original, id: 3, category: 8 },
     { ...original, id: 4, status: "deleted" },
   );
   const page = await backend.request("GET", undefined, "?limit=1");
@@ -327,15 +340,15 @@ test("owner list pagination and category filtering hide deleted records and prov
   const category = await backend.request(
     "GET",
     undefined,
-    "?category=Vegetables",
+    "?category=8",
   );
 
   assert.deepEqual(
     category.data.products.map((product) => product.id),
     [3],
   );
-  assert.deepEqual(category.data.categories, ["Seafood", "Vegetables"]);
-  assert.deepEqual(category.data.units, ["kg", "pc"]);
+  assert.deepEqual(category.data.categories, [{ id: 6, name: "Seafood" }, { id: 8, name: "Vegetables" }]);
+  assert.deepEqual(category.data.units, [{ id: 1, name: "kg" }, { id: 2, name: "pc" }]);
   assert.equal(
     (await backend.request("GET", undefined, "?category=Imaginary")).status,
     400,
@@ -353,8 +366,16 @@ test("owner list pagination and category filtering hide deleted records and prov
 test("invalid edits and forged fields never mutate products or storage", async () => {
   const invalidFields = [
     { name: " " },
-    { category: "Unknown" },
-    { unit: "invalid" },
+    { category: "Seafood" },
+    { category: "6" },
+    { category: 99 },
+    { category: 0 },
+    { category: 6.5 },
+    { unit: "kg" },
+    { unit: "1" },
+    { unit: 99 },
+    { unit: 0 },
+    { unit: 1.5 },
     { price: -1 },
     { price: 1.234 },
     { stock: -1 },
@@ -628,5 +649,42 @@ test("status-only availability preserves current stock, price, details, and imag
     (await backend.request("PATCH", { productId: 2, status: "disabled" }))
       .status,
     404,
+  );
+});
+
+
+test("numeric category and unit references stay stable when display names change", async () => {
+  const backend = createBackend();
+
+  backend.state.tables.categories[0].name = "Fresh Seafood";
+  backend.state.tables.units[0].name = "kilogram";
+  const detail = await backend.request("GET", undefined, "?productId=1");
+
+  assert.equal(detail.status, 200);
+  assert.equal(detail.data.product.category, 6);
+  assert.equal(detail.data.product.unit, 1);
+  assert.equal(detail.data.product.category_name, "Fresh Seafood");
+  assert.equal(detail.data.product.unit_name, "kilogram");
+  const updated = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    category: 8,
+    unit: 2,
+  });
+
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.product.category, 8);
+  assert.equal(updated.data.product.unit, 2);
+  assert.equal(updated.data.product.category_name, "Vegetables");
+  assert.equal(updated.data.product.unit_name, "pc");
+  assert.equal(backend.state.tables.products[0].category, 8);
+  assert.equal(backend.state.tables.products[0].unit, 2);
+  assert.equal(
+    (await backend.request("GET", undefined, "?category=Seafood")).status,
+    400,
+  );
+  assert.equal(
+    (await backend.request("GET", undefined, "?category=99")).status,
+    400,
   );
 });

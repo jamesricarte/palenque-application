@@ -38,8 +38,8 @@ const loadModule = (filename, mocks, globals = {}) => {
 const input = {
   productId: 1,
   name: "Tuna",
-  category: "Seafood",
-  unit: "kg",
+  category: 5,
+  unit: 1,
   price: 190,
   stock: 2,
   status: "active",
@@ -116,13 +116,13 @@ test("vendor API sends the current authenticated bearer token and preserves serv
       data: {
         products: [product],
         hasMore: false,
-        categories: ["Seafood"],
-        units: ["kg"],
+        categories: [{ id: 5, name: "Seafood" }],
+        units: [{ id: 1, name: "kg" }],
       },
     },
   ]);
   const result = await client.api.listVendorProducts({
-    category: "Seafood",
+    category: 5,
     offset: 20,
     limit: 10,
   });
@@ -132,7 +132,7 @@ test("vendor API sends the current authenticated bearer token and preserves serv
     client.requests[0].headers.Authorization,
     "Bearer authenticated-token",
   );
-  assert.equal(client.requests[0].params.category, "Seafood");
+  assert.equal(client.requests[0].params.category, 5);
   assert.equal(client.requests[0].params.offset, 20);
   assert.equal(client.requests[0].params.limit, 10);
 });
@@ -338,8 +338,8 @@ test("all product responses rebuild image URLs from configured client storage in
     {
       data: {
         product: internalProduct,
-        categories: ["Seafood"],
-        units: ["kg"],
+        categories: [{ id: 5, name: "Seafood" }],
+        units: [{ id: 1, name: "kg" }],
       },
     },
     {
@@ -349,8 +349,8 @@ test("all product responses rebuild image URLs from configured client storage in
           { ...spoofedProduct, id: 2, image_path: null },
         ],
         hasMore: false,
-        categories: ["Seafood"],
-        units: ["kg"],
+        categories: [{ id: 5, name: "Seafood" }],
+        units: [{ id: 1, name: "kg" }],
       },
     },
     { data: { product: internalProduct } },
@@ -379,7 +379,7 @@ test("all product responses rebuild image URLs from configured client storage in
     assert.equal(responseProduct.image_path, product.image_path);
   }
   assert.equal(list.products[1].imageUrl, null);
-  assert.equal(detail.categories[0], "Seafood");
+  assert.equal(detail.categories[0].name, "Seafood");
   assert.equal(list.hasMore, false);
   assert.equal(internalProduct.imageUrl.startsWith("http://kong:8000"), true);
   assert.equal(

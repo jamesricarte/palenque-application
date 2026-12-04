@@ -98,7 +98,7 @@ Deno.serve(async (request) => {
         const { data, error } = await supabaseAdmin
           .from("products")
           .select(
-            "id, category, vendor_id, vendors!inner(id, description, market_id, vendor_status, users!inner(first_name, last_name, profile_image_path))",
+            "id, categories(name), vendor_id, vendors!inner(id, description, market_id, vendor_status, users!inner(first_name, last_name, profile_image_path))",
           )
           .in("vendor_id", batchIds)
           .eq("status", "active")
@@ -117,7 +117,7 @@ Deno.serve(async (request) => {
             firstName: product.vendors.users.first_name,
             lastName: product.vendors.users.last_name,
             imagePath: product.vendors.users.profile_image_path,
-            category: product.category,
+            category: product.categories?.name ?? "Others",
             marketId: product.vendors.market_id,
           });
         });

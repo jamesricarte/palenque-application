@@ -195,9 +195,9 @@ export const usePublicMarketDetails = () => {
             .select(
               `id,
               name,
-              category,
+              categories(name),
               price,
-              unit,
+              units(name),
               image_path,
               vendors!inner (
                 market_id,
@@ -239,9 +239,9 @@ export const usePublicMarketDetails = () => {
               vendorName: `${firstName} ${lastName}`.trim(),
               vendorInitials: getInitials(firstName, lastName),
               vendorAvatar,
-              price: `₱ ${Number(product.price ?? 0).toFixed(2)}/${product.unit ?? "unit"}`,
+              price: `₱ ${Number(product.price ?? 0).toFixed(2)}/${product.units?.name ?? "unit"}`,
               image,
-              tag: product.category ?? "Others",
+              tag: product.categories?.name ?? "Others",
             };
           }),
         );

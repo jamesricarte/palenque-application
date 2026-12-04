@@ -9,7 +9,7 @@ const typescript = require("typescript");
 const projectRoot = path.resolve(__dirname, "..");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const loadModule = (relativePath, mocks = {}) => {
+const loadModule = (relativePath, mocks = {}, globals = {}) => {
   const loaded = { exports: {} };
   const source = typescript.transpileModule(
     fs.readFileSync(path.join(projectRoot, relativePath), "utf8"),
@@ -25,6 +25,7 @@ const loadModule = (relativePath, mocks = {}) => {
     exports: loaded.exports,
     console,
     atob,
+    ...globals,
     require(moduleName) {
       return Object.hasOwn(mocks, moduleName)
         ? mocks[moduleName]
@@ -41,9 +42,11 @@ const product = {
   id: 21,
   vendor_id: 3,
   name: "Fresh tuna",
-  category: "Seafood",
+  category: 5,
+  category_name: "Seafood",
   price: 190,
-  unit: "500g",
+  unit: 2,
+  unit_name: "500g",
   stock: 7,
   status: "active",
   image_path: "product-images/vendor-3/original.jpg",
@@ -117,8 +120,8 @@ const mountEdit = async ({ update, permission = true } = {}) => {
       "@/src/features/app/vendor-products/api": {
         getVendorProduct: async () => ({
           product: { ...product },
-          categories: ["Seafood", "Meat"],
-          units: ["500g", "1kg"],
+          categories: [{ id: 5, name: "Seafood" }, { id: 3, name: "Meat" }],
+          units: [{ id: 2, name: "500g" }, { id: 1, name: "1kg" }],
         }),
         updateVendorProduct: async (input) => {
           calls.push(input);
@@ -293,7 +296,7 @@ test("list availability sends only ID and status and adopts current server inven
       "@/src/features/app/vendor-products/api": {
         listVendorProducts: async () => ({
           products: [{ ...product }],
-          categories: ["Seafood"],
+          categories: [{ id: 5, name: "Seafood" }],
           hasMore: false,
         }),
         setVendorProductAvailability: async (...argumentsList) => {
@@ -313,4 +316,158 @@ test("list availability sends only ID and status and adopts current server inven
   assert.equal(list.value.products[0].stock, 2);
   assert.equal(list.value.products[0].price, 230);
   await list.unmount();
+});
+
+test("category and unit edits validate IDs and submit numeric references while retaining labels", async () => {
+  const edit = await mountEdit();
+  assert.equal(edit.mounted.value.form.category, 5);
+  assert.equal(edit.mounted.value.form.unit, 2);
+  assert.equal(edit.mounted.value.categories[0].name, "Seafood");
+  assert.match(helpers.formatProductPrice(product), /\/500g$/);
+
+  await renderer.act(async () => {
+    edit.mounted.value.handleSelectCategory({ id: 999, name: "Seafood" });
+  });
+  assert.equal(edit.mounted.value.canSave, false);
+  await renderer.act(async () => {
+    edit.mounted.value.handleSelectCategory({ id: 3, name: "Meat" });
+    edit.mounted.value.handleSelectUnit({ id: 1, name: "1kg" });
+  });
+  assert.equal(edit.mounted.value.canSave, true);
+  await renderer.act(async () => edit.mounted.value.handleSave());
+  assert.equal(edit.calls[0].category, 3);
+  assert.equal(edit.calls[0].unit, 1);
+  await edit.mounted.unmount();
+});
+
+test("product details resolve lookup names and preserve readable checkout snapshots", async () => {
+  const navigations = [];
+  const selections = [];
+  const rows = {
+    products: {
+      ...product,
+      categories: { name: "Seafood" },
+      units: { name: "500g" },
+    },
+    vendors: { id: 3, user_id: "vendor" },
+    users: { first_name: "Maria", last_name: "Nena", profile_image_path: null },
+  };
+  const supabase = {
+    from(table) {
+      const query = {};
+      query.select = (selection) => {
+        selections.push({ table, selection });
+        return query;
+      };
+      query.eq = () => query;
+      query.maybeSingle = async () => ({ data: rows[table], error: null });
+      return query;
+    },
+    storage: {
+      from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "https://image.test/product.jpg" } }) }),
+    },
+  };
+  const loaded = loadModule("src/features/app/products/useProductDetails.ts", {
+    "@/src/config/supabaseClient": { supabase },
+    "@/src/hooks/useAuth": { useAuth: () => auth },
+    "@/src/utils/getInitials": { getInitials: () => "MN" },
+    "expo-router": {
+      useLocalSearchParams: () => ({ productId: "21" }),
+      router: { push: (route) => navigations.push(route) },
+    },
+    "react-native": { Alert: { alert: (...argumentsList) => assert.fail(argumentsList.join(" ")) } },
+  });
+  const mounted = await mountHook(() => loaded.useProductDetails(() => {}));
+  assert.equal(mounted.value.product.category, "Seafood");
+  assert.equal(mounted.value.product.unit, "500g");
+  assert.equal(mounted.value.product.price, "₱ 190/500g");
+  assert.match(selections[0].selection, /categories\(name\).*units\(name\)/);
+  await renderer.act(async () => mounted.value.openQuantityModal("buy"));
+  await renderer.act(async () => mounted.value.handleConfirmQuantityAction());
+  const snapshot = JSON.parse(navigations[0].params.selectedItems)[0];
+  assert.equal(snapshot.category, "Seafood");
+  assert.equal(snapshot.unit, "500g");
+  await mounted.unmount();
+});
+
+test("category fallback queries use numeric references and display joined lookup names", async () => {
+  const filters = [];
+  const rows = {
+    categories: { id: 5, name: "Seafood", image_path: "category-images/5/5.png" },
+    products: [{ ...product, categories: { name: "Seafood" }, units: { name: "500g" }, vendors: { users: { first_name: "Maria", last_name: "Nena" } } }],
+    vendors: [],
+  };
+  const supabase = {
+    from(table) {
+      const query = {};
+      ["select", "gt", "limit", "maybeSingle", "in"].forEach((method) => {
+        query[method] = () => query;
+      });
+      query.eq = (column, value) => {
+        filters.push({ table, column, value });
+        return query;
+      };
+      query.then = (resolve, reject) => Promise.resolve({ data: rows[table], error: null }).then(resolve, reject);
+      return query;
+    },
+    rpc: async () => ({ data: null, error: { message: "rank unavailable" } }),
+    storage: { from: () => ({ getPublicUrl: (imagePath) => ({ data: { publicUrl: imagePath } }) }) },
+  };
+  const loaded = loadModule("src/features/app/categories/useCategoryDetails.ts", {
+    "@/src/config/supabaseClient": { supabase },
+    "@/src/utils/getInitials": { getInitials: () => "MN" },
+    "expo-router": { useLocalSearchParams: () => ({ categoryName: "Seafood" }), router: {} },
+  });
+  const mounted = await mountHook(loaded.useCategoryDetails);
+  const categoryFilters = filters.filter((filter) => filter.table === "products" && filter.column === "category");
+  assert.equal(categoryFilters.length, 2);
+  assert.equal(categoryFilters.every((filter) => filter.value === 5), true);
+  assert.equal(mounted.value.bannerImage, "category-images/5/5.png");
+  assert.equal(mounted.value.topProducts[0].tag, "Seafood");
+  assert.equal(mounted.value.topProducts[0].price, "₱ 190.00/500g");
+  await mounted.unmount();
+});
+
+test("adding a product loads live lookup choices and writes their numeric IDs", async () => {
+  const writes = [];
+  const alerts = [];
+  const rows = { categories: [{ id: 7, name: "Rice & Grains" }], units: [{ id: 9, name: "sack" }] };
+  const supabase = {
+    from(table) {
+      const query = {};
+      ["select", "order", "limit"].forEach((method) => { query[method] = () => query; });
+      query.insert = async (input) => { writes.push(input); return { error: null }; };
+      query.then = (resolve, reject) => Promise.resolve({ data: rows[table], error: null }).then(resolve, reject);
+      return query;
+    },
+    storage: { from: () => ({ upload: async () => ({ error: null }) }) },
+  };
+  const loaded = loadModule("src/features/app/products/useAddProduct.ts", {
+    "@/src/config/supabaseClient": { supabase },
+    "@/src/hooks/useAuth": { useAuth: () => ({ vendorData: { id: 3 } }) },
+    "expo-router": { router: { canGoBack: () => false } },
+    "react-native": { Alert: { alert: (...argumentsList) => alerts.push(argumentsList) } },
+    "expo-image-picker": {
+      requestMediaLibraryPermissionsAsync: async () => ({ granted: true }),
+      launchImageLibraryAsync: async () => ({ canceled: false, assets: [{ uri: "file:///rice.jpg" }] }),
+    },
+  }, { fetch: async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }) });
+  const mounted = await mountHook(loaded.useAddProduct);
+  assert.equal(mounted.value.loadingOptions, false);
+  await renderer.act(async () => {
+    mounted.value.handleSelectCategory();
+    mounted.value.handleSelectUnit();
+    mounted.value.setProductName("Rice");
+    mounted.value.setPrice("450");
+    await mounted.value.handleSelectImage();
+  });
+  assert.equal(mounted.value.category, "Rice & Grains");
+  assert.equal(mounted.value.unit, "sack");
+  await renderer.act(async () => mounted.value.handleSaveProduct());
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].category, 7);
+  assert.equal(writes[0].unit, 9);
+  assert.equal(mounted.value.category, "");
+  assert.equal(mounted.value.unit, "");
+  await mounted.unmount();
 });

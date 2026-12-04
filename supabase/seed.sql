@@ -188,17 +188,20 @@ INSERT INTO "public"."address_types" ("id", "code", "display_name", "applicable_
 -- Data for Name: categories; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO "public"."categories" ("name", "image_path") VALUES
-	('Others', NULL),
-	('Fruits', 'category-images/Fruits.png'),
-	('Meat', 'category-images/Meat.png'),
-	('Poultry', 'category-images/Poultry.png'),
-	('Seafood', 'category-images/Seafood.png'),
-	('Eggs', 'category-images/Eggs.png'),
-	('Rice & Grains', 'category-images/Rice_&_Grains.png'),
-	('Spices', 'category-images/Spices.png'),
-	('Vegetables', 'category-images/Vegetables.png')
+INSERT INTO "public"."categories" ("id", "name", "image_path") VALUES
+	(4, 'Others', NULL),
+	(2, 'Fruits', 'category-images/2/2.png'),
+	(3, 'Meat', 'category-images/3/3.png'),
+	(5, 'Poultry', 'category-images/5/5.png'),
+	(7, 'Seafood', 'category-images/7/7.png'),
+	(1, 'Eggs', 'category-images/1/1.png'),
+	(6, 'Rice & Grains', 'category-images/6/6.png'),
+	(8, 'Spices', 'category-images/8/8.png'),
+	(9, 'Vegetables', 'category-images/9/9.png')
 ON CONFLICT (name) DO UPDATE SET image_path = EXCLUDED.image_path;
+
+SELECT setval(pg_get_serial_sequence('public.categories', 'id'), greatest(max(id), 9))
+FROM public.categories;
 
 
 --
@@ -206,20 +209,23 @@ ON CONFLICT (name) DO UPDATE SET image_path = EXCLUDED.image_path;
 --
 
 INSERT INTO "public"."markets" ("id", "name", "coordinates", "status", "created_at", "updated_at", "image_path") VALUES
-	(1, 'Legazpi City', '{"latitude": 13.14681, "longitude": 123.75033}', 'open', '2026-03-17 15:00:13', '2026-03-17 15:00:17', 'market-images/1/legazpi.jpg'),
-	(2, 'New Albay', '{"latitude":13.139,"longitude":123.743}', 'open', '2026-03-17 15:03:53', '2026-03-17 15:03:54', 'market-images/2/new_albay.jpg'),
-	(3, 'Daraga', '{"latitude": 13.1502, "longitude": 123.7142}', 'open', '2026-03-17 15:09:09', '2026-03-17 15:09:12', 'market-images/3/daraga.jpg');
+	(1, 'Legazpi City', '{"latitude": 13.14681, "longitude": 123.75033}', 'open', '2026-03-17 15:00:13', '2026-03-17 15:00:17', 'market-images/1/1.jpg'),
+	(2, 'New Albay', '{"latitude":13.139,"longitude":123.743}', 'open', '2026-03-17 15:03:53', '2026-03-17 15:03:54', 'market-images/2/2.jpg'),
+	(3, 'Daraga', '{"latitude": 13.1502, "longitude": 123.7142}', 'open', '2026-03-17 15:09:09', '2026-03-17 15:09:12', 'market-images/3/3.jpg');
 
 
 --
 -- Data for Name: units; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO "public"."units" ("name") VALUES
-	('1kg'),
-	('500g'),
-	('1pc'),
-	('1 bundle');
+INSERT INTO "public"."units" ("id", "name") VALUES
+	(2, '1kg'),
+	(4, '500g'),
+	(3, '1pc'),
+	(1, '1 bundle');
+
+SELECT setval(pg_get_serial_sequence('public.units', 'id'), greatest(max(id), 4))
+FROM public.units;
 
 
 --

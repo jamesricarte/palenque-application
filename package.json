@@ -1,6 +1,8 @@
 {
   "scripts": {
-    "storage:restore": "node ./server/scripts/restore-local-storage.mjs"
+    "storage:restore": "node ./server/scripts/restore-local-storage.mjs",
+    "storage:migrate-categories": "node ./server/scripts/migrate-category-storage.mjs",
+    "storage:migrate-markets": "node ./server/scripts/migrate-market-storage.mjs"
   },
   "devDependencies": {
     "supabase": "^2.76.10"

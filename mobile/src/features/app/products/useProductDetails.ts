@@ -45,7 +45,7 @@ export const useProductDetails = (fetchCartCount: () => void) => {
 
             const { data: productData, error: productError } = await supabase
                 .from("products")
-                .select()
+                .select("*, categories(name), units(name)")
                 .eq("id", productId)
                 .eq("status", "active")
                 .maybeSingle();
@@ -107,11 +107,11 @@ export const useProductDetails = (fetchCartCount: () => void) => {
             setProduct({
                 id: String(productData.id),
                 name: productData.name,
-                category: productData.category,
-                price: `₱ ${productData.price}/${productData.unit}`,
+                category: productData.categories?.name ?? "Others",
+                price: `₱ ${productData.price}/${productData.units?.name ?? "unit"}`,
                 priceValue: Number(productData.price),
                 stock: Number(productData.stock ?? 0),
-                unit: productData.unit,
+                unit: productData.units?.name ?? "unit",
                 image: imageData.publicUrl,
                 vendorId: vendorInfo.id,
                 vendorName: `${vendorInfo.firstName} ${vendorInfo.lastName}`,

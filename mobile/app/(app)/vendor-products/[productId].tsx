@@ -93,7 +93,7 @@ const VendorProductDetailsScreen = () => {
                 <View className="flex-row justify-between gap-4">
                   <Text className="font-sans text-sm text-muted">Category</Text>
                   <Text className="flex-1 text-right font-medium text-sm text-ink">
-                    {details.product.category}
+                    {details.product.category_name}
                   </Text>
                 </View>
                 <View className="flex-row justify-between gap-4">
@@ -105,13 +105,13 @@ const VendorProductDetailsScreen = () => {
                 <View className="flex-row justify-between gap-4">
                   <Text className="font-sans text-sm text-muted">Unit</Text>
                   <Text className="flex-1 text-right font-medium text-sm text-ink">
-                    {details.product.unit}
+                    {details.product.unit_name}
                   </Text>
                 </View>
                 <View className="flex-row justify-between gap-4">
                   <Text className="font-sans text-sm text-muted">Stock</Text>
                   <Text className="flex-1 text-right font-medium text-sm text-ink">
-                    {details.product.stock} {details.product.unit}
+                    {details.product.stock} {details.product.unit_name}
                   </Text>
                 </View>
                 <View className="flex-row justify-between gap-4">

@@ -85,9 +85,9 @@ export const useCart = () => {
                         products (
                             id,
                             name,
-                            category,
+                            categories(name),
                             stock,
-                            unit,
+                            units(name),
                             image_path,
                             vendor_id,
                             vendors (
@@ -162,7 +162,7 @@ export const useCart = () => {
                         id: String(item.id),
                         productId: String(product.id ?? item.product_id),
                         name: product.name,
-                        category: product.category,
+                        category: getSingleRelation(product.categories)?.name ?? "Others",
                         quantity,
                         stock,
                         price: `₱ ${unitPrice.toFixed(2)}`,
@@ -170,8 +170,8 @@ export const useCart = () => {
                         subtotal: `₱ ${subtotalValue.toFixed(2)}`,
                         subtotalValue,
                         image: productImageUrl,
-                        unit: product.unit,
-                        unitLabel: `Per ${product.unit}`,
+                        unit: getSingleRelation(product.units)?.name ?? "unit",
+                        unitLabel: `Per ${getSingleRelation(product.units)?.name ?? "unit"}`,
                         isSelected: selectedItemIds.current.has(
                             String(item.id),
                         ),

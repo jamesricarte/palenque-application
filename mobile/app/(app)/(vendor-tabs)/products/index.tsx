@@ -50,23 +50,25 @@ const MyProductsScreen = () => {
             showsHorizontalScrollIndicator={false}
             contentContainerClassName="gap-2"
           >
-            {["all", ...products.categories].map((category) => (
+            {[{ id: "all" as const, name: "All" }, ...products.categories].map(
+              (category) => (
               <Pressable
-                key={category}
-                onPress={() => products.handleSelectCategory(category)}
+                key={category.id}
+                onPress={() => products.handleSelectCategory(category.id)}
                 accessibilityRole="button"
                 accessibilityState={{
-                  selected: products.selectedCategory === category,
+                  selected: products.selectedCategory === category.id,
                 }}
-                className={`px-4 py-2 rounded-lg border ${products.selectedCategory === category ? "bg-primary-500 border-primary-500" : "bg-white border-white-600"}`}
+                className={`px-4 py-2 rounded-lg border ${products.selectedCategory === category.id ? "bg-primary-500 border-primary-500" : "bg-white border-white-600"}`}
               >
                 <Text
-                  className={`font-sans text-sm ${products.selectedCategory === category ? "text-white" : "text-brandBlack-500"}`}
+                  className={`font-sans text-sm ${products.selectedCategory === category.id ? "text-white" : "text-brandBlack-500"}`}
                 >
-                  {category === "all" ? "All" : category}
+                  {category.name}
                 </Text>
               </Pressable>
-            ))}
+              ),
+            )}
           </ScrollView>
         </View>
         {products.error ? (
@@ -156,8 +158,8 @@ const MyProductsScreen = () => {
                         />
                       </View>
                       <Text className="mt-1 font-sans text-sm text-muted">
-                        {product.category} · {product.stock} {product.unit} in
-                        stock
+                        {product.category_name} · {product.stock}{" "}
+                        {product.unit_name} in stock
                       </Text>
                       <Text className="mt-3 text-lg font-semibold text-primary-500">
                         {formatProductPrice(product)}

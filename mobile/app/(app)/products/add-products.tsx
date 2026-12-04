@@ -25,6 +25,9 @@ const AddProductScreen = () => {
     categoryOptions,
     unitOptions,
     isSaving,
+    loadingOptions,
+    optionsError,
+    fetchOptions,
     handleBack,
     setProductName,
     setPrice,
@@ -87,6 +90,19 @@ const AddProductScreen = () => {
           className="font-sans p-4 mb-4 text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
         />
 
+        {loadingOptions ? (
+          <ActivityIndicator className="mb-4" color={themeColors.primary} />
+        ) : optionsError ? (
+          <Pressable onPress={fetchOptions} className="mb-4">
+            <Text className="font-sans text-sm text-danger">{optionsError}</Text>
+            <Text className="mt-2 font-medium text-primary-500">Retry</Text>
+          </Pressable>
+        ) : categoryOptions.length === 0 || unitOptions.length === 0 ? (
+          <Text className="mb-4 font-sans text-sm text-muted">
+            Categories and units need to be available before adding a product.
+          </Text>
+        ) : null}
+
         {/* Category */}
         <Pressable
           onPress={handleSelectCategory}
@@ -129,7 +145,10 @@ const AddProductScreen = () => {
         {/* Save Button */}
         <Pressable
           onPress={handleSaveProduct}
-          disabled={isSaving}
+          disabled={
+            isSaving || loadingOptions || !!optionsError ||
+            !categoryOptions.length || !unitOptions.length
+          }
           className={`py-4 rounded-lg ${isSaving ? "bg-primary-300" : "bg-primary-500"}`}
         >
           {isSaving ? (

@@ -37,7 +37,7 @@ export const useVendorDetails = () => {
     async (offset = 0) => {
       const { data, error: fetchError } = await supabase
         .from("products")
-        .select("id, name, price, unit, image_path, category")
+        .select("id, name, price, units(name), image_path, categories(name)")
         .eq("vendor_id", vendorId)
         .eq("status", "active")
         .gt("stock", 0)
@@ -46,11 +46,11 @@ export const useVendorDetails = () => {
 
       if (fetchError) throw fetchError;
 
-      const nextProducts = (data ?? []).slice(0, pageSize).map((product) => ({
+      const nextProducts = (data ?? []).slice(0, pageSize).map((product: any) => ({
         id: String(product.id),
         name: product.name,
-        category: product.category,
-        price: `₱ ${Number(product.price).toFixed(2)}/${product.unit}`,
+        category: product.categories?.name ?? "Others",
+        price: `₱ ${Number(product.price).toFixed(2)}/${product.units?.name ?? "unit"}`,
         image: product.image_path
           ? supabase.storage.from("products").getPublicUrl(product.image_path)
               .data.publicUrl

@@ -6,7 +6,7 @@ import {
   listVendorProducts,
   setVendorProductAvailability,
 } from "@/src/features/app/vendor-products/api";
-import type { VendorProduct } from "@/src/features/app/vendor-products/types";
+import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-products/types";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 const pageSize = 12;
@@ -17,8 +17,8 @@ export const useProducts = () => {
   const requestVersion = useRef(0);
   const pendingUpdates = useRef(new Set<number>());
   const [products, setProducts] = useState<VendorProduct[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [categories, setCategories] = useState<ProductOption[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<number | "all">("all");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -145,7 +145,7 @@ export const useProducts = () => {
     hasMore,
     error,
     updatingIds,
-    handleSelectCategory: (category: string) => setSelectedCategory(category),
+    handleSelectCategory: (category: number | "all") => setSelectedCategory(category),
     handleRefresh: () => void fetchProducts(),
     handleLoadMore,
     toggleAvailability,

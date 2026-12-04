@@ -7,7 +7,7 @@ import {
   getVendorProduct,
   updateVendorProduct,
 } from "@/src/features/app/vendor-products/api";
-import type { VendorProduct } from "@/src/features/app/vendor-products/types";
+import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-products/types";
 import {
   getProductForm,
   hasProductChanges,
@@ -24,9 +24,9 @@ import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 const emptyForm: ProductForm = {
   name: "",
-  category: "",
+  category: null,
   price: "",
-  unit: "",
+  unit: null,
   stock: "",
   status: "active",
 };
@@ -41,8 +41,8 @@ export const useEditVendorProduct = () => {
   const savingLock = useRef(false);
   const [product, setProduct] = useState<VendorProduct | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [units, setUnits] = useState<string[]>([]);
+  const [categories, setCategories] = useState<ProductOption[]>([]);
+  const [units, setUnits] = useState<ProductOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -187,9 +187,9 @@ export const useEditVendorProduct = () => {
       const response = await updateVendorProduct({
         productId: product.id,
         name: form.name.trim(),
-        category: form.category,
+        category: form.category!,
         price: Number(form.price),
-        unit: form.unit,
+        unit: form.unit!,
         stock: Number(form.stock),
         status: form.status,
         ...(approvedImage
@@ -226,6 +226,8 @@ export const useEditVendorProduct = () => {
     form,
     categories,
     units,
+    selectedCategory: categories.find((category) => category.id === form.category) ?? null,
+    selectedUnit: units.find((unit) => unit.id === form.unit) ?? null,
     loading,
     saving,
     loadError,
@@ -257,12 +259,12 @@ export const useEditVendorProduct = () => {
       setUnitOpen((current) => !current);
       setCategoryOpen(false);
     },
-    handleSelectCategory: (value: string) => {
-      updateField("category", value);
+    handleSelectCategory: (value: ProductOption) => {
+      updateField("category", value.id);
       setCategoryOpen(false);
     },
-    handleSelectUnit: (value: string) => {
-      updateField("unit", value);
+    handleSelectUnit: (value: ProductOption) => {
+      updateField("unit", value.id);
       setUnitOpen(false);
     },
     handleApproveImage: () => {

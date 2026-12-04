@@ -1,10 +1,10 @@
-import type { VendorProduct } from "@/src/features/app/vendor-products/types";
+import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-products/types";
 
 export type ProductForm = {
   name: string;
-  category: string;
+  category: number | null;
   price: string;
-  unit: string;
+  unit: number | null;
   stock: string;
   status: "active" | "disabled";
 };
@@ -39,13 +39,13 @@ export const hasProductChanges = (
 
 export const validateProductForm = (
   form: ProductForm,
-  categories: string[],
-  units: string[],
+  categories: ProductOption[],
+  units: ProductOption[],
 ): string => {
   if (!form.name.trim()) return "Enter a product name.";
   if (form.name.trim().length > 120)
     return "Keep the product name within 120 characters.";
-  if (!categories.includes(form.category))
+  if (!categories.some((category) => category.id === form.category))
     return "Choose an available category.";
   if (
     !form.price.trim() ||
@@ -54,7 +54,7 @@ export const validateProductForm = (
   ) {
     return "Enter a price greater than zero.";
   }
-  if (!units.includes(form.unit)) return "Choose an available unit.";
+  if (!units.some((unit) => unit.id === form.unit)) return "Choose an available unit.";
   if (
     !/^\d+$/.test(form.stock.trim()) ||
     !Number.isSafeInteger(Number(form.stock))
@@ -75,9 +75,9 @@ export const getProductStatusLabel = (product: VendorProduct) => {
 };
 
 export const formatProductPrice = (
-  product: Pick<VendorProduct, "price" | "unit">,
+  product: Pick<VendorProduct, "price" | "unit_name">,
 ) =>
-  `₱ ${Number(product.price).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/${product.unit}`;
+  `₱ ${Number(product.price).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/${product.unit_name}`;
 
 export const formatProductDate = (value: string) => {
   const date = new Date(

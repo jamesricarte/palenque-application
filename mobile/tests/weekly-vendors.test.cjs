@@ -86,7 +86,8 @@ test("public endpoint filters completed weekly purchases and omits customer data
   const product = {
     id: 12,
     vendor_id: 4,
-    category: "Seafood",
+    category: 6,
+    categories: { name: "Seafood" },
     vendors: {
       users: {
         first_name: "Maria",
@@ -138,6 +139,11 @@ test("public endpoint filters completed weekly purchases and omits customer data
   assert.equal(result.vendors[0].id, 4);
   assert.equal(result.vendors[0].orderCount, 1);
   assert.equal(result.vendors[0].firstName, "Maria");
+  assert.equal(result.vendors[0].category, "Seafood");
+  assert.equal(
+    filters.some((filter) => filter[0] === "products" && filter[1] === "select" && filter[2].includes("categories(name)")),
+    true,
+  );
   assert.equal(JSON.stringify(result).includes("orderId"), false);
   assert.equal(
     filters.some(

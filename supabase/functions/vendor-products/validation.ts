@@ -25,8 +25,8 @@ export const parseProductId = (value: unknown) => {
 
 export const validateProductUpdate = (
   input: Record<string, unknown>,
-  categories: string[],
-  units: string[],
+  categories: number[],
+  units: number[],
 ) => {
   if (
     Object.keys(input).some(
@@ -57,11 +57,18 @@ export const validateProductUpdate = (
       "Enter a product name of 1 to 120 characters.",
     );
   if (
-    typeof input.category !== "string" ||
+    typeof input.category !== "number" ||
+    !Number.isSafeInteger(input.category) ||
+    input.category <= 0 ||
     !categories.includes(input.category)
   )
     throw new ProductRequestError(400, "Choose an available product category.");
-  if (typeof input.unit !== "string" || !units.includes(input.unit))
+  if (
+    typeof input.unit !== "number" ||
+    !Number.isSafeInteger(input.unit) ||
+    input.unit <= 0 ||
+    !units.includes(input.unit)
+  )
     throw new ProductRequestError(400, "Choose an available product unit.");
   if (
     typeof input.price !== "number" ||

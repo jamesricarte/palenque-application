@@ -150,7 +150,7 @@ export const useCategoryDetails = () => {
 
       const { data: categoryData, error: categoryError } = await supabase
         .from("categories")
-        .select("name, image_path")
+        .select("id, name, image_path")
         .eq("name", normalizedCategoryName)
         .maybeSingle();
 
@@ -199,9 +199,9 @@ export const useCategoryDetails = () => {
             .select(
               `id,
               name,
-              category,
+              categories(name),
               price,
-              unit,
+              units(name),
               image_path,
               vendors (
                 users (
@@ -211,7 +211,7 @@ export const useCategoryDetails = () => {
                 )
               )`,
             )
-            .eq("category", categoryData.name)
+            .eq("category", categoryData.id)
             .eq("status", "active")
             .gt("stock", 0)
             .limit(8);
@@ -243,10 +243,10 @@ export const useCategoryDetails = () => {
               vendorInitials: getInitials(firstName, lastName),
               vendorAvatar,
               price: `₱ ${Number(product.price ?? 0).toFixed(2)}/${
-                product.unit ?? "unit"
+                product.units?.name ?? "unit"
               }`,
               image,
-              tag: product.category ?? categoryData.name,
+              tag: product.categories?.name ?? categoryData.name,
             };
           }),
         );
@@ -266,7 +266,7 @@ export const useCategoryDetails = () => {
           await supabase
             .from("products")
             .select("vendor_id")
-            .eq("category", categoryData.name)
+            .eq("category", categoryData.id)
             .eq("status", "active")
             .gt("stock", 0);
 

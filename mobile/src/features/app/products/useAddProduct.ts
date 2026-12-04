@@ -1,23 +1,61 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
+import type { ProductOption } from "@/src/features/app/vendor-products/types";
 
 export const useAddProduct = () => {
     const { vendorData } = useAuth();
 
     const [productName, setProductName] = useState("");
-    const [category, setCategory] = useState("");
+    const [category, setCategory] = useState<ProductOption | null>(null);
     const [price, setPrice] = useState("");
-    const [unit, setUnit] = useState("");
+    const [unit, setUnit] = useState<ProductOption | null>(null);
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
-    const categoryOptions = ["Meat", "Seafood", "Vegetables", "Fruits"];
-    const unitOptions = ["1kg", "500g", "1pc", "1 bundle"];
+    const [categoryOptions, setCategoryOptions] = useState<ProductOption[]>([]);
+    const [unitOptions, setUnitOptions] = useState<ProductOption[]>([]);
+    const [loadingOptions, setLoadingOptions] = useState(true);
+    const [optionsError, setOptionsError] = useState("");
+
+    const fetchOptions = useCallback(async () => {
+        setOptionsError("");
+
+        try {
+            const [categoryResult, unitResult] = await Promise.all([
+                supabase
+                    .from("categories")
+                    .select("id, name")
+                    .order("name")
+                    .limit(200),
+                supabase
+                    .from("units")
+                    .select("id, name")
+                    .order("name")
+                    .limit(200),
+            ]);
+
+            if (categoryResult.error) throw categoryResult.error;
+            if (unitResult.error) throw unitResult.error;
+
+            setCategoryOptions(categoryResult.data ?? []);
+            setUnitOptions(unitResult.data ?? []);
+        } catch {
+            setOptionsError(
+                "Unable to load categories and units. Please try again.",
+            );
+        } finally {
+            setLoadingOptions(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void fetchOptions();
+    }, [fetchOptions]);
 
     const handleBack = () => {
         if (router.canGoBack()) router.back();
@@ -66,8 +104,10 @@ export const useAddProduct = () => {
     };
 
     const handleSelectCategory = () => {
+        if (!categoryOptions.length) return;
+
         const currentIndex = categoryOptions.findIndex((item) =>
-            item === category
+            item.id === category?.id
         );
         const nextIndex =
             currentIndex === -1 || currentIndex === categoryOptions.length - 1
@@ -78,7 +118,11 @@ export const useAddProduct = () => {
     };
 
     const handleSelectUnit = () => {
-        const currentIndex = unitOptions.findIndex((item) => item === unit);
+        if (!unitOptions.length) return;
+
+        const currentIndex = unitOptions.findIndex((item) =>
+            item.id === unit?.id
+        );
         const nextIndex =
             currentIndex === -1 || currentIndex === unitOptions.length - 1
                 ? 0
@@ -181,9 +225,9 @@ export const useAddProduct = () => {
                 .insert({
                     vendor_id: vendorId,
                     name: productName.trim(),
-                    category: category,
+                    category: category.id,
                     price: numericPrice,
-                    unit,
+                    unit: unit.id,
                     image_path: imagePath,
                     stock: 50,
                 });
@@ -196,9 +240,9 @@ export const useAddProduct = () => {
             );
 
             setProductName("");
-            setCategory("");
+            setCategory(null);
             setPrice("");
-            setUnit("");
+            setUnit(null);
             setSelectedImage(null);
 
             if (router.canGoBack()) router.back();
@@ -218,13 +262,16 @@ export const useAddProduct = () => {
 
     return {
         productName,
-        category,
+        category: category?.name ?? "",
         price,
-        unit,
+        unit: unit?.name ?? "",
         selectedImage,
         categoryOptions,
         unitOptions,
         isSaving,
+        loadingOptions,
+        optionsError,
+        fetchOptions,
         handleBack,
         setProductName,
         setPrice,

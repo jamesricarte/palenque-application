@@ -99,7 +99,7 @@ export const useHome = () => {
     const { data, error } = await supabase
       .from("products")
       .select(
-        "id, name, price, unit, image_path, vendors!inner(vendor_status, users(first_name, last_name, profile_image_path))",
+        "id, name, price, units(name), image_path, vendors!inner(vendor_status, users(first_name, last_name, profile_image_path))",
       )
       .eq("status", "active")
       .eq("vendors.vendor_status", "approved")
@@ -121,7 +121,7 @@ export const useHome = () => {
           name: product.name,
           vendor: `${firstName} ${lastName}`.trim() || "Market vendor",
           vendorInitials: getInitials(firstName, lastName),
-          price: `₱ ${Number(product.price).toFixed(2)}/${product.unit}`,
+          price: `₱ ${Number(product.price).toFixed(2)}/${product.units?.name ?? "unit"}`,
           image: product.image_path
             ? {
                 uri: supabase.storage

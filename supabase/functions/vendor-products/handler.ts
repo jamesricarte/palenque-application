@@ -16,7 +16,7 @@ const responseHeaders = {
   "Cache-Control": "no-store",
 };
 const productColumns =
-  "id, vendor_id, name, category, price, unit, stock, status, image_path, created_at";
+  "id, vendor_id, name, category, categories(name), price, unit, units(name), stock, status, image_path, created_at";
 const respond = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: responseHeaders });
 const requireDatabaseResult = (
@@ -34,6 +34,8 @@ export const createVendorProductsHandler = (
 ) => {
   const serializeProduct = (product: any) => ({
     ...product,
+    category_name: product.categories?.name ?? null,
+    unit_name: product.units?.name ?? null,
     imageUrl: product.image_path
       ? admin.storage.from("products").getPublicUrl(product.image_path).data
           .publicUrl
@@ -60,17 +62,13 @@ export const createVendorProductsHandler = (
   };
   const getOptions = async () => {
     const results = await Promise.all([
-      admin.from("categories").select("name").order("name").limit(200),
-      admin.from("units").select("name").order("name").limit(200),
+      admin.from("categories").select("id, name").order("name").limit(200),
+      admin.from("units").select("id, name").order("name").limit(200),
     ]);
 
     return {
-      categories: (requireDatabaseResult(results[0]) ?? []).map(
-        (category: any) => category.name,
-      ),
-      units: (requireDatabaseResult(results[1]) ?? []).map(
-        (unit: any) => unit.name,
-      ),
+      categories: requireDatabaseResult(results[0]) ?? [],
+      units: requireDatabaseResult(results[1]) ?? [],
     };
   };
   const removeImage = async (imagePath: string, vendorId: number) => {
@@ -174,7 +172,9 @@ export const createVendorProductsHandler = (
 
         const offset = Number(url.searchParams.get("offset") ?? 0);
         const limit = Number(url.searchParams.get("limit") ?? 20);
-        const category = url.searchParams.get("category");
+        const categoryParameter = url.searchParams.get("category");
+        const category =
+          categoryParameter === null ? null : parseProductId(categoryParameter);
 
         if (
           !Number.isSafeInteger(offset) ||
@@ -186,7 +186,10 @@ export const createVendorProductsHandler = (
         ) {
           throw new ProductRequestError(400, "Choose a valid product page.");
         }
-        if (category && !options.categories.includes(category))
+        if (
+          category &&
+          !options.categories.some((option: any) => option.id === category)
+        )
           throw new ProductRequestError(
             400,
             "Choose an available product category.",
@@ -383,8 +386,8 @@ export const createVendorProductsHandler = (
       const options = await getOptions();
       const fields = validateProductUpdate(
         input,
-        options.categories,
-        options.units,
+        options.categories.map((category: any) => category.id),
+        options.units.map((unit: any) => unit.id),
       );
       let newImagePath: string | null = null;
 

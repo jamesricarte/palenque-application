@@ -170,14 +170,14 @@ const EditVendorProductScreen = () => {
                 </Text>
                 <CustomDropdown
                   items={edit.categories}
-                  selectedItem={edit.form.category || null}
+                  selectedItem={edit.selectedCategory}
                   isOpen={edit.categoryOpen && !edit.saving}
                   placeholder="Choose a category"
                   emptyText="No categories are available."
                   onToggle={edit.handleToggleCategory}
                   onSelect={edit.handleSelectCategory}
-                  keyExtractor={(category) => category}
-                  labelExtractor={(category) => category}
+                  keyExtractor={(category) => category.id}
+                  labelExtractor={(category) => category.name}
                 />
               </View>
               <View>
@@ -198,14 +198,14 @@ const EditVendorProductScreen = () => {
                 <Text className="mb-2 text-sm font-medium text-ink">Unit</Text>
                 <CustomDropdown
                   items={edit.units}
-                  selectedItem={edit.form.unit || null}
+                  selectedItem={edit.selectedUnit}
                   isOpen={edit.unitOpen && !edit.saving}
                   placeholder="Choose a unit"
                   emptyText="No units are available."
                   onToggle={edit.handleToggleUnit}
                   onSelect={edit.handleSelectUnit}
-                  keyExtractor={(unit) => unit}
-                  labelExtractor={(unit) => unit}
+                  keyExtractor={(unit) => unit.id}
+                  labelExtractor={(unit) => unit.name}
                 />
               </View>
               <View>

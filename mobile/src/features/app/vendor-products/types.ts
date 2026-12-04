@@ -5,9 +5,11 @@ export type VendorProduct = {
   id: number;
   vendor_id: number;
   name: string;
-  category: string;
+  category: number;
+  category_name: string;
   price: number;
-  unit: string;
+  unit: number;
+  unit_name: string;
   stock: number;
   status: VendorProductStatus;
   image_path: string | null;
@@ -18,9 +20,9 @@ export type VendorProduct = {
 export type UpdateVendorProductInput = {
   productId: number;
   name: string;
-  category: string;
+  category: number;
   price: number;
-  unit: string;
+  unit: number;
   stock: number;
   status: "active" | "disabled";
   image?: {
@@ -29,7 +31,12 @@ export type UpdateVendorProductInput = {
   };
 };
 
-export type VendorProductOptions = { categories: string[]; units: string[] };
+export type ProductOption = { id: number; name: string };
+
+export type VendorProductOptions = {
+  categories: ProductOption[];
+  units: ProductOption[];
+};
 export type VendorProductDetail = VendorProductOptions & {
   product: VendorProduct;
 };
@@ -38,7 +45,7 @@ export type VendorProductList = VendorProductOptions & {
   hasMore: boolean;
 };
 export type VendorProductListOptions = {
-  category?: string;
+  category?: number;
   offset?: number;
   limit?: number;
 };

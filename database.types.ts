@@ -7,10 +7,30 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.1"
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -175,6 +195,24 @@ export type Database = {
           },
         ]
       }
+      categories: {
+        Row: {
+          id: number
+          image_path: string | null
+          name: string
+        }
+        Insert: {
+          id?: number
+          image_path?: string | null
+          name: string
+        }
+        Update: {
+          id?: number
+          image_path?: string | null
+          name?: string
+        }
+        Relationships: []
+      }
       markets: {
         Row: {
           coordinates: Json
@@ -207,29 +245,35 @@ export type Database = {
       }
       order_items: {
         Row: {
+          category: string
           created_at: string
           id: number
           product_id: number
           product_name: string
           quantity: number
+          unit: string
           unit_price: number
           vendor_order_id: number
         }
         Insert: {
+          category?: string
           created_at?: string
           id?: number
           product_id: number
           product_name: string
           quantity?: number
+          unit: string
           unit_price: number
           vendor_order_id: number
         }
         Update: {
+          category?: string
           created_at?: string
           id?: number
           product_id?: number
           product_name?: string
           quantity?: number
+          unit?: string
           unit_price?: number
           vendor_order_id?: number
         }
@@ -327,42 +371,56 @@ export type Database = {
       }
       products: {
         Row: {
-          category: string
+          category: number
           created_at: string
           id: number
           image_path: string | null
           name: string
           price: number
-          status: string
+          status: Database["public"]["Enums"]["product_status_enum"]
           stock: number
-          unit: string
+          unit: number
           vendor_id: number
         }
         Insert: {
-          category: string
+          category: number
           created_at?: string
           id?: number
           image_path?: string | null
           name: string
           price: number
-          status?: string
+          status?: Database["public"]["Enums"]["product_status_enum"]
           stock: number
-          unit: string
+          unit: number
           vendor_id: number
         }
         Update: {
-          category?: string
+          category?: number
           created_at?: string
           id?: number
           image_path?: string | null
           name?: string
           price?: number
-          status?: string
+          status?: Database["public"]["Enums"]["product_status_enum"]
           stock?: number
-          unit?: string
+          unit?: number
           vendor_id?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "products_category_fkey"
+            columns: ["category"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_unit_fkey"
+            columns: ["unit"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "products_vendor_id_fkey"
             columns: ["vendor_id"]
@@ -373,6 +431,21 @@ export type Database = {
         ]
       }
       roles: {
+        Row: {
+          id: number
+          name: string
+        }
+        Insert: {
+          id?: number
+          name: string
+        }
+        Update: {
+          id?: number
+          name?: string
+        }
+        Relationships: []
+      }
+      units: {
         Row: {
           id: number
           name: string
@@ -412,29 +485,35 @@ export type Database = {
       }
       users: {
         Row: {
+          birth_date: string | null
           delivery_address: string | null
           email: string | null
           first_name: string | null
           last_name: string | null
           phone: string
+          profile_image_path: string | null
           status: Database["public"]["Enums"]["status_enum"]
           user_id: string
         }
         Insert: {
+          birth_date?: string | null
           delivery_address?: string | null
           email?: string | null
           first_name?: string | null
           last_name?: string | null
           phone: string
+          profile_image_path?: string | null
           status?: Database["public"]["Enums"]["status_enum"]
           user_id?: string
         }
         Update: {
+          birth_date?: string | null
           delivery_address?: string | null
           email?: string | null
           first_name?: string | null
           last_name?: string | null
           phone?: string
+          profile_image_path?: string | null
           status?: Database["public"]["Enums"]["status_enum"]
           user_id?: string
         }
@@ -583,7 +662,84 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_top_products_by_category: {
+        Args: { category_name: string; result_limit?: number }
+        Returns: {
+          category: string
+          id: number
+          image_path: string
+          name: string
+          price: number
+          total_quantity: number
+          unit: string
+          vendor_first_name: string
+          vendor_last_name: string
+          vendor_profile_image_path: string
+        }[]
+      }
+      get_top_products_by_market: {
+        Args: { result_limit?: number; target_market_id: number }
+        Returns: {
+          category: string
+          id: number
+          image_path: string
+          name: string
+          price: number
+          total_quantity: number
+          unit: string
+          vendor_first_name: string
+          vendor_last_name: string
+          vendor_profile_image_path: string
+        }[]
+      }
+      get_top_vendors_by_category: {
+        Args: { category_name: string; result_limit?: number }
+        Returns: {
+          market_name: string
+          total_quantity: number
+          vendor_description: string
+          vendor_first_name: string
+          vendor_id: number
+          vendor_last_name: string
+          vendor_profile_image_path: string
+        }[]
+      }
+      get_top_vendors_by_market: {
+        Args: { result_limit?: number; target_market_id: number }
+        Returns: {
+          total_quantity: number
+          vendor_description: string
+          vendor_first_name: string
+          vendor_id: number
+          vendor_last_name: string
+          vendor_profile_image_path: string
+        }[]
+      }
       increment: { Args: { order_id: string }; Returns: undefined }
+      search_product_suggestions: {
+        Args: { search_query: string; suggestion_limit?: number }
+        Returns: {
+          suggestion: string
+        }[]
+      }
+      search_products: {
+        Args: {
+          result_limit?: number
+          search_query: string
+          sort_option?: string
+        }
+        Returns: {
+          categories: string
+          id: number
+          image_path: string
+          name: string
+          price: number
+          unit: string
+          vendor_first_name: string
+          vendor_last_name: string
+          vendor_profile_image_path: string
+        }[]
+      }
     }
     Enums: {
       application_status_enum: "submitted" | "approved" | "rejected"
@@ -592,6 +748,7 @@ export type Database = {
       owner_type_enum: "user" | "vendor"
       payment_method_enum: "cash_on_delivery" | "e_payment"
       payment_status_enum: "pending" | "paid" | "failed" | "refunded"
+      product_status_enum: "active" | "disabled" | "suspended" | "deleted"
       status_enum: "active" | "suspended" | "deleted"
       vendor_orders_status_enum:
         | "pending"
@@ -599,6 +756,7 @@ export type Database = {
         | "ready"
         | "completed"
         | "cancelled"
+        | "confirmed"
       vendor_status_enum: "pending" | "approved" | "rejected" | "suspended"
     }
     CompositeTypes: {
@@ -725,6 +883,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       application_status_enum: ["submitted", "approved", "rejected"],
@@ -733,6 +894,7 @@ export const Constants = {
       owner_type_enum: ["user", "vendor"],
       payment_method_enum: ["cash_on_delivery", "e_payment"],
       payment_status_enum: ["pending", "paid", "failed", "refunded"],
+      product_status_enum: ["active", "disabled", "suspended", "deleted"],
       status_enum: ["active", "suspended", "deleted"],
       vendor_orders_status_enum: [
         "pending",
@@ -740,6 +902,7 @@ export const Constants = {
         "ready",
         "completed",
         "cancelled",
+        "confirmed",
       ],
       vendor_status_enum: ["pending", "approved", "rejected", "suspended"],
     },
