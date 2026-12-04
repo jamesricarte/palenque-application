@@ -1,0 +1,369 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+const React = require("react");
+const renderer = require("react-test-renderer");
+const typescript = require("typescript");
+
+const projectRoot = path.resolve(__dirname, "..");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+const deferred = () => {
+  let resolve;
+  const promise = new Promise((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+
+  return { promise, resolve };
+};
+const makeSession = (userId = "consumer-one") => ({
+  user: { id: userId },
+  access_token: `token-${userId}`,
+});
+const makeProfile = (userId = "consumer-one", firstName = "Maria") => ({
+  user_id: userId,
+  first_name: firstName,
+  last_name: "Santos",
+  status: "active",
+  phone: "+639123456789",
+  email: null,
+  delivery_address: null,
+  profile_image_path: null,
+});
+
+async function createHarness(options = {}) {
+  const requests = [];
+  const logs = [];
+  const sessionResponse = options.sessionResponse ?? Promise.resolve({
+    data: { session: options.session === undefined ? makeSession() : options.session },
+    error: null,
+  });
+  let authListener;
+  let current;
+  let rendered;
+  let unsubscribed = false;
+  const supabase = {
+    auth: {
+      getSession: () => sessionResponse,
+      onAuthStateChange(listener) {
+        authListener = listener;
+
+        return {
+          data: {
+            subscription: {
+              unsubscribe() {
+                unsubscribed = true;
+              },
+            },
+          },
+        };
+      },
+      async signOut() {
+        authListener("SIGNED_OUT", null);
+
+        return { error: null };
+      },
+    },
+    from(table) {
+      const request = { table, response: deferred() };
+      const query = {
+        select() {
+          return query;
+        },
+        eq(column, value) {
+          request.column = column;
+          request.userId = value;
+
+          return query;
+        },
+        maybeSingle() {
+          requests.push(request);
+
+          return request.response.promise;
+        },
+      };
+
+      return query;
+    },
+    storage: {
+      from() {
+        return {
+          getPublicUrl(profilePath) {
+            return { data: { publicUrl: `https://storage.test/${profilePath}` } };
+          },
+        };
+      },
+    },
+  };
+  const filename = path.join(projectRoot, "src/providers/AuthProvider.tsx");
+  const source = typescript.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: {
+      module: typescript.ModuleKind.CommonJS,
+      target: typescript.ScriptTarget.ES2022,
+      jsx: typescript.JsxEmit.React,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const loadedModule = { exports: {} };
+
+  vm.runInNewContext(source, {
+    module: loadedModule,
+    exports: loadedModule.exports,
+    console: { error: (...arguments) => logs.push(arguments) },
+    require(moduleName) {
+      if (moduleName === "react") return React;
+      if (moduleName === "@/src/config/supabaseClient") return { supabase };
+      if (moduleName === "expo-router") {
+        return { router: { replace() {}, canDismiss: () => false } };
+      }
+
+      throw new Error(`Unexpected dependency: ${moduleName}`);
+    },
+  }, { filename });
+
+  const { AuthProvider, AuthContext } = loadedModule.exports;
+
+  function Probe() {
+    current = React.useContext(AuthContext);
+
+    return React.createElement("profile", null, current.user?.first_name ?? "");
+  }
+
+  await renderer.act(async () => {
+    rendered = renderer.create(
+      React.createElement(AuthProvider, null, React.createElement(Probe)),
+    );
+  });
+
+  return {
+    requests,
+    logs,
+    get current() {
+      return current;
+    },
+    get unsubscribed() {
+      return unsubscribed;
+    },
+    async resolveRequest(index, data, error = null) {
+      await renderer.act(async () => {
+        requests[index].response.resolve({ data, error });
+      });
+    },
+    async beginRefresh(nextSession = current.session) {
+      let result;
+
+      await renderer.act(async () => {
+        result = current.fetchUserData(nextSession).then(
+          () => ({ fulfilled: true }),
+          (error) => ({ error }),
+        );
+      });
+
+      return { result };
+    },
+    async emitSession(nextSession, event = "SIGNED_IN") {
+      await renderer.act(async () => {
+        authListener(event, nextSession);
+      });
+    },
+    async unmount() {
+      await renderer.act(async () => rendered.unmount());
+    },
+  };
+}
+
+test("initial loading waits for account details and normalizes its avatar URL", async () => {
+  const harness = await createHarness();
+
+  try {
+    assert.equal(harness.current.isLoading, true);
+    assert.equal(harness.current.user, null);
+    assert.equal(harness.requests.length, 1);
+
+    await harness.resolveRequest(0, {
+      ...makeProfile(),
+      profile_image_path: "profile-images/consumer-one/avatar.jpg",
+    });
+
+    assert.equal(harness.current.isLoading, false);
+    assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(
+      harness.current.user.profile_image_url,
+      "https://storage.test/profile-images/consumer-one/avatar.jpg",
+    );
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("completed registration refreshes the same mounted context after an initially missing profile", async () => {
+  const harness = await createHarness();
+
+  try {
+    await harness.resolveRequest(0, null);
+
+    assert.equal(harness.current.user, null);
+    assert.equal(harness.current.isLoading, false);
+
+    const refresh = await harness.beginRefresh();
+
+    assert.equal(harness.current.isLoading, false);
+
+    await harness.resolveRequest(1, makeProfile());
+
+    assert.equal((await refresh.result).fulfilled, true);
+    assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(harness.current.user.last_name, "Santos");
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a delayed signup profile response cannot overwrite the completed profile", async () => {
+  const harness = await createHarness();
+
+  try {
+    const refresh = await harness.beginRefresh();
+
+    await harness.resolveRequest(1, makeProfile());
+    await refresh.result;
+
+    assert.equal(harness.current.isLoading, false);
+
+    await harness.resolveRequest(0, {
+      ...makeProfile(),
+      first_name: null,
+      last_name: null,
+    });
+
+    assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(harness.current.user.last_name, "Santos");
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("failed explicit refresh rejects while preserving the last good profile", async () => {
+  const harness = await createHarness();
+
+  try {
+    await harness.resolveRequest(0, makeProfile());
+
+    const refresh = await harness.beginRefresh();
+
+    await harness.resolveRequest(1, null, { message: "Network unavailable" });
+
+    assert.equal((await refresh.result).error.message, "Network unavailable");
+    assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("account switching clears old data and rejects a refresh from the previous account", async () => {
+  const harness = await createHarness();
+
+  try {
+    await harness.resolveRequest(0, makeProfile());
+    const refresh = await harness.beginRefresh();
+
+    await harness.emitSession(makeSession("consumer-two"));
+
+    assert.equal(harness.current.user, null);
+    assert.equal(harness.current.isLoading, true);
+    assert.equal(harness.requests[2].userId, "consumer-two");
+
+    await harness.resolveRequest(2, makeProfile("consumer-two", "Jose"));
+    await harness.resolveRequest(1, makeProfile());
+
+    assert.match((await refresh.result).error.message, /account details changed/);
+    assert.equal(harness.current.user.first_name, "Jose");
+    assert.equal(harness.current.user.user_id, "consumer-two");
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("logout clears account and vendor data and blocks an in-flight profile response", async () => {
+  const harness = await createHarness();
+
+  try {
+    await harness.resolveRequest(0, makeProfile());
+    await renderer.act(async () => {
+      harness.current.setVendorData({ id: "vendor-one" });
+    });
+
+    const refresh = await harness.beginRefresh();
+
+    await renderer.act(async () => harness.current.logout());
+    await harness.resolveRequest(1, makeProfile());
+
+    assert.match((await refresh.result).error.message, /account details changed/);
+    assert.equal(harness.current.session, null);
+    assert.equal(harness.current.user, null);
+    assert.equal(harness.current.vendorData, null);
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("same-account token changes update the session without refetching or resetting profile data", async () => {
+  const harness = await createHarness();
+
+  try {
+    await harness.resolveRequest(0, makeProfile());
+    await harness.emitSession({
+      ...makeSession(),
+      access_token: "refreshed-token",
+    }, "TOKEN_REFRESHED");
+
+    assert.equal(harness.requests.length, 1);
+    assert.equal(harness.current.session.access_token, "refreshed-token");
+    assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a late getSession result cannot replace a newer sign-in", async () => {
+  const initialSession = deferred();
+  const harness = await createHarness({ sessionResponse: initialSession.promise });
+
+  try {
+    await harness.emitSession(makeSession("consumer-two"));
+    await harness.resolveRequest(0, makeProfile("consumer-two", "Jose"));
+    await renderer.act(async () => {
+      initialSession.resolve({ data: { session: makeSession() }, error: null });
+    });
+
+    assert.equal(harness.current.session.user.id, "consumer-two");
+    assert.equal(harness.current.user.first_name, "Jose");
+    assert.equal(harness.requests.length, 1);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("guest startup resolves loading and unmount cancels late profile state updates", async () => {
+  const guest = await createHarness({ session: null });
+
+  assert.equal(guest.current.isLoading, false);
+  assert.equal(guest.requests.length, 0);
+
+  await guest.unmount();
+
+  const harness = await createHarness();
+
+  await harness.unmount();
+  await harness.resolveRequest(0, makeProfile());
+
+  assert.equal(harness.unsubscribed, true);
+  assert.equal(harness.current.user, null);
+});

@@ -1,3 +1,4 @@
+import { themeColors } from "@/src/constants/theme";
 import {
   View,
   Text,
@@ -23,16 +24,18 @@ const VendorApplicationScreen = () => {
   } = useVendorApplication();
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
       {/* Header */}
-      <View className="flex-row items-center px-4 py-4 border-b border-white-600">
+      <View className="flex-row items-center px-4 py-4 border-b border-white-600 bg-white">
         <Pressable onPress={handleBack} className="pr-3">
-          <Ionicons name="arrow-back" size={22} color="#111111" />
+          <Ionicons name="arrow-back" size={22} color={themeColors.text} />
         </Pressable>
 
-        <Text className="text-lg font-semibold">Vendor Application</Text>
+        <Text className="text-lg font-semibold text-brandBlack-500">
+          Vendor Application
+        </Text>
       </View>
 
       <ScrollView
@@ -45,40 +48,40 @@ const VendorApplicationScreen = () => {
             <ActivityIndicator size="large" color="black" />
           </View>
         ) : existingApplication ? (
-          <View className="px-5 pt-6">
+          <View className="px-4 pt-6">
             {/* Title */}
             <View className="mb-8">
-              <Text className="text-2xl font-semibold">
+              <Text className="text-2xl font-bold text-brandBlack-500">
                 Application Overview
               </Text>
-              <Text className="mt-2 text-base text-secondary-500">
+              <Text className="font-sans mt-2 text-base text-secondary-500">
                 You already have an existing vendor application in our system.
               </Text>
             </View>
 
             {/* Status Card */}
-            <View className="mb-4 overflow-hidden bg-white border rounded-md border-white-600">
-              <View className="px-4 py-3 border-b border-white-600">
-                <Text className="text-base font-semibold">
+            <View className="mb-4 overflow-hidden bg-white border rounded-lg border-white-600">
+              <View className="px-4 py-3 border-b border-white-600 bg-white">
+                <Text className="text-base font-semibold text-brandBlack-500">
                   Application Status
                 </Text>
               </View>
 
               <View className="px-4 py-4">
                 <View className="flex-row items-center gap-3">
-                  <View className="items-center justify-center w-12 h-12 rounded-full bg-[#fef0ec]">
+                  <View className="items-center justify-center w-12 h-12 rounded-full bg-primary-50">
                     <Ionicons
                       name="document-text-outline"
                       size={24}
-                      color="#f16b44"
+                      color={themeColors.primary}
                     />
                   </View>
 
                   <View className="flex-1">
-                    <Text className="text-base font-semibold capitalize">
+                    <Text className="text-base font-semibold capitalize text-brandBlack-500">
                       {existingApplication.status || "Pending"}
                     </Text>
-                    <Text className="mt-1 text-base text-white-700">
+                    <Text className="font-sans mt-1 text-base text-white-700">
                       We are currently reviewing your application details.
                     </Text>
                   </View>
@@ -87,30 +90,30 @@ const VendorApplicationScreen = () => {
             </View>
 
             {/* Submitted Details */}
-            <View className="mb-4 overflow-hidden bg-white border rounded-md border-white-600">
-              <View className="px-4 py-3 border-b border-white-600">
-                <Text className="text-base font-semibold">
+            <View className="mb-4 overflow-hidden bg-white border rounded-lg border-white-600">
+              <View className="px-4 py-3 border-b border-white-600 bg-white">
+                <Text className="text-base font-semibold text-brandBlack-500">
                   Submitted Details
                 </Text>
               </View>
 
               <View className="px-4 py-4">
                 <View className="mb-4">
-                  <Text className="mb-1 text-base font-semibold">
+                  <Text className="mb-1 text-base font-semibold text-brandBlack-500">
                     Market Location
                   </Text>
-                  <Text className="text-base text-white-700">
+                  <Text className="font-sans text-base text-white-700">
                     {existingApplication.market_name || "Not provided"}
                   </Text>
                 </View>
 
-                <View className="h-[1px] mb-4 bg-white-600" />
+                <View className="h-[1px] mb-4 bg-surface" />
 
                 <View>
-                  <Text className="mb-1 text-base font-semibold">
+                  <Text className="mb-1 text-base font-semibold text-brandBlack-500">
                     Short Description
                   </Text>
-                  <Text className="text-base leading-6 text-white-700">
+                  <Text className="font-sans text-base leading-6 text-white-700">
                     {existingApplication.description || "Not provided"}
                   </Text>
                 </View>
@@ -118,31 +121,31 @@ const VendorApplicationScreen = () => {
             </View>
 
             {/* Information Card */}
-            <View className="mb-8 overflow-hidden bg-white border rounded-md border-white-600">
-              <View className="px-4 py-3 border-b border-white-600">
-                <Text className="text-base font-semibold">
+            <View className="mb-8 overflow-hidden bg-white border rounded-lg border-white-600">
+              <View className="px-4 py-3 border-b border-white-600 bg-white">
+                <Text className="text-base font-semibold text-brandBlack-500">
                   What happens next
                 </Text>
               </View>
 
               <View className="gap-3 px-4 py-4">
                 <View className="flex-row">
-                  <Text className="mr-2 text-white-700">•</Text>
-                  <Text className="flex-1 text-white-700">
+                  <Text className="font-sans mr-2 text-white-700">•</Text>
+                  <Text className="font-sans flex-1 text-white-700">
                     Our team will review your submitted application.
                   </Text>
                 </View>
 
                 <View className="flex-row">
-                  <Text className="mr-2 text-white-700">•</Text>
-                  <Text className="flex-1 text-white-700">
+                  <Text className="font-sans mr-2 text-white-700">•</Text>
+                  <Text className="font-sans flex-1 text-white-700">
                     You will be updated once your application has been approved.
                   </Text>
                 </View>
 
                 <View className="flex-row">
-                  <Text className="mr-2 text-white-700">•</Text>
-                  <Text className="flex-1 text-white-700">
+                  <Text className="font-sans mr-2 text-white-700">•</Text>
+                  <Text className="font-sans flex-1 text-white-700">
                     For now, you do not need to submit another vendor
                     application.
                   </Text>
@@ -151,12 +154,14 @@ const VendorApplicationScreen = () => {
             </View>
           </View>
         ) : (
-          <View className="px-5 pt-6">
+          <View className="px-4 pt-6">
             {/* Title */}
-            <Text className="mb-4 text-2xl font-semibold">Become a Vendor</Text>
+            <Text className="mb-4 text-2xl font-bold text-brandBlack-500">
+              Become a Vendor
+            </Text>
 
             {/* Hero Image */}
-            <View className="mb-3 overflow-hidden rounded-lg bg-black-100">
+            <View className="mb-3 overflow-hidden rounded-lg bg-surface">
               <Image
                 source={heroImageSource}
                 className="w-full h-[170px]"
@@ -165,46 +170,50 @@ const VendorApplicationScreen = () => {
             </View>
 
             {/* Description */}
-            <Text className="mb-6 text-base text-secondary-500">
+            <Text className="font-sans mb-6 text-base text-secondary-500">
               Join our digital marketplace and connect with nearby customers
               looking for fresh products.
             </Text>
 
             {/* Benefits */}
-            <Text className="mb-3 text-xl font-semibold">
+            <Text className="mb-3 text-xl font-semibold text-brandBlack-500">
               Partnership Benefits
             </Text>
 
             <View className="gap-2 mb-8">
               <View className="flex-row">
-                <Text className="mr-2 text-white-700">•</Text>
-                <Text className="text-white-700">
+                <Text className="font-sans mr-2 text-white-700">•</Text>
+                <Text className="font-sans text-white-700">
                   Accept orders through the app
                 </Text>
               </View>
 
               <View className="flex-row">
-                <Text className="mr-2 text-white-700">•</Text>
-                <Text className="text-white-700">Reach nearby customers</Text>
+                <Text className="font-sans mr-2 text-white-700">•</Text>
+                <Text className="font-sans text-white-700">
+                  Reach nearby customers
+                </Text>
               </View>
 
               <View className="flex-row">
-                <Text className="mr-2 text-white-700">•</Text>
-                <Text className="text-white-700">Increase daily sales</Text>
+                <Text className="font-sans mr-2 text-white-700">•</Text>
+                <Text className="font-sans text-white-700">
+                  Increase daily sales
+                </Text>
               </View>
             </View>
 
             {/* CTA Button */}
             <Pressable
               onPress={handleStartApplication}
-              className="py-4 rounded-md bg-primary-500"
+              className="py-4 rounded-lg bg-primary-500"
             >
               <Text className="text-lg font-semibold text-center text-white">
                 Start Application
               </Text>
             </Pressable>
 
-            <Text className="mt-4 text-center text-white-700">
+            <Text className="font-sans mt-4 text-center text-white-700">
               Our team will contact you within 24–48 hours.
             </Text>
           </View>

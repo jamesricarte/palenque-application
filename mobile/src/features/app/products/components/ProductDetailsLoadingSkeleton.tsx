@@ -7,7 +7,7 @@ const ProductDetailsLoadingSkeleton = () => {
     <View className="flex-1">
       <Skeleton width="100%" height={250} borderRadius={0} />
 
-      <View className="flex-1 px-5 py-4">
+      <View className="flex-1 px-4 py-4">
         <View className="flex-row items-start justify-between mb-3">
           <Skeleton width="62%" height={24} borderRadius={999} />
           <Skeleton width={72} height={18} borderRadius={999} />

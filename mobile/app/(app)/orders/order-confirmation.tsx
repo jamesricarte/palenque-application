@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, Pressable, Image } from "react-native";
+import { View, Text, Pressable, Image, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -45,54 +45,64 @@ const OrderConfirmationScreen = () => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
-      <View className="px-5 pt-2 pb-5 border-b border-white-600">
-        <Text className="text-[22px] font-medium text-black-500">
+      <View className="px-4 pt-2 pb-5 border-b border-white-600 bg-white">
+        <Text className="text-xl font-bold text-brandBlack-500">
           Order Confirmation
         </Text>
       </View>
 
       <View className="justify-between flex-1">
-        <View className="flex-1 px-5 pt-20">
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="px-4 py-8"
+          showsVerticalScrollIndicator={false}
+        >
           <View className="items-center mb-10">
-            <View className="items-center justify-center w-[140px] h-[140px] rounded-full bg-green-700 mb-8">
+            <View className="items-center justify-center w-[140px] h-[140px] rounded-full bg-secondary-500 mb-8">
               <Ionicons name="checkmark" size={88} color="white" />
             </View>
 
-            <Text className="mb-2 text-lg text-center text-white-700">
+            <Text className="font-sans mb-2 text-lg text-center text-white-700">
               Order Placed Successfully!
             </Text>
-            <Text className="text-lg leading-6 text-center text-white-700">
+            <Text className="font-sans text-lg leading-6 text-center text-white-700">
               Your order has been sent to the vendor.
             </Text>
           </View>
 
-          <View className="p-4 bg-white border rounded-md border-brandBlack-50">
-            <Text className="mb-4 text-xl font-medium text-black-500">
+          <View className="p-4 bg-white border rounded-lg border-white-600">
+            <Text className="mb-4 text-xl font-medium text-brandBlack-500">
               Order Details
             </Text>
 
             <View className="gap-2">
               <View className="flex-row items-center justify-between gap-4">
-                <Text className="text-lg text-black-500">Order Number</Text>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  Order Number
+                </Text>
 
-                <Text className="flex-1 text-lg font-bold text-right text-black-500">
+                <Text className="flex-1 text-lg font-bold text-right text-brandBlack-500">
                   #{orderNumberValue}
                 </Text>
               </View>
 
               <View className="flex-row items-center justify-between gap-4">
-                <Text className="text-lg text-black-500">Vendor Name</Text>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  Vendor Name
+                </Text>
 
-                <Text className="flex-1 text-lg text-right text-black-500">
+                <Text className="font-sans flex-1 text-lg text-right text-brandBlack-500">
                   {vendorNameValue}
                 </Text>
               </View>
 
               <View className="flex-row items-center justify-between gap-4">
-                <Text className="text-lg text-black-500">Payment Method</Text>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  Payment Method
+                </Text>
 
                 <View className="flex-row items-center justify-end flex-1 gap-2">
                   <Image
@@ -100,14 +110,16 @@ const OrderConfirmationScreen = () => {
                     className="w-5 h-5 rounded"
                     resizeMode="cover"
                   />
-                  <Text className="text-lg text-right text-black-500">
+                  <Text className="font-sans flex-1 text-base text-right text-brandBlack-500">
                     {paymentMethodLabel}
                   </Text>
                 </View>
               </View>
 
               <View className="flex-row items-center justify-between gap-4">
-                <Text className="text-lg text-black-500">Total Amount</Text>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  Total Amount
+                </Text>
 
                 <Text className="flex-1 text-lg font-bold text-right text-primary-500">
                   {totalAmountValue}
@@ -115,12 +127,12 @@ const OrderConfirmationScreen = () => {
               </View>
             </View>
           </View>
-        </View>
+        </ScrollView>
 
-        <View className="flex-row gap-3 px-5 pt-5 pb-5 bg-primary-500">
+        <View className="flex-row gap-3 px-4 pt-5 pb-5 bg-white border-t border-white-600">
           <Pressable
             onPress={handleTrackOrder}
-            className="items-center justify-center flex-1 py-4 bg-white rounded-md"
+            className="items-center justify-center flex-1 py-4 border border-primary-500 bg-white rounded-lg"
           >
             <Text className="text-lg font-medium text-primary-500">
               Track Order
@@ -129,7 +141,7 @@ const OrderConfirmationScreen = () => {
 
           <Pressable
             onPress={handleBackToHome}
-            className="items-center justify-center flex-1 py-4 border border-white rounded-md"
+            className="items-center justify-center flex-1 py-4 bg-primary-500 rounded-lg"
           >
             <Text className="text-lg font-medium text-white">Back to Home</Text>
           </Pressable>

@@ -5,12 +5,12 @@ import Skeleton from "@/src/components/ui/skeleton/Skeleton";
 const CartLoadingSkeleton = () => {
   return (
     <View className="justify-between flex-1">
-      <View className="px-5 pt-5 pb-6">
+      <View className="px-4 pt-5 pb-6">
         <View className="gap-4">
           {Array.from({ length: 1 }).map((_, groupIndex) => (
             <View
               key={groupIndex}
-              className="p-4 bg-white border rounded-md border-white-600"
+              className="p-4 bg-white border rounded-lg border-white-600"
             >
               <View className="flex-row items-center mb-4">
                 <Skeleton width={20} height={20} borderRadius={4} />

@@ -2,100 +2,42 @@ import React from "react";
 import { View } from "react-native";
 import Skeleton from "@/src/components/ui/skeleton/Skeleton";
 
-const HomeLoadingSkeleton = () => {
-  return (
-    <View>
-      {/* Categories */}
-      <View className="pl-6 mt-5">
-        <View>
-          <View className="flex-row gap-6">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <View key={index} className="items-center">
-                <View className="items-center justify-center w-16 h-16 rounded-full ">
-                  <Skeleton width={56} height={56} borderRadius={999} />
-                </View>
-
-                <View className="mt-2">
-                  <Skeleton width={44} height={10} borderRadius={999} />
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
+const HomeLoadingSkeleton = () => (
+  <View className="pt-5">
+    <View className="flex-row gap-5 px-4 pb-4">
+      {Array.from({ length: 5 }).map((unused, index) => (
+        <Skeleton key={index} width={48} height={48} borderRadius={8} />
+      ))}
+    </View>
+    <View className="h-2 bg-surface" />
+    <View className="px-4 py-4">
+      <Skeleton width={220} height={20} borderRadius={4} />
+      <View className="flex-row gap-3 mt-3">
+        <Skeleton width={240} height={180} borderRadius={8} />
+        <Skeleton width={240} height={180} borderRadius={8} />
       </View>
-
-      {/* Nearby Public Markets */}
-      <View className="pl-6 mt-6">
-        <Skeleton width={160} height={16} borderRadius={999} />
-
-        <View className="pt-4 pr-6">
-          <View className="flex-row gap-4">
-            {Array.from({ length: 2 }).map((_, index) => (
-              <View
-                key={index}
-                className="bg-white border rounded-lg border-white-600"
-                style={{ width: 240 }}
-              >
-                {/* Image */}
-                <Skeleton width="100%" height={112} borderRadius={8} />
-
-                {/* Info */}
-                <View className="px-4 py-3">
-                  <Skeleton width={120} height={14} borderRadius={999} />
-
-                  <View className="mt-2">
-                    <Skeleton width={160} height={10} borderRadius={999} />
-                  </View>
-
-                  <View className="mt-3">
-                    <Skeleton width={72} height={10} borderRadius={999} />
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
+    </View>
+    <View className="h-2 bg-surface" />
+    <View className="px-4 py-4">
+      <Skeleton width={240} height={20} borderRadius={4} />
+      <View className="flex-row gap-3 mt-3">
+        <Skeleton width={170} height={60} borderRadius={6} />
+        <Skeleton width={170} height={60} borderRadius={6} />
       </View>
-
-      {/* Popular Items Near You */}
-      <View className="pl-6 mt-6">
-        <Skeleton width={148} height={16} borderRadius={999} />
-
-        <View className="pt-4 pr-6">
-          <View className="flex-row gap-4">
-            {Array.from({ length: 2 }).map((_, index) => (
-              <View
-                key={index}
-                className="bg-white border rounded-lg border-white-600"
-                style={{ width: 190 }}
-              >
-                {/* Image */}
-                <Skeleton width="100%" height={112} borderRadius={8} />
-
-                {/* Details */}
-                <View className="px-4 py-3">
-                  <Skeleton width={104} height={14} borderRadius={999} />
-
-                  <View className="flex-row items-center gap-2 mt-2">
-                    <Skeleton width={20} height={20} borderRadius={999} />
-                    <Skeleton width={72} height={10} borderRadius={999} />
-                  </View>
-
-                  <View className="mt-2">
-                    <Skeleton width={52} height={22} borderRadius={6} />
-                  </View>
-
-                  <View className="mt-2">
-                    <Skeleton width={64} height={14} borderRadius={999} />
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
+    </View>
+    <View className="h-2 bg-surface" />
+    <View className="px-4 py-4">
+      <Skeleton width={230} height={20} borderRadius={4} />
+      <View className="flex-row gap-3 mt-3">
+        <View className="flex-1">
+          <Skeleton width="100%" height={180} borderRadius={8} />
+        </View>
+        <View className="flex-1">
+          <Skeleton width="100%" height={180} borderRadius={8} />
         </View>
       </View>
     </View>
-  );
-};
+  </View>
+);
 
 export default HomeLoadingSkeleton;

@@ -8,7 +8,7 @@ const OrdersLoadingSkeleton = () => {
       {Array.from({ length: 2 }).map((_, index) => (
         <View
           key={index}
-          className="p-4 bg-white border rounded-md border-brandBlack-50"
+          className="p-4 bg-white border rounded-lg border-white-600"
         >
           <View className="flex-row items-start justify-between mb-4">
             <View>

@@ -1,114 +1,157 @@
-import { supabase } from "@/src/config/supabaseClient";
+import { useCallback, useRef, useState } from "react";
+import { router, useFocusEffect, type Href } from "expo-router";
+
 import { useAuth } from "@/src/hooks/useAuth";
-import { useEffect, useMemo, useState } from "react";
+import {
+  listVendorProducts,
+  setVendorProductAvailability,
+} from "@/src/features/app/vendor-products/api";
+import type { VendorProduct } from "@/src/features/app/vendor-products/types";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
-type Category = {
-    id: string;
-    label: string;
-};
-
-type Product = {
-    id: string;
-    name: string;
-    category: string;
-    categoryKey: string;
-    price: string;
-    available: boolean;
-    image: string;
-};
+const pageSize = 12;
 
 export const useProducts = () => {
-    const { vendorData } = useAuth();
+  const auth = useAuth();
+  const hasLoaded = useRef(false);
+  const requestVersion = useRef(0);
+  const pendingUpdates = useRef(new Set<number>());
+  const [products, setProducts] = useState<VendorProduct[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState("");
+  const [updatingIds, setUpdatingIds] = useState<number[]>([]);
 
-    const [products, setProducts] = useState<Product[]>([]);
-    const [loading, setLoading] = useState(true);
+  const fetchProducts = useCallback(
+    async (offset = 0) => {
+      const requestId = ++requestVersion.current;
 
-    useEffect(() => {
-        const fetchProducts = async () => {
-            const vendorId = vendorData?.id;
+      setError("");
+      if (offset === 0) setRefreshing(hasLoaded.current);
 
-            try {
-                setLoading(true);
+      try {
+        if (!auth.session)
+          throw new Error(
+            "Sign in with your vendor account to manage products.",
+          );
 
-                if (!vendorId) throw new Error("User id is required");
+        const response = await listVendorProducts({
+          ...(selectedCategory === "all" ? {} : { category: selectedCategory }),
+          offset,
+          limit: pageSize,
+        });
 
-                const { data, error } = await supabase.from("products")
-                    .select().eq("vendor_id", vendorId);
+        if (requestId !== requestVersion.current) return;
 
-                if (error) throw new Error(error.message);
-
-                if (data) {
-                    setProducts(
-                        data.map((product) => {
-                            const { data: imageData } = supabase.storage
-                                .from("products")
-                                .getPublicUrl(product.image_path);
-
-                            const categoryKey = product.category
-                                .toLowerCase();
-
-                            return {
-                                id: String(product.id),
-                                name: product.name,
-                                category: product.category,
-                                categoryKey: categoryKey,
-                                price: `₱ ${product.price}/${product.unit}`,
-                                image: imageData.publicUrl,
-                                available: true,
-                            };
-                        }),
-                    );
-                }
-            } catch (error) {
-                console.error(error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchProducts();
-    }, []);
-
-    const categories = useMemo<Category[]>(
-        () => [
-            { id: "all", label: "All" },
-            { id: "meat", label: "Meat" },
-            { id: "seafood", label: "Seafood" },
-            { id: "poultry", label: "Poultry" },
-            { id: "fruits", label: "Fruits" },
-            { id: "vegetable", label: "Vegetables" },
-            { id: "others", label: "Others" },
-        ],
-        [],
-    );
-
-    const [selectedCategory, setSelectedCategory] = useState("all");
-
-    const filteredProducts = useMemo(() => {
-        if (selectedCategory === "all") return products;
-
-        return products.filter(
-            (product) => product.categoryKey === selectedCategory,
+        setProducts((current) =>
+          offset === 0
+            ? response.products
+            : [
+                ...new Map(
+                  [...current, ...response.products].map((product) => [
+                    product.id,
+                    product,
+                  ]),
+                ).values(),
+              ],
         );
-    }, [products, selectedCategory]);
+        setCategories(response.categories);
+        setHasMore(response.hasMore);
+      } catch (failure) {
+        if (requestId === requestVersion.current) {
+          setError(
+            getErrorMessage(
+              failure,
+              "Unable to load your products. Please try again.",
+            ),
+          );
+        }
+      } finally {
+        if (requestId === requestVersion.current) {
+          hasLoaded.current = true;
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [auth.session?.user.id, selectedCategory],
+  );
 
-    const toggleAvailability = (productId: string) => {
-        setProducts((prev) =>
-            prev.map((product) =>
-                product.id === productId
-                    ? { ...product, available: !product.available }
-                    : product
-            )
-        );
-    };
+  useFocusEffect(
+    useCallback(() => {
+      if (!auth.isLoading) void fetchProducts();
 
-    return {
-        categories,
-        selectedCategory,
-        setSelectedCategory,
-        products,
-        filteredProducts,
-        loading,
-        toggleAvailability,
-    };
+      return () => {
+        requestVersion.current += 1;
+      };
+    }, [auth.isLoading, fetchProducts]),
+  );
+
+  const handleLoadMore = () => {
+    if (loadingMore || refreshing || !hasMore) return;
+
+    setLoadingMore(true);
+    void fetchProducts(products.length);
+  };
+
+  const toggleAvailability = async (product: VendorProduct) => {
+    if (
+      pendingUpdates.current.has(product.id) ||
+      refreshing ||
+      product.status === "suspended"
+    )
+      return;
+
+    pendingUpdates.current.add(product.id);
+    setUpdatingIds([...pendingUpdates.current]);
+    setError("");
+
+    try {
+      const response = await setVendorProductAvailability(
+        product.id,
+        product.status === "active" ? "disabled" : "active",
+      );
+
+      setProducts((current) =>
+        current.map((currentProduct) =>
+          currentProduct.id === product.id ? response.product : currentProduct,
+        ),
+      );
+    } catch (failure) {
+      setError(
+        getErrorMessage(
+          failure,
+          "Unable to change availability. Please try again.",
+        ),
+      );
+    } finally {
+      pendingUpdates.current.delete(product.id);
+      setUpdatingIds([...pendingUpdates.current]);
+    }
+  };
+
+  return {
+    products,
+    categories,
+    selectedCategory,
+    loading,
+    refreshing,
+    loadingMore,
+    hasMore,
+    error,
+    updatingIds,
+    handleSelectCategory: (category: string) => setSelectedCategory(category),
+    handleRefresh: () => void fetchProducts(),
+    handleLoadMore,
+    toggleAvailability,
+    handleOpenProduct: (productId: number) =>
+      router.push(`/(app)/vendor-products/${productId}` as Href),
+    handleAddProduct: () => router.push("/(app)/products/add-products"),
+    handleOpenOrders: () => router.push("/(app)/orders/vendor-orders"),
+  };
 };

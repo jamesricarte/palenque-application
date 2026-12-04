@@ -5,7 +5,7 @@ import Skeleton from "@/src/components/ui/skeleton/Skeleton";
 const CategoryDetailsLoadingSkeleton = () => {
   return (
     <>
-      <View className="overflow-hidden rounded-[24px]">
+      <View className="overflow-hidden rounded-lg">
         <Skeleton width="100%" height={192} borderRadius={24} />
       </View>
 
@@ -44,7 +44,7 @@ const CategoryDetailsLoadingSkeleton = () => {
           {Array.from({ length: 2 }).map((_, index) => (
             <View
               key={index}
-              className="flex-row items-center px-4 py-4 bg-white border rounded-2xl border-white-600"
+              className="flex-row items-center px-4 py-4 bg-white border rounded-lg border-white-600"
             >
               <Skeleton width={48} height={48} borderRadius={999} />
 

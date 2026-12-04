@@ -1,6 +1,8 @@
+import { themeColors } from "@/src/constants/theme";
 import { View, type DimensionValue, LayoutChangeEvent } from "react-native";
 import React, { useEffect, useState } from "react";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -19,6 +21,16 @@ export default function Skeleton({
   height,
   borderRadius = 8,
 }: SkeletonProps) {
+  const opacity = useSharedValue(1);
+
+  useEffect(() => {
+    opacity.value = withRepeat(withTiming(0.5, { duration: 900 }), -1, true);
+
+    return () => cancelAnimation(opacity);
+  }, [opacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
   // const translateX = useSharedValue(-150);
 
   // const opacity = useSharedValue(1);
@@ -68,7 +80,7 @@ export default function Skeleton({
     //   onLayout={handleLayout}
     //   style={[
     //     {
-    //       backgroundColor: "#e8e8e8",
+    //       backgroundColor: themeColors.border,
     //       overflow: "hidden",
     //     },
     //     {
@@ -104,10 +116,10 @@ export default function Skeleton({
     //   </Animated.View>
     // </Animated.View>
 
-    <View
+    <Animated.View
       style={[
         {
-          backgroundColor: "#e8e8e8",
+          backgroundColor: themeColors.border,
           overflow: "hidden",
         },
         {
@@ -115,7 +127,8 @@ export default function Skeleton({
           height,
           borderRadius,
         },
+        animatedStyle,
       ]}
-    ></View>
+    />
   );
 }

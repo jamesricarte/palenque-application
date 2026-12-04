@@ -8,7 +8,7 @@ const ProductsLoadingSkeleton = () => {
       {Array.from({ length: 4 }).map((_, index) => (
         <View
           key={index}
-          className="overflow-hidden bg-white border rounded-md border-white-600"
+          className="overflow-hidden bg-white border rounded-lg border-white-600"
         >
           <Skeleton width="100%" height={100} borderRadius={8} />
 

@@ -6,7 +6,7 @@ const ProfileLoadingSkeleton = () => {
   return (
     <>
       {/* Profile Card */}
-      <View className="mt-6 bg-white border rounded-md border-white-600">
+      <View className="mt-6 bg-white border rounded-lg border-white-600">
         <View className="py-4 pl-4 pr-2">
           <Skeleton width={144} height={18} borderRadius={999} />
 
@@ -17,8 +17,8 @@ const ProfileLoadingSkeleton = () => {
       </View>
 
       {/* Quick Actions */}
-      <View className="mt-4 overflow-hidden bg-white border rounded-md border-white-600">
-        <View className="px-4 py-3 border-b border-white-600">
+      <View className="mt-4 overflow-hidden bg-white border rounded-lg border-white-600">
+        <View className="px-4 py-3 border-b border-white-600 bg-white">
           <Skeleton width={104} height={16} borderRadius={999} />
         </View>
 
@@ -42,13 +42,13 @@ const ProfileLoadingSkeleton = () => {
               </View>
             </View>
 
-            {index === 0 && <View className="h-[1px] bg-white-600" />}
+            {index === 0 && <View className="h-[1px] bg-surface" />}
           </View>
         ))}
       </View>
 
       {/* Logout Button */}
-      <View className="items-center justify-center py-4 mt-6 border rounded-md border-white-600">
+      <View className="items-center justify-center py-4 mt-6 border rounded-lg border-white-600">
         <Skeleton width={68} height={14} borderRadius={999} />
       </View>
     </>

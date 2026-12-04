@@ -1,32 +1,42 @@
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import { Tabs } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/src/hooks/useAuth";
 
+export const unstable_settings = { anchor: "home/index" };
+
 const ConsumerTabsLayout = () => {
-  const { session, isLoading } = useAuth();
-  const isLoggedIn = !!session;
+  const insets = useSafeAreaInsets();
+  const auth = useAuth();
+  const isLoggedIn = !!auth.session;
 
   return (
     <Tabs
+      backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#FFFFFF",
-        tabBarInactiveTintColor: "#FFFFFF",
+        tabBarActiveTintColor: themeColors.primary,
+        tabBarInactiveTintColor: themeColors.muted,
         tabBarStyle: {
-          backgroundColor: "#f16b44",
-          borderTopWidth: 0,
+          backgroundColor: themeColors.white,
+          borderTopWidth: 1,
+          borderTopColor: themeColors.border,
+          borderRadius: 0,
           elevation: 0,
           shadowOpacity: 0,
-          paddingTop: 11,
-          paddingBottom: 10,
-          height: 94,
-          display: !isLoading && !isLoggedIn ? "none" : "flex",
+          paddingTop: 9,
+          paddingBottom: Math.max(insets.bottom, 14),
+          height: 64 + Math.max(insets.bottom, 14),
+          display: !auth.isLoading && !isLoggedIn ? "none" : "flex",
         },
         tabBarLabelStyle: {
-          fontSize: 13,
-          marginTop: 4,
+          fontSize: 11,
+          fontFamily: "Poppins-Medium",
+          fontWeight: "400",
+          marginTop: 3,
         },
       }}
     >
@@ -34,11 +44,13 @@ const ConsumerTabsLayout = () => {
         name="home/index"
         options={{
           title: "Home",
-          tabBarIcon: ({ size, color, focused }) => (
+          tabBarIcon: ({ color }) => (
             <Ionicons
-              name={focused ? "home" : "home-outline"}
-              size={30}
-              color={typeof color === "number" ? undefined : color ?? undefined}
+              name="home-outline"
+              size={24}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}
@@ -48,11 +60,13 @@ const ConsumerTabsLayout = () => {
         options={{
           title: "My Orders",
           href: isLoggedIn ? undefined : null,
-          tabBarIcon: ({ size, color, focused }) => (
+          tabBarIcon: ({ color }) => (
             <Ionicons
-              name={focused ? "cube" : "cube-outline"}
-              size={30}
-              color={typeof color === "number" ? undefined : color ?? undefined}
+              name="cube-outline"
+              size={24}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}
@@ -62,11 +76,13 @@ const ConsumerTabsLayout = () => {
         options={{
           title: "Notifications",
           href: isLoggedIn ? undefined : null,
-          tabBarIcon: ({ size, color, focused }) => (
+          tabBarIcon: ({ color }) => (
             <Ionicons
-              name={focused ? "notifications" : "notifications-outline"}
-              size={30}
-              color={typeof color === "number" ? undefined : color ?? undefined}
+              name="notifications-outline"
+              size={24}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}
@@ -74,13 +90,15 @@ const ConsumerTabsLayout = () => {
       <Tabs.Screen
         name="profile/index"
         options={{
-          title: "Account",
+          title: "Profile",
           href: isLoggedIn ? undefined : null,
-          tabBarIcon: ({ size, color, focused }) => (
+          tabBarIcon: ({ color }) => (
             <Ionicons
-              name={focused ? "person" : "person-outline"}
-              size={30}
-              color={typeof color === "number" ? undefined : color ?? undefined}
+              name="person-outline"
+              size={24}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}

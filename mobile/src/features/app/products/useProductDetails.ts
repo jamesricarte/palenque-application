@@ -47,6 +47,7 @@ export const useProductDetails = (fetchCartCount: () => void) => {
                 .from("products")
                 .select()
                 .eq("id", productId)
+                .eq("status", "active")
                 .maybeSingle();
 
             if (productError) throw new Error(productError.message);
@@ -191,6 +192,7 @@ export const useProductDetails = (fetchCartCount: () => void) => {
                 .from("products")
                 .select("stock")
                 .eq("id", Number(product.id))
+                .eq("status", "active")
                 .maybeSingle();
 
         if (currentProductError) {

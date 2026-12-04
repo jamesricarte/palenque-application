@@ -1,0 +1,542 @@
+import {
+  ProductRequestError,
+  parseProductId,
+  validateProductUpdate,
+  decodeProductImage,
+  validateStoragePath,
+} from "./validation.ts";
+import { signCleanupToken, verifyCleanupToken } from "./cleanupToken.ts";
+
+const responseHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, PATCH, DELETE, OPTIONS",
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+};
+const productColumns =
+  "id, vendor_id, name, category, price, unit, stock, status, image_path, created_at";
+const respond = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: responseHeaders });
+const requireDatabaseResult = (
+  result: any,
+  message = "Your product request could not be completed. Please try again.",
+) => {
+  if (result.error) throw new ProductRequestError(503, message);
+
+  return result.data;
+};
+
+export const createVendorProductsHandler = (
+  admin: any,
+  cleanupSecret: string,
+) => {
+  const serializeProduct = (product: any) => ({
+    ...product,
+    imageUrl: product.image_path
+      ? admin.storage.from("products").getPublicUrl(product.image_path).data
+          .publicUrl
+      : null,
+  });
+  const getOwnedProduct = async (productId: number, vendorId: number) => {
+    const product = requireDatabaseResult(
+      await admin
+        .from("products")
+        .select(productColumns)
+        .eq("id", productId)
+        .eq("vendor_id", vendorId)
+        .maybeSingle(),
+    );
+
+    if (!product)
+      throw new ProductRequestError(
+        404,
+        "This product could not be found.",
+        "PRODUCT_NOT_FOUND",
+      );
+
+    return product;
+  };
+  const getOptions = async () => {
+    const results = await Promise.all([
+      admin.from("categories").select("name").order("name").limit(200),
+      admin.from("units").select("name").order("name").limit(200),
+    ]);
+
+    return {
+      categories: (requireDatabaseResult(results[0]) ?? []).map(
+        (category: any) => category.name,
+      ),
+      units: (requireDatabaseResult(results[1]) ?? []).map(
+        (unit: any) => unit.name,
+      ),
+    };
+  };
+  const removeImage = async (imagePath: string, vendorId: number) => {
+    validateStoragePath(imagePath, vendorId);
+
+    const references = await admin
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("image_path", imagePath)
+      .neq("status", "deleted");
+
+    requireDatabaseResult(
+      references,
+      "Image references could not be checked. Please try again.",
+    );
+
+    if (references.count === null || references.count === undefined)
+      throw new ProductRequestError(
+        503,
+        "Image references could not be checked. Please try again.",
+      );
+    if (references.count > 0) return;
+
+    const result = await admin.storage.from("products").remove([imagePath]);
+
+    if (result.error)
+      throw new ProductRequestError(
+        503,
+        "The product image could not be removed. Please try again.",
+      );
+  };
+
+  return async (request: Request) => {
+    if (request.method === "OPTIONS") return respond({ ok: true });
+    if (!["GET", "PATCH", "DELETE"].includes(request.method))
+      return respond({ error: "Method not allowed." }, 405);
+
+    try {
+      const bearerToken = request.headers
+        .get("authorization")
+        ?.match(/^Bearer\s+(\S+)$/i)?.[1];
+
+      if (!bearerToken)
+        throw new ProductRequestError(
+          401,
+          "Please sign in again to manage your products.",
+          "SIGN_IN_REQUIRED",
+        );
+
+      const authResult = await admin.auth.getUser(bearerToken);
+
+      if (authResult.error || !authResult.data?.user)
+        throw new ProductRequestError(
+          401,
+          "Please sign in again to manage your products.",
+          "SIGN_IN_REQUIRED",
+        );
+
+      const userId = authResult.data.user.id;
+      const [userResult, vendorResult] = await Promise.all([
+        admin
+          .from("users")
+          .select("status")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        admin
+          .from("vendors")
+          .select("id, vendor_status")
+          .eq("user_id", userId)
+          .maybeSingle(),
+      ]);
+      const account = requireDatabaseResult(userResult);
+      const vendor = requireDatabaseResult(vendorResult);
+
+      if (
+        !account ||
+        account.status !== "active" ||
+        !vendor ||
+        vendor.vendor_status !== "approved"
+      ) {
+        throw new ProductRequestError(
+          403,
+          "An active, approved vendor account is required.",
+          "VENDOR_ACCESS_REQUIRED",
+        );
+      }
+
+      const url = new URL(request.url);
+
+      if (request.method === "GET") {
+        const options = await getOptions();
+
+        if (url.searchParams.has("productId")) {
+          const product = await getOwnedProduct(
+            parseProductId(url.searchParams.get("productId")),
+            vendor.id,
+          );
+
+          return respond({ product: serializeProduct(product), ...options });
+        }
+
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const limit = Number(url.searchParams.get("limit") ?? 20);
+        const category = url.searchParams.get("category");
+
+        if (
+          !Number.isSafeInteger(offset) ||
+          offset < 0 ||
+          offset > 1000000 ||
+          !Number.isSafeInteger(limit) ||
+          limit < 1 ||
+          limit > 50
+        ) {
+          throw new ProductRequestError(400, "Choose a valid product page.");
+        }
+        if (category && !options.categories.includes(category))
+          throw new ProductRequestError(
+            400,
+            "Choose an available product category.",
+          );
+
+        let query = admin
+          .from("products")
+          .select(productColumns)
+          .eq("vendor_id", vendor.id)
+          .neq("status", "deleted");
+
+        if (category) query = query.eq("category", category);
+
+        const products =
+          requireDatabaseResult(
+            await query
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: false })
+              .range(offset, offset + limit),
+          ) ?? [];
+
+        return respond({
+          products: products.slice(0, limit).map(serializeProduct),
+          hasMore: products.length > limit,
+          ...options,
+        });
+      }
+
+      const declaredLength = Number(request.headers.get("content-length") ?? 0);
+
+      if (declaredLength > 8 * 1024 * 1024)
+        throw new ProductRequestError(
+          413,
+          "This upload is too large. Choose an image up to 5 MB.",
+        );
+
+      const bodyText = await request.text();
+
+      if (bodyText.length > 8 * 1024 * 1024)
+        throw new ProductRequestError(
+          413,
+          "This upload is too large. Choose an image up to 5 MB.",
+        );
+
+      let input: Record<string, unknown>;
+
+      try {
+        input = JSON.parse(bodyText);
+
+        if (!input || typeof input !== "object" || Array.isArray(input))
+          throw new Error();
+      } catch {
+        throw new ProductRequestError(400, "Enter valid product details.");
+      }
+
+      const productId = parseProductId(input.productId);
+      const product = await getOwnedProduct(productId, vendor.id);
+
+      if (request.method === "PATCH" && input.cleanupToken !== undefined) {
+        if (
+          Object.keys(input).some(
+            (key) => !["productId", "cleanupToken"].includes(key),
+          )
+        )
+          throw new ProductRequestError(
+            400,
+            "The cleanup request contains unsupported fields.",
+          );
+
+        const claim = await verifyCleanupToken(
+          input.cleanupToken,
+          cleanupSecret,
+          vendor.id,
+          productId,
+        );
+
+        await removeImage(claim.imagePath, vendor.id);
+
+        return respond({
+          product: serializeProduct(product),
+          committed: claim.committed,
+        });
+      }
+
+      if (request.method === "DELETE") {
+        if (Object.keys(input).some((key) => key !== "productId"))
+          throw new ProductRequestError(
+            400,
+            "The removal request contains unsupported fields.",
+          );
+        if (product.image_path)
+          validateStoragePath(product.image_path, vendor.id);
+
+        let deletedProduct = product;
+
+        if (product.status !== "deleted") {
+          deletedProduct = requireDatabaseResult(
+            await admin
+              .from("products")
+              .update({ status: "deleted", stock: 0 })
+              .eq("id", productId)
+              .eq("vendor_id", vendor.id)
+              .eq("status", product.status)
+              .select(productColumns)
+              .maybeSingle(),
+          );
+
+          if (!deletedProduct)
+            throw new ProductRequestError(
+              409,
+              "This product changed. Reload it before trying again.",
+              "PRODUCT_CHANGED",
+            );
+        }
+
+        try {
+          requireDatabaseResult(
+            await admin.from("cart_items").delete().eq("product_id", productId),
+          );
+
+          if (deletedProduct.image_path) {
+            await removeImage(deletedProduct.image_path, vendor.id);
+            requireDatabaseResult(
+              await admin
+                .from("products")
+                .update({ image_path: null })
+                .eq("id", productId)
+                .eq("vendor_id", vendor.id)
+                .eq("status", "deleted")
+                .eq("image_path", deletedProduct.image_path),
+            );
+          }
+        } catch {
+          return respond(
+            {
+              error:
+                "This product is no longer for sale, but removal cleanup is incomplete. Retry removal to finish.",
+              code: "DELETE_CLEANUP_PENDING",
+              product: serializeProduct(deletedProduct),
+            },
+            503,
+          );
+        }
+
+        return respond({ deleted: true });
+      }
+
+      if (product.status === "suspended")
+        throw new ProductRequestError(
+          409,
+          "Suspended products are read-only. Contact support for assistance.",
+          "PRODUCT_SUSPENDED",
+        );
+
+      if (product.status === "deleted")
+        throw new ProductRequestError(
+          409,
+          "This product has been removed and cannot be edited.",
+          "PRODUCT_DELETED",
+        );
+
+      if (
+        Object.keys(input).every((key) => ["productId", "status"].includes(key))
+      ) {
+        if (input.status !== "active" && input.status !== "disabled") {
+          throw new ProductRequestError(
+            400,
+            "Availability must be active or disabled.",
+          );
+        }
+
+        const updatedProduct = requireDatabaseResult(
+          await admin
+            .from("products")
+            .update({ status: input.status })
+            .eq("id", productId)
+            .eq("vendor_id", vendor.id)
+            .eq("status", product.status)
+            .select(productColumns)
+            .maybeSingle(),
+        );
+
+        if (!updatedProduct) {
+          throw new ProductRequestError(
+            409,
+            "This product changed. Reload it before trying again.",
+            "PRODUCT_CHANGED",
+          );
+        }
+
+        return respond({ product: serializeProduct(updatedProduct) });
+      }
+
+      const options = await getOptions();
+      const fields = validateProductUpdate(
+        input,
+        options.categories,
+        options.units,
+      );
+      let newImagePath: string | null = null;
+
+      if (input.image !== undefined) {
+        if (product.image_path)
+          validateStoragePath(product.image_path, vendor.id);
+
+        const image = decodeProductImage(input.image);
+
+        newImagePath = `product-images/vendor-${vendor.id}/${crypto.randomUUID()}.${image.extension}`;
+
+        const upload = await admin.storage
+          .from("products")
+          .upload(newImagePath, image.bytes, {
+            contentType: image.contentType,
+            upsert: false,
+          });
+
+        if (upload.error) {
+          try {
+            await removeImage(newImagePath, vendor.id);
+          } catch {
+            const cleanupToken = await signCleanupToken(
+              {
+                vendorId: vendor.id,
+                productId,
+                imagePath: newImagePath,
+                committed: false,
+              },
+              cleanupSecret,
+            );
+
+            return respond(
+              {
+                error:
+                  "The image upload was not completed. Retry saving to finish image cleanup and try again.",
+                code: "IMAGE_CLEANUP_PENDING",
+                cleanupToken,
+                product: serializeProduct(product),
+              },
+              503,
+            );
+          }
+
+          throw new ProductRequestError(
+            503,
+            "The selected image could not be uploaded. Please try again.",
+          );
+        }
+      }
+
+      let updatedProduct;
+
+      try {
+        let update = admin
+          .from("products")
+          .update({
+            ...fields,
+            ...(newImagePath ? { image_path: newImagePath } : {}),
+          })
+          .eq("id", productId)
+          .eq("vendor_id", vendor.id)
+          .eq("status", product.status);
+
+        update = product.image_path
+          ? update.eq("image_path", product.image_path)
+          : update.is("image_path", null);
+        updatedProduct = requireDatabaseResult(
+          await update.select(productColumns).maybeSingle(),
+        );
+
+        if (!updatedProduct)
+          throw new ProductRequestError(
+            409,
+            "This product changed. Reload it before trying again.",
+            "PRODUCT_CHANGED",
+          );
+      } catch (error) {
+        if (newImagePath) {
+          try {
+            await removeImage(newImagePath, vendor.id);
+          } catch {
+            const cleanupToken = await signCleanupToken(
+              {
+                vendorId: vendor.id,
+                productId,
+                imagePath: newImagePath,
+                committed: false,
+              },
+              cleanupSecret,
+            );
+
+            return respond(
+              {
+                error:
+                  "Changes were not saved. Retry saving to finish image cleanup and try again.",
+                code: "IMAGE_CLEANUP_PENDING",
+                cleanupToken,
+                product: serializeProduct(product),
+              },
+              503,
+            );
+          }
+        }
+
+        throw error;
+      }
+
+      if (newImagePath && product.image_path) {
+        try {
+          await removeImage(product.image_path, vendor.id);
+        } catch {
+          const cleanupToken = await signCleanupToken(
+            {
+              vendorId: vendor.id,
+              productId,
+              imagePath: product.image_path,
+              committed: true,
+            },
+            cleanupSecret,
+          );
+
+          return respond(
+            {
+              error:
+                "Changes were saved, but the previous image could not be removed. Retry saving to finish cleanup.",
+              code: "IMAGE_CLEANUP_PENDING",
+              cleanupToken,
+              product: serializeProduct(updatedProduct),
+            },
+            503,
+          );
+        }
+      }
+
+      return respond({ product: serializeProduct(updatedProduct) });
+    } catch (error) {
+      if (error instanceof ProductRequestError)
+        return respond(
+          { error: error.message, code: error.code },
+          error.status,
+        );
+
+      console.error("Vendor product operation failed", error);
+
+      return respond(
+        {
+          error:
+            "Your product request could not be completed. Please try again.",
+        },
+        503,
+      );
+    }
+  };
+};

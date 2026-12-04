@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
+import { themeColors } from "@/src/constants/theme";
+
 import type { LocationMapProps } from "@/src/features/auth/components/LocationMap.types";
 
 export default function LocationMap({
@@ -45,7 +47,7 @@ export default function LocationMap({
 
   return (
     <View className="flex-1 justify-center px-4 bg-white">
-      <Text className="mb-3 text-base text-white-700">
+      <Text className="mb-3 font-sans text-base text-muted">
         Enter coordinates to pin your delivery location.
       </Text>
       <View className="flex-row mb-3">
@@ -54,21 +56,30 @@ export default function LocationMap({
           value={latitude}
           onChangeText={setLatitude}
           placeholder="Latitude"
+          placeholderTextColor={themeColors.muted}
           keyboardType="decimal-pad"
-          className="flex-1 px-3 py-2 mr-2 border rounded-md border-white-600"
+          className="font-sans text-ink flex-1 px-3 py-2 mr-2 border rounded-lg border-border"
         />
         <TextInput
           accessibilityLabel="Longitude"
           value={longitude}
           onChangeText={setLongitude}
           placeholder="Longitude"
+          placeholderTextColor={themeColors.muted}
           keyboardType="decimal-pad"
-          className="flex-1 px-3 py-2 border rounded-md border-white-600"
+          className="font-sans text-ink flex-1 px-3 py-2 border rounded-lg border-border"
         />
       </View>
-      {error ? <Text className="mb-2 text-red-500">{error}</Text> : null}
-      <Pressable onPress={pinLocation} className="px-4 py-3 rounded-md bg-primary-500">
-        <Text className="font-semibold text-center text-white">Pin location</Text>
+      {error ? (
+        <Text className="mb-2 font-sans text-danger">{error}</Text>
+      ) : null}
+      <Pressable
+        onPress={pinLocation}
+        className="px-4 py-3 rounded-lg bg-primary-500"
+      >
+        <Text className="font-semibold text-center text-white">
+          Pin location
+        </Text>
       </Pressable>
     </View>
   );

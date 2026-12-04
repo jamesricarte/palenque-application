@@ -1,13 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { handleFormChange } from "@/src/utils/formHandler";
 import { supabase } from "@/src/config/supabaseClient";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 export const useCreatePassword = () => {
     const { phone } = useLocalSearchParams<{ phone?: string }>();
 
     const minLength = 6;
+
+    const pendingRegistration = useRef<string | null>(null);
+    const submitting = useRef(false);
 
     const [formData, setFormData] = useState({
         password: "",
@@ -26,11 +30,11 @@ export const useCreatePassword = () => {
         handleFormChange(setFormData, "confirmPassword", value);
 
     const requirements = useMemo(() => {
-        const pw = formData.password;
+        const password = formData.password;
 
         return {
-            minLength: pw.length >= minLength,
-            passwordsMatch: !!pw && pw === formData.confirmPassword,
+            minLength: password.length >= minLength,
+            passwordsMatch: !!password && password === formData.confirmPassword,
         };
     }, [formData.password, formData.confirmPassword, minLength]);
 
@@ -39,6 +43,10 @@ export const useCreatePassword = () => {
     }, [requirements]);
 
     const validate = () => {
+        if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) {
+            return "Please verify your phone number before creating a password.";
+        }
+
         if (!formData.password || !formData.confirmPassword) {
             return "Password fields should not be empty.";
         }
@@ -51,55 +59,99 @@ export const useCreatePassword = () => {
         return "";
     };
 
-    const toggleShowPassword = () => setShowPassword((p) => !p);
-    const toggleShowConfirmPassword = () => setShowConfirmPassword((p) => !p);
+    const toggleShowPassword = () => setShowPassword((previous) => !previous);
+    const toggleShowConfirmPassword = () =>
+        setShowConfirmPassword((previous) => !previous);
 
     const handleConfirm = async () => {
+        if (submitting.current) return;
         if (error) setError("");
 
-        const msg = validate();
-        if (msg) {
-            setError(msg);
+        const message = validate();
+
+        if (message) {
+            setError(message);
             return;
         }
 
         try {
+            submitting.current = true;
             setLoading(true);
 
-            const { data, error } = await supabase.auth.signUp({
-                email: `${phone}@palenque.dev`,
-                password: formData.password,
-            });
+            const email = `${phone}@palenque.dev`;
+            const credentials = { email, password: formData.password };
+            let result =
+                pendingRegistration.current === email
+                    ? await supabase.auth.signInWithPassword(credentials)
+                    : await supabase.auth.signUp(credentials);
 
-            if (error) {
-                console.error(error);
-                throw new Error(error.message);
+            if (
+                pendingRegistration.current !== email &&
+                result.error &&
+                ["user_already_exists", "email_exists"].includes(
+                    result.error.code ?? "",
+                )
+            ) {
+                result = await supabase.auth.signInWithPassword(credentials);
             }
 
-            if (data && data.user?.id) {
-                const id: string = data.user?.id;
+            if (result.error) throw result.error;
 
+            const { user, session } = result.data;
+
+            if (
+                !session ||
+                !user ||
+                session.user.id !== user.id ||
+                user.email !== email
+            ) {
+                throw new Error(
+                    "We could not sign you in after registration. Please contact support before trying again.",
+                );
+            }
+
+            pendingRegistration.current = email;
+
+            const id = user.id;
+            const { data: profile, error: profileError } = await supabase
+                .from("users")
+                .select("user_id, phone, first_name, last_name")
+                .eq("user_id", id)
+                .maybeSingle();
+
+            if (profileError) throw profileError;
+
+            if (
+                profile &&
+                (profile.phone !== phone ||
+                    (profile.first_name && profile.last_name))
+            ) {
+                throw new Error(
+                    "This phone number is already registered. Please log in to your account.",
+                );
+            }
+
+            if (!profile) {
                 const { error: insertError } = await supabase.from("users")
                     .insert({ user_id: id, status: "active", phone });
 
                 if (insertError) {
                     console.error("Error inserting new user:", insertError);
-                    throw new Error(insertError.message);
+                    throw insertError;
                 }
-
-                router.replace({
-                    pathname: "/(auth)/complete-profile",
-                    params: { id },
-                });
             }
-        } catch (error: any) {
-            const message = error?.response?.data?.error ||
-                error?.response?.data || error?.message || error ||
-                "Unknown error";
+
+            router.replace({
+                pathname: "/(auth)/complete-profile",
+                params: { id },
+            });
+        } catch (error: unknown) {
+            const message = getErrorMessage(error);
 
             setError(message);
             console.error(message);
         } finally {
+            submitting.current = false;
             setLoading(false);
         }
     };

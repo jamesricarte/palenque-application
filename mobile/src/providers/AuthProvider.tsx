@@ -1,5 +1,11 @@
-import React, { createContext, useEffect, useState } from "react";
-import { supabase } from "../config/supabaseClient";
+import React, {
+  createContext,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { supabase } from "@/src/config/supabaseClient";
 import { Session } from "@supabase/supabase-js";
 import { router } from "expo-router";
 
@@ -47,54 +53,143 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<userType | null>(null);
   const [vendorData, setVendorData] = useState<vendorDataType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionResolved, setSessionResolved] = useState(false);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setTimeout(() => {
-        setIsLoading(false);
-      }, 1000);
-    });
+  const mounted = useRef(false);
+  const activeSession = useRef<Session | null>(null);
+  const authEventVersion = useRef(0);
+  const profileRequestVersion = useRef(0);
+  const loggingOut = useRef(false);
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
+  const fetchUserData = useCallback(async (nextSession: Session | null) => {
+    if (!mounted.current) return;
 
-    return () => sub.subscription.unsubscribe();
+    if (
+      !nextSession ||
+      loggingOut.current ||
+      activeSession.current?.user.id !== nextSession.user.id
+    ) {
+      throw new Error("Your account session changed. Please try again.");
+    }
+
+    const userId = nextSession.user.id;
+    const requestVersion = ++profileRequestVersion.current;
+    const { data, error } = await supabase
+      .from("users")
+      .select()
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!mounted.current) return;
+
+    if (
+      requestVersion !== profileRequestVersion.current ||
+      activeSession.current?.user.id !== userId ||
+      loggingOut.current
+    ) {
+      throw new Error("Your account details changed. Please try again.");
+    }
+
+    if (error) throw new Error(error.message);
+    if (!data) {
+      throw new Error("Unable to load your account details. Please try again.");
+    }
+
+    const profileImageUrl = data.profile_image_path
+      ? supabase.storage.from("users").getPublicUrl(data.profile_image_path)
+          .data.publicUrl
+      : null;
+
+    setUser({ ...data, profile_image_url: profileImageUrl });
+    setIsLoading(false);
   }, []);
 
   useEffect(() => {
-    if (session) fetchUserData(session);
-  }, [session]);
+    mounted.current = true;
 
-  const fetchUserData = async (session: Session | null) => {
-    if (!session) return;
+    const applySession = (nextSession: Session | null) => {
+      if (!mounted.current) return;
 
-    try {
-      const { data, error } = await supabase
-        .from("users")
-        .select()
-        .eq("user_id", session.user.id)
-        .maybeSingle();
+      const previousUserId = activeSession.current?.user.id;
+      const nextUserId = nextSession?.user.id;
 
-      if (error) throw new Error(error.message);
+      activeSession.current = nextSession;
 
-      if (!data) throw new Error("User doesnt have user's info yet.");
+      if (previousUserId !== nextUserId) {
+        profileRequestVersion.current += 1;
+        setUser(null);
+        setVendorData(null);
 
-      data.profile_image_url = data.profile_image_path
-        ? supabase.storage.from("users").getPublicUrl(data.profile_image_path)
-            .data.publicUrl
-        : null;
+        if (nextSession) setIsLoading(true);
+      }
 
-      setUser(data);
-    } catch (error) {
-      console.error(error);
-      setUser(null);
+      setSession(nextSession);
+      setSessionResolved(true);
+    };
+    const initialVersion = authEventVersion.current;
+
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (authEventVersion.current === initialVersion) applySession(data.session);
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+
+        if (authEventVersion.current === initialVersion) applySession(null);
+      });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        authEventVersion.current += 1;
+        applySession(nextSession);
+      },
+    );
+
+    return () => {
+      mounted.current = false;
+      profileRequestVersion.current += 1;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  const sessionUserId = session?.user.id;
+
+  useEffect(() => {
+    if (!sessionResolved) return;
+
+    const nextSession = activeSession.current;
+
+    if (!nextSession) {
+      setIsLoading(false);
+      return;
     }
-  };
+
+    let current = true;
+
+    fetchUserData(nextSession)
+      .catch((error: unknown) => {
+        console.error(error);
+      })
+      .finally(() => {
+        if (
+          current &&
+          mounted.current &&
+          activeSession.current?.user.id === nextSession.user.id
+        ) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [sessionUserId, sessionResolved, fetchUserData]);
 
   const logout = async () => {
     try {
+      loggingOut.current = true;
+      profileRequestVersion.current += 1;
       setIsLoading(true);
 
       if (router.canDismiss?.()) {
@@ -102,15 +197,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       router.replace("/");
 
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+
+      if (error) throw error;
+      if (!mounted.current) return;
+
+      activeSession.current = null;
+      setSession(null);
       setUser(null);
       setVendorData(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
     } finally {
-      setTimeout(() => {
-        setIsLoading(false);
-      }, 1000);
+      loggingOut.current = false;
+
+      if (mounted.current) setIsLoading(false);
     }
   };
 

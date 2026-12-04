@@ -1,3 +1,4 @@
+import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
   View,
@@ -34,35 +35,37 @@ const AddProductScreen = () => {
   } = useAddProduct();
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
       {/* Header */}
-      <View className="flex-row items-center px-5 pt-2 pb-5 border-b border-white-600">
+      <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
         <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color="#111111" />
+          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
         </Pressable>
 
-        <Text className="text-[22px] font-semibold">Add Products</Text>
+        <Text className="text-xl font-bold text-brandBlack-500">
+          Add Products
+        </Text>
       </View>
 
       <ScrollView
         className="flex-1"
         contentContainerStyle={{
-          paddingHorizontal: 20,
+          paddingHorizontal: 16,
           paddingTop: 16,
           paddingBottom: 40,
         }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="mb-5 text-lg text-black-500">
+        <Text className="font-sans mb-5 text-lg text-brandBlack-500">
           Enter product details below.
         </Text>
 
         {/* Image Picker */}
         <Pressable
           onPress={handleSelectImage}
-          className="items-center justify-center overflow-hidden mb-4 rounded-md bg-brandBlack-50 h-[150px]"
+          className="items-center justify-center overflow-hidden mb-4 rounded-lg bg-white border border-white-600 h-[150px]"
         >
           {selectedImage ? (
             <Image
@@ -71,7 +74,7 @@ const AddProductScreen = () => {
               resizeMode="cover"
             />
           ) : (
-            <Ionicons name="images" size={28} color="white" />
+            <Ionicons name="images" size={28} color={themeColors.muted} />
           )}
         </Pressable>
 
@@ -80,22 +83,22 @@ const AddProductScreen = () => {
           value={productName}
           onChangeText={setProductName}
           placeholder="Product Name"
-          placeholderTextColor="#b5b5b5"
-          className="p-4 mb-4 text-lg bg-white border rounded-md border-white-600"
+          placeholderTextColor={themeColors.muted}
+          className="font-sans p-4 mb-4 text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
         />
 
         {/* Category */}
         <Pressable
           onPress={handleSelectCategory}
-          className="flex-row items-center justify-between p-4 mb-4 bg-white border rounded-md border-white-600"
+          className="flex-row items-center justify-between p-4 mb-4 bg-white border rounded-lg border-white-600"
         >
           <Text
-            className={`${category ? "text-black-500" : "text-[#b5b5b5]"} text-lg`}
+            className={`font-sans ${category ? "text-brandBlack-500" : "text-white-700"} text-lg`}
           >
             {category || "Category"}
           </Text>
 
-          <Ionicons name="chevron-down" size={20} color="#b5b5b5" />
+          <Ionicons name="chevron-down" size={20} color={themeColors.muted} />
         </Pressable>
 
         {/* Price and Unit */}
@@ -104,22 +107,22 @@ const AddProductScreen = () => {
             value={price}
             onChangeText={setPrice}
             placeholder="Price"
-            placeholderTextColor="#b5b5b5"
+            placeholderTextColor={themeColors.muted}
             keyboardType="numeric"
-            className="flex-1 p-4 text-lg bg-white border rounded-md border-white-600"
+            className="font-sans flex-1 p-4 text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
           />
 
           <Pressable
             onPress={handleSelectUnit}
-            className="flex-row items-center justify-between flex-1 p-4 bg-white border rounded-md border-white-600"
+            className="flex-row items-center justify-between flex-1 p-4 bg-white border rounded-lg border-white-600"
           >
             <Text
-              className={`${unit ? "text-black-500" : "text-[#b5b5b5]"} text-lg`}
+              className={`font-sans ${unit ? "text-brandBlack-500" : "text-white-700"} text-lg`}
             >
               {unit || "Unit"}
             </Text>
 
-            <Ionicons name="chevron-down" size={20} color="#b5b5b5" />
+            <Ionicons name="chevron-down" size={20} color={themeColors.muted} />
           </Pressable>
         </View>
 
@@ -127,10 +130,10 @@ const AddProductScreen = () => {
         <Pressable
           onPress={handleSaveProduct}
           disabled={isSaving}
-          className={`py-4 rounded-md ${isSaving ? "bg-primary-300" : "bg-primary-500"}`}
+          className={`py-4 rounded-lg ${isSaving ? "bg-primary-300" : "bg-primary-500"}`}
         >
           {isSaving ? (
-            <ActivityIndicator color="#ffffff" />
+            <ActivityIndicator color={themeColors.white} />
           ) : (
             <Text className="text-lg font-semibold text-center text-white">
               Save Product

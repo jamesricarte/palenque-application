@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/src/config/supabaseClient";
-import { useRouter } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
+import { switchAccountMode, type AccountModeNavigation } from "@/src/utils/switchAccountMode";
 
 import { useAuth } from "@/src/hooks/useAuth";
 
@@ -8,6 +9,7 @@ export const useProfile = () => {
     const { session, user, logout, isLoading: authLoading } = useAuth();
 
     const router = useRouter();
+    const navigation = useNavigation<AccountModeNavigation>("/(app)");
 
     const [hasApprovedVendorApplication, setHasApprovedVendorApplication] =
         useState(false);
@@ -68,7 +70,7 @@ export const useProfile = () => {
     };
 
     const onPressVendorDashboard = async () => {
-        router.push("/(app)/(vendor-tabs)/home");
+        switchAccountMode(navigation, "vendor");
     };
 
     const onPressLogout = async () => {

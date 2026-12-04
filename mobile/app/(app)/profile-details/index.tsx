@@ -1,3 +1,4 @@
+import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
   View,
@@ -29,36 +30,38 @@ const ProfileDetailsScreen = () => {
 
   if (isLoading) {
     return (
-      <SafeAreaView className="items-center justify-center flex-1 bg-white">
+      <SafeAreaView className="items-center justify-center flex-1 bg-surface">
         <StatusBar style="dark" />
-        <ActivityIndicator size="large" color="#F46B45" />
+        <ActivityIndicator size="large" color={themeColors.primary} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
       {/* Header */}
-      <View className="flex-row items-center px-5 pt-2 pb-5 border-b border-white-600">
+      <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
         <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color="#111111" />
+          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
         </Pressable>
 
-        <Text className="text-2xl font-semibold">My Profile</Text>
+        <Text className="text-2xl font-bold text-brandBlack-500">
+          My Profile
+        </Text>
       </View>
 
       <ScrollView
         className="flex-1"
         contentContainerStyle={{
-          paddingHorizontal: 20,
+          paddingHorizontal: 16,
           paddingTop: 20,
           paddingBottom: 40,
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="p-5 mb-5 overflow-hidden bg-white border rounded-md border-white-600">
+        <View className="p-5 mb-5 overflow-hidden bg-white border rounded-lg border-white-600">
           <View className="flex-row items-center">
             <View className="relative">
               {user?.profile_image_url ? (
@@ -68,8 +71,8 @@ const ProfileDetailsScreen = () => {
                   resizeMode="cover"
                 />
               ) : (
-                <View className="items-center justify-center w-16 h-16 rounded-full bg-brandBlack-50">
-                  <Text className="text-2xl font-semibold text-black">
+                <View className="items-center justify-center w-16 h-16 rounded-full bg-surface">
+                  <Text className="text-2xl font-bold text-brandBlack-500">
                     {initials}
                   </Text>
                 </View>
@@ -82,15 +85,19 @@ const ProfileDetailsScreen = () => {
                 hitSlop={10}
               >
                 {isUpdatingProfileImage ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color={themeColors.white} />
                 ) : (
-                  <Ionicons name="camera-outline" size={16} color="#ffffff" />
+                  <Ionicons
+                    name="camera-outline"
+                    size={16}
+                    color={themeColors.white}
+                  />
                 )}
               </Pressable>
             </View>
 
             <View className="flex-1 ml-4">
-              <Text className="text-2xl font-semibold text-black-500">
+              <Text className="text-2xl font-bold text-brandBlack-500">
                 {fullName}
               </Text>
             </View>
@@ -101,10 +108,12 @@ const ProfileDetailsScreen = () => {
           {profileSections.map((section) => (
             <View
               key={section.title}
-              className="overflow-hidden bg-white border rounded-md border-white-600"
+              className="overflow-hidden bg-white border rounded-lg border-white-600"
             >
-              <View className="px-4 py-3 border-b border-white-600">
-                <Text className="text-base font-semibold">{section.title}</Text>
+              <View className="px-4 py-3 border-b border-white-600 bg-white">
+                <Text className="text-base font-semibold text-brandBlack-500">
+                  {section.title}
+                </Text>
               </View>
 
               <View className="px-4 py-2">
@@ -114,15 +123,19 @@ const ProfileDetailsScreen = () => {
                     className={`${index !== section.items.length - 1 ? "border-b border-white-600" : ""} py-4`}
                   >
                     <View className="flex-row items-start gap-3">
-                      <View className="items-center justify-center w-10 h-10 rounded-full bg-[#fef0ec]">
-                        <Ionicons name={item.icon} size={20} color="#f16b44" />
+                      <View className="items-center justify-center w-10 h-10 rounded-full bg-primary-50">
+                        <Ionicons
+                          name={item.icon}
+                          size={20}
+                          color={themeColors.primary}
+                        />
                       </View>
 
                       <View className="flex-1">
-                        <Text className="text-sm text-white-700">
+                        <Text className="font-sans text-sm text-white-700">
                           {item.label}
                         </Text>
-                        <Text className="mt-1 text-base font-semibold text-black-500">
+                        <Text className="mt-1 text-base font-semibold text-brandBlack-500">
                           {item.value}
                         </Text>
                       </View>

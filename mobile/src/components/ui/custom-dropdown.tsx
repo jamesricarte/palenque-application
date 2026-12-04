@@ -1,3 +1,4 @@
+import { themeColors } from "@/src/constants/theme";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -60,23 +61,23 @@ export const CustomDropdown = <T,>({
     <View className="relative">
       <Pressable
         onPress={onToggle}
-        className="flex-row items-center justify-between p-4 bg-white border rounded-md border-white-600"
+        className="flex-row items-center justify-between p-4 bg-white border rounded-lg border-border"
       >
         <View className="flex-1 pr-3">
           <Text
-            className={`text-base ${selectedItem ? "text-black" : "text-[#b5b5b5]"}`}
+            className={`font-sans text-base ${selectedItem ? "text-black" : "text-muted"}`}
           >
             {selectedItem ? labelExtractor(selectedItem) : placeholder}
           </Text>
         </View>
 
         {loading ? (
-          <ActivityIndicator size="small" color="#111111" />
+          <ActivityIndicator size="small" color={themeColors.primary} />
         ) : (
           <Ionicons
             name={isOpen ? "chevron-up" : "chevron-down"}
             size={20}
-            color="#6f6f6f"
+            color={themeColors.muted}
           />
         )}
       </Pressable>
@@ -85,11 +86,11 @@ export const CustomDropdown = <T,>({
       {shouldRender ? (
         <Animated.View
           style={{ opacity: fadeAnim, top: 58 }}
-          className="absolute z-20 w-full overflow-hidden bg-white border rounded-md shadow-lg border-white-600"
+          className="absolute z-20 w-full overflow-hidden bg-white border rounded-lg shadow-lg border-border"
         >
           {loading ? (
             <View className="items-center py-4">
-              <ActivityIndicator size="small" color="#111111" />
+              <ActivityIndicator size="small" color={themeColors.primary} />
             </View>
           ) : items.length > 0 ? (
             <ScrollView
@@ -109,11 +110,11 @@ export const CustomDropdown = <T,>({
                     key={itemKey}
                     disabled={isDisabled}
                     onPress={() => onSelect(item)}
-                    className={`flex-row items-center justify-between px-4 py-3 ${index !== items.length - 1 ? "border-b border-white-600" : ""} ${isDisabled ? "opacity-60" : ""} ${isSelected ? "bg-white-600" : "bg-white"}`}
+                    className={`flex-row items-center justify-between px-4 py-3 ${index !== items.length - 1 ? "border-b border-border" : ""} ${isDisabled ? "opacity-60" : ""} ${isSelected ? "bg-surface" : "bg-white"}`}
                   >
                     <View className="flex-1 pr-3">
                       <Text
-                        className={`text-base ${isDisabled ? "text-white-700" : "text-black"}`}
+                        className={`font-sans text-base ${isDisabled ? "text-muted" : "text-black"}`}
                       >
                         {labelExtractor(item)}
                       </Text>
@@ -122,7 +123,11 @@ export const CustomDropdown = <T,>({
                     </View>
 
                     {isSelected ? (
-                      <Ionicons name="checkmark" size={18} color="#F46B45" />
+                      <Ionicons
+                        name="checkmark"
+                        size={18}
+                        color={themeColors.primary}
+                      />
                     ) : null}
                   </Pressable>
                 );
@@ -130,7 +135,9 @@ export const CustomDropdown = <T,>({
             </ScrollView>
           ) : (
             <View className="px-4 py-3">
-              <Text className="text-base text-white-700">{emptyText}</Text>
+              <Text className="font-sans text-base text-muted">
+                {emptyText}
+              </Text>
             </View>
           )}
         </Animated.View>

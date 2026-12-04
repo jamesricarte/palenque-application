@@ -6,7 +6,7 @@ const HomeLoadingSkeleton = () => {
   return (
     <>
       {/* Welcome Card */}
-      <View className="flex-row items-center justify-between px-4 py-4 mt-6 bg-white border rounded-md border-white-600">
+      <View className="flex-row items-center justify-between px-4 py-4 mt-6 bg-white border rounded-lg border-white-600">
         <View className="flex-1 pr-4">
           <Skeleton width={176} height={18} borderRadius={999} />
 
@@ -22,7 +22,7 @@ const HomeLoadingSkeleton = () => {
       <View className="mt-6">
         <Skeleton width={112} height={16} borderRadius={999} />
 
-        <View className="justify-center px-6 mt-3 bg-white border rounded-md h-[104px] border-white-600">
+        <View className="justify-center px-4 mt-3 bg-white border rounded-lg h-[104px] border-white-600">
           <Skeleton width={180} height={12} borderRadius={999} />
         </View>
       </View>
@@ -31,7 +31,7 @@ const HomeLoadingSkeleton = () => {
       <View className="mt-6">
         <Skeleton width={116} height={16} borderRadius={999} />
 
-        <View className="flex-row items-center justify-between px-4 py-4 mt-3 bg-white border rounded-md border-white-600">
+        <View className="flex-row items-center justify-between px-4 py-4 mt-3 bg-white border rounded-lg border-white-600">
           <View className="flex-row items-center gap-3">
             <Skeleton width={22} height={22} borderRadius={999} />
             <Skeleton width={88} height={16} borderRadius={999} />
@@ -40,7 +40,7 @@ const HomeLoadingSkeleton = () => {
           <Skeleton width={22} height={22} borderRadius={999} />
         </View>
 
-        <View className="px-4 py-4 mt-3 bg-white border rounded-md border-white-600">
+        <View className="px-4 py-4 mt-3 bg-white border rounded-lg border-white-600">
           <View className="flex-row items-center justify-between">
             <Skeleton width={88} height={16} borderRadius={999} />
             <Skeleton width={72} height={16} borderRadius={999} />

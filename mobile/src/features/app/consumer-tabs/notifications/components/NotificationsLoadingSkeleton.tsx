@@ -6,7 +6,10 @@ const NotificationsLoadingSkeleton = () => {
   return (
     <View>
       {Array.from({ length: 3 }).map((_, index) => (
-        <View key={index} className="px-5 py-4 border-b border-white-600">
+        <View
+          key={index}
+          className="px-4 py-4 border-b border-white-600 bg-white"
+        >
           <Skeleton width={140} height={18} borderRadius={999} />
 
           <View className="mt-3">

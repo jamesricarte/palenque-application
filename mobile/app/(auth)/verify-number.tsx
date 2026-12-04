@@ -11,104 +11,103 @@ import { Ionicons } from "@expo/vector-icons";
 import { useVerifyNumber } from "@/src/features/auth/useVerifyNumber";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { themeColors } from "@/src/constants/theme";
 
 const VerifyNumberScreen = () => {
-  const {
-    router,
-    countryCallingCode,
-    phone,
-    digits,
-    inputRefs,
-    handleChange,
-    handleKeyPress,
-    error,
-    loading,
-    handleVerify,
-    handleResend,
-    resendTimeout,
-  } = useVerifyNumber();
+  const verifyNumber = useVerifyNumber();
 
   return (
     <SafeAreaView className="flex-1 bg-white">
       <StatusBar style="dark" />
 
-      <View className="flex-1 mx-6">
+      <View className="flex-1 mx-4 pt-3">
         {/* Top bar */}
         <View className="flex-row items-center justify-between">
           <Pressable
-            onPress={() => router.back()}
-            className="items-center justify-center w-10 h-10 rounded-full bg-white-600"
+            onPress={() => verifyNumber.router.back()}
+            className="items-center justify-center w-10 h-10 rounded-full bg-surface"
           >
-            <Ionicons name="chevron-back" size={24} color="#b5b5b5" />
+            <Ionicons name="chevron-back" size={24} color={themeColors.text} />
           </Pressable>
 
-          <Text className="text-base text-black">Step 1 of 3</Text>
+          <Text className="font-sans text-base text-black">Step 1 of 3</Text>
         </View>
 
         {/* Content */}
         <View className="mt-10">
-          <Text className="text-3xl font-semibold">Verify your number</Text>
-          <Text className="mt-2 text-xl text-primary-500">
+          <Text className="text-[26px] font-bold text-ink">
+            Verify your number
+          </Text>
+          <Text className="font-sans mt-2 text-base leading-6 text-muted">
             Enter the 6-digit code sent to your mobile.
           </Text>
 
-          <Text className="mt-8 text-base text-white-700">
+          <Text className="font-sans mt-8 text-base text-muted">
             Code sent to{" "}
             <Text className="font-semibold text-black">
-              {countryCallingCode} {phone?.replace("+63", "")}
+              {verifyNumber.countryCallingCode}{" "}
+              {verifyNumber.phone?.replace("+63", "")}
             </Text>
           </Text>
 
           {/* OTP boxes */}
           <View className="flex-row justify-between mt-5">
-            {digits.map((d, i) => (
+            {verifyNumber.digits.map((digit, index) => (
               <TextInput
-                key={i}
+                key={index}
                 ref={(ref) => {
-                  inputRefs.current[i] = ref;
+                  verifyNumber.inputRefs.current[index] = ref;
                 }}
-                value={d}
-                onChangeText={(v) => handleChange(i, v)}
-                onKeyPress={(e) => handleKeyPress(i, e)}
+                value={digit}
+                onChangeText={(value) =>
+                  verifyNumber.handleChange(index, value)
+                }
+                onKeyPress={(event) =>
+                  verifyNumber.handleKeyPress(index, event)
+                }
                 keyboardType="number-pad"
                 maxLength={1}
-                className={`w-[14%] h-14 text-xl text-center border rounded-md ${
-                  error ? "border-red-500" : "border-white-600"
+                className={`text-ink font-sans w-[14%] h-14 text-xl text-center border rounded-lg ${
+                  verifyNumber.error ? "border-red-500" : "border-border"
                 }`}
                 returnKeyType="done"
               />
             ))}
           </View>
 
-          {error ? <Text className="mt-4 text-red-500">{error}</Text> : null}
+          {verifyNumber.error ? (
+            <Text className="font-sans mt-4 text-red-500">
+              {verifyNumber.error}
+            </Text>
+          ) : null}
 
           {/* Verify button */}
           <Pressable
-            className={`mt-8 py-4 rounded-md ${
-              !loading ? "bg-primary-500" : "bg-gray-300"
+            className={`mt-8 py-4 rounded-lg ${
+              !verifyNumber.loading ? "bg-primary-500" : "bg-brandBlack-200"
             }`}
-            onPress={handleVerify}
-            disabled={loading}
+            onPress={verifyNumber.handleVerify}
+            disabled={verifyNumber.loading}
           >
-            {!loading ? (
-              <Text className="text-lg font-semibold text-center text-white">
+            {!verifyNumber.loading ? (
+              <Text className="text-base font-semibold text-center text-white">
                 Verify Code
               </Text>
             ) : (
-              <ActivityIndicator size="small" color="white" />
+              <ActivityIndicator size="small" color={themeColors.white} />
             )}
           </Pressable>
 
           {/* Resend */}
 
           <Pressable
-            onPress={handleResend}
-            disabled={loading || resendTimeout > 0}
+            onPress={verifyNumber.handleResend}
+            disabled={verifyNumber.loading || verifyNumber.resendTimeout > 0}
             className="items-center mt-5"
           >
-            <Text className="text-lg text-white-700">
-              {resendTimeout > 0
-                ? `Resend in ${resendTimeout} secs`
+            <Text className="font-sans text-lg text-muted">
+              {verifyNumber.resendTimeout > 0
+                ? `Resend in ${verifyNumber.resendTimeout} secs`
                 : "Resend Verification Code"}
             </Text>
           </Pressable>

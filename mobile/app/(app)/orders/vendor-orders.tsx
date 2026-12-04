@@ -1,11 +1,6 @@
+import { themeColors } from "@/src/constants/theme";
 import React from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  Image,
-  ScrollView,
-} from "react-native";
+import { View, Text, Pressable, Image, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -46,20 +41,22 @@ const VendorOrdersScreen = () => {
   } = useVendorOrders();
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
       {/* Header */}
-      <View className="flex-row items-center px-5 pt-2 pb-5 border-b border-white-600">
+      <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
         <Pressable className="mr-3" hitSlop={10} onPress={handleBack}>
-          <Ionicons name="arrow-back" size={24} color="#111111" />
+          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
         </Pressable>
 
-        <Text className="text-[22px] font-semibold">Manage Orders</Text>
+        <Text className="text-xl font-bold text-brandBlack-500">
+          Manage Orders
+        </Text>
       </View>
 
       {/* Tabs */}
-      <View className="px-5 py-4 border-b border-white-600">
+      <View className="px-4 py-4 border-b border-white-600 bg-white">
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row gap-2">
             {orderTabs.map((tab) => {
@@ -69,15 +66,15 @@ const VendorOrdersScreen = () => {
                 <Pressable
                   key={tab}
                   onPress={() => setActiveTab(tab)}
-                  className={`px-4 py-2 rounded-md border ${
+                  className={`px-4 py-2 rounded-lg border ${
                     isActive
                       ? "bg-primary-500 border-primary-500"
-                      : "bg-white border-brandBlack-50"
+                      : "bg-white border-white-600"
                   }`}
                 >
                   <Text
-                    className={`text-[13px] ${
-                      isActive ? "text-white" : "text-black-500"
+                    className={`font-sans text-[13px] ${
+                      isActive ? "text-white" : "text-brandBlack-500"
                     }`}
                   >
                     {tab}
@@ -92,7 +89,7 @@ const VendorOrdersScreen = () => {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{
-          paddingHorizontal: 20,
+          paddingHorizontal: 16,
           paddingTop: 16,
           paddingBottom: 40,
         }}
@@ -102,7 +99,9 @@ const VendorOrdersScreen = () => {
           <VendorOrdersLoadingSkeleton />
         ) : orders.length === 0 ? (
           <View className="items-center justify-center py-12">
-            <Text className="text-base text-white-700">No orders found.</Text>
+            <Text className="font-sans text-base text-white-700">
+              No orders found.
+            </Text>
           </View>
         ) : (
           <View className="gap-4">
@@ -112,23 +111,23 @@ const VendorOrdersScreen = () => {
               return (
                 <View
                   key={order.id}
-                  className="p-4 bg-white border rounded-md border-brandBlack-50"
+                  className="p-4 bg-white border rounded-lg border-white-600"
                 >
                   {/* Top Row */}
                   <View className="flex-row items-start justify-between mb-6">
                     <View className="flex-1 pr-3">
-                      <Text className="mb-1 text-xl font-medium text-black-500">
+                      <Text className="mb-1 text-xl font-medium text-brandBlack-500">
                         Order #{order.orderNumber}
                       </Text>
-                      <Text className="mt-1 text-lg text-black-400">
+                      <Text className="font-sans mt-1 text-lg text-white-700">
                         Customer: {order.customerName}
                       </Text>
                     </View>
 
                     <View
-                      className={`px-6 py-[6px] rounded-full ${statusClassNameMap[order.status]}`}
+                      className={`px-4 py-[6px] rounded-full ${statusClassNameMap[order.status]}`}
                     >
-                      <Text className="text-[12px] text-white">
+                      <Text className="font-sans text-[12px] text-white">
                         {statusLabelMap[order.status]}
                       </Text>
                     </View>
@@ -141,26 +140,26 @@ const VendorOrdersScreen = () => {
                         {item.image ? (
                           <Image
                             source={{ uri: item.image }}
-                            className="w-[52px] h-[52px] rounded-md"
+                            className="w-[52px] h-[52px] rounded-lg"
                             resizeMode="cover"
                           />
                         ) : (
-                          <View className="w-[52px] h-[52px] rounded-md bg-brandBlack-50" />
+                          <View className="w-[52px] h-[52px] rounded-lg bg-surface" />
                         )}
 
                         <View className="flex-1 ml-3">
-                          <Text className="text-base font-medium text-black-500">
+                          <Text className="text-base font-medium text-brandBlack-500">
                             {item.name}
                           </Text>
-                          <Text className="text-[13px] text-white-700">
+                          <Text className="font-sans text-[13px] text-white-700">
                             {item.unit}
                           </Text>
-                          <Text className="text-base text-primary-500">
+                          <Text className="font-sans text-base text-primary-500">
                             {item.priceLabel}
                           </Text>
                         </View>
 
-                        <Text className="text-base text-black-400">
+                        <Text className="font-sans text-base text-white-700">
                           Qty:{item.quantity}
                         </Text>
                       </View>
@@ -169,7 +168,7 @@ const VendorOrdersScreen = () => {
 
                   {/* Total */}
                   <View className="flex-row items-center justify-between mb-4">
-                    <Text className="text-lg font-medium text-black-500">
+                    <Text className="text-lg font-medium text-brandBlack-500">
                       Total Amount:
                     </Text>
                     <Text className="text-lg font-medium text-primary-500">
@@ -185,7 +184,7 @@ const VendorOrdersScreen = () => {
 
                     <View className="flex-row items-center gap-1">
                       <Image
-                        className="w-6 h-6 rounded-md opacity-75"
+                        className="w-6 h-6 rounded-lg opacity-75"
                         resizeMode="cover"
                         source={CashIcon}
                       />
@@ -199,7 +198,7 @@ const VendorOrdersScreen = () => {
                   {order.status === "pending" ? (
                     <View className="flex-row gap-3">
                       <Pressable
-                        className={`items-center justify-center flex-1 py-2 rounded-md bg-primary-500 ${
+                        className={`items-center justify-center flex-1 py-2 rounded-lg bg-primary-500 ${
                           isProcessing ? "opacity-70" : ""
                         }`}
                         onPress={() => handleAcceptOrder(order.id)}
@@ -211,20 +210,20 @@ const VendorOrdersScreen = () => {
                       </Pressable>
 
                       <Pressable
-                        className={`items-center justify-center flex-1 py-2 bg-white border rounded-md border-brandBlack-50 ${
+                        className={`items-center justify-center flex-1 py-2 bg-white border rounded-lg border-white-600 ${
                           isProcessing ? "opacity-70" : ""
                         }`}
                         onPress={() => handleDeclineOrder(order.id)}
                         disabled={isProcessing}
                       >
-                        <Text className="text-base text-black-500">
+                        <Text className="font-sans text-base text-brandBlack-500">
                           Decline Order
                         </Text>
                       </Pressable>
                     </View>
                   ) : (
                     <Pressable
-                      className={`items-center justify-center py-2 rounded-md bg-primary-500 ${
+                      className={`items-center justify-center py-2 rounded-lg bg-primary-500 ${
                         isProcessing ||
                         order.status === "completed" ||
                         order.status === "cancelled"
@@ -244,12 +243,12 @@ const VendorOrdersScreen = () => {
                         {order.status === "confirmed"
                           ? "Start Preparing"
                           : order.status === "preparing"
-                          ? "Done Preparing"
-                          : order.status === "ready"
-                          ? "Complete Order"
-                          : order.status === "cancelled"
-                          ? "Order Cancelled"
-                          : "Order Completed"}
+                            ? "Done Preparing"
+                            : order.status === "ready"
+                              ? "Complete Order"
+                              : order.status === "cancelled"
+                                ? "Order Cancelled"
+                                : "Order Completed"}
                       </Text>
                     </Pressable>
                   )}

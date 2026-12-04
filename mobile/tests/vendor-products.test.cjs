@@ -1,0 +1,632 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+const typescript = require("typescript");
+const { webcrypto } = require("node:crypto");
+const functionDirectory = path.resolve(
+  __dirname,
+  "../../supabase/functions/vendor-products",
+);
+const modules = new Map();
+
+const loadTypeScript = (filename) => {
+  if (modules.has(filename)) return modules.get(filename);
+
+  const loadedModule = { exports: {} };
+  const source = typescript.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: {
+      module: typescript.ModuleKind.CommonJS,
+      target: typescript.ScriptTarget.ES2022,
+    },
+  }).outputText;
+
+  vm.runInNewContext(
+    source,
+    {
+      module: loadedModule,
+      exports: loadedModule.exports,
+      Request,
+      Response,
+      URL,
+      TextEncoder,
+      TextDecoder,
+      atob,
+      btoa,
+      crypto: webcrypto,
+      console: { error() {} },
+      require(moduleName) {
+        return loadTypeScript(path.resolve(path.dirname(filename), moduleName));
+      },
+    },
+    { filename },
+  );
+  modules.set(filename, loadedModule.exports);
+
+  return loadedModule.exports;
+};
+const { createVendorProductsHandler } = loadTypeScript(
+  path.join(functionDirectory, "handler.ts"),
+);
+const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]).toString(
+  "base64",
+);
+const originalPath = "product-images/vendor-10/original.png";
+const fields = {
+  name: "Fresh tuna",
+  category: "Seafood",
+  price: 190.5,
+  unit: "kg",
+  stock: 8,
+  status: "active",
+};
+
+const createBackend = () => {
+  const original = {
+    id: 1,
+    vendor_id: 10,
+    ...fields,
+    image_path: originalPath,
+    created_at: "2026-12-01T00:00:00Z",
+  };
+  const state = {
+    tables: {
+      products: [
+        original,
+        {
+          ...original,
+          id: 2,
+          vendor_id: 11,
+          name: "Foreign product",
+          image_path: "product-images/vendor-11/other.png",
+        },
+      ],
+      users: [
+        { user_id: "owner", status: "active" },
+        { user_id: "foreign", status: "active" },
+        { user_id: "consumer", status: "active" },
+        { user_id: "inactive", status: "suspended" },
+      ],
+      vendors: [
+        { id: 10, user_id: "owner", vendor_status: "approved" },
+        { id: 11, user_id: "foreign", vendor_status: "approved" },
+        { id: 12, user_id: "inactive", vendor_status: "approved" },
+      ],
+      categories: [{ name: "Seafood" }, { name: "Vegetables" }],
+      units: [{ name: "kg" }, { name: "pc" }],
+      cart_items: [
+        { id: 1, product_id: 1 },
+        { id: 2, product_id: 2 },
+      ],
+      order_items: [
+        { id: 1, product_id: 1, product_name: "Historical tuna", quantity: 2 },
+      ],
+    },
+    files: new Set([originalPath]),
+    removals: [],
+    uploads: [],
+    operations: [],
+    failedRemovalPaths: new Set(),
+    failEveryRemoval: false,
+    failProductUpdate: false,
+    failCartCleanup: false,
+  };
+  const admin = {
+    auth: {
+      async getUser(token) {
+        return ["owner", "foreign", "consumer", "inactive"].includes(token)
+          ? { data: { user: { id: token } }, error: null }
+          : { data: { user: null }, error: new Error("Invalid JWT") };
+      },
+    },
+    from(table) {
+      let operation = "select";
+      let values;
+      let head = false;
+      let singular = false;
+      let range;
+      const filters = [];
+      const query = {
+        select(columns, options) {
+          head = options?.head ?? false;
+          return query;
+        },
+        eq(column, value) {
+          filters.push((row) => row[column] === value);
+          return query;
+        },
+        neq(column, value) {
+          filters.push((row) => row[column] !== value);
+          return query;
+        },
+        is(column, value) {
+          filters.push((row) => row[column] === value);
+          return query;
+        },
+        order() {
+          return query;
+        },
+        limit(limit) {
+          range = [0, limit - 1];
+          return query;
+        },
+        range(start, end) {
+          range = [start, end];
+          return query;
+        },
+        maybeSingle() {
+          singular = true;
+          return query;
+        },
+        update(fields) {
+          operation = "update";
+          values = fields;
+          return query;
+        },
+        delete() {
+          operation = "delete";
+          return query;
+        },
+        then(resolve, reject) {
+          state.operations.push({ table, operation, values });
+
+          if (
+            table === "products" &&
+            operation === "update" &&
+            state.failProductUpdate
+          )
+            return Promise.resolve({
+              data: null,
+              error: new Error("DB unavailable"),
+            }).then(resolve, reject);
+          if (
+            table === "cart_items" &&
+            operation === "delete" &&
+            state.failCartCleanup
+          )
+            return Promise.resolve({
+              data: null,
+              error: new Error("Cart cleanup unavailable"),
+            }).then(resolve, reject);
+
+          let rows = state.tables[table].filter((row) =>
+            filters.every((filter) => filter(row)),
+          );
+
+          if (operation === "update")
+            rows.forEach((row) => Object.assign(row, values));
+          if (operation === "delete")
+            state.tables[table] = state.tables[table].filter(
+              (row) => !rows.includes(row),
+            );
+          const count = rows.length;
+
+          if (range) rows = rows.slice(range[0], range[1] + 1);
+          const data = head
+            ? null
+            : singular
+              ? rows[0]
+                ? { ...rows[0] }
+                : null
+              : rows.map((row) => ({ ...row }));
+
+          return Promise.resolve({ data, count, error: null }).then(
+            resolve,
+            reject,
+          );
+        },
+      };
+
+      return query;
+    },
+    storage: {
+      from() {
+        return {
+          getPublicUrl(imagePath) {
+            return {
+              data: { publicUrl: `http://storage/products/${imagePath}` },
+            };
+          },
+          async upload(imagePath) {
+            state.uploads.push(imagePath);
+            state.files.add(imagePath);
+            return { error: null };
+          },
+          async remove(imagePaths) {
+            state.removals.push(...imagePaths);
+
+            if (
+              state.failEveryRemoval ||
+              imagePaths.some((imagePath) =>
+                state.failedRemovalPaths.has(imagePath),
+              )
+            )
+              return { error: new Error("Storage unavailable") };
+
+            imagePaths.forEach((imagePath) => state.files.delete(imagePath));
+
+            return { error: null };
+          },
+        };
+      },
+    },
+  };
+  const handler = createVendorProductsHandler(admin, "test-cleanup-secret");
+  const request = async (method = "GET", body, query = "", token = "owner") => {
+    const response = await handler(
+      new Request(`http://localhost/vendor-products${query}`, {
+        method,
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          "Content-Type": "application/json",
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+
+    return { status: response.status, data: await response.json() };
+  };
+
+  return { state, request };
+};
+
+test("vendor product endpoint authenticates account and derives ownership rather than trusting client vendor IDs", async () => {
+  const backend = createBackend();
+
+  assert.equal((await backend.request("GET", undefined, "", null)).status, 401);
+  assert.equal(
+    (await backend.request("GET", undefined, "", "invalid")).status,
+    401,
+  );
+  assert.equal(
+    (await backend.request("GET", undefined, "", "consumer")).status,
+    403,
+  );
+  assert.equal(
+    (await backend.request("GET", undefined, "", "inactive")).status,
+    403,
+  );
+  assert.equal(
+    (await backend.request("GET", undefined, "?productId=2")).status,
+    404,
+  );
+  assert.equal(
+    (await backend.request("PATCH", { productId: 2, ...fields, vendor_id: 10 }))
+      .status,
+    404,
+  );
+  assert.equal((await backend.request("DELETE", { productId: 2 })).status, 404);
+  const result = await backend.request("GET", undefined, "?vendorId=11");
+
+  assert.equal(result.status, 200);
+  assert.deepEqual(
+    result.data.products.map((product) => product.id),
+    [1],
+  );
+  assert.equal(
+    backend.state.operations.some(
+      (operation) => operation.operation !== "select",
+    ),
+    false,
+  );
+});
+
+test("owner list pagination and category filtering hide deleted records and provide live categories and units", async () => {
+  const backend = createBackend();
+  const original = backend.state.tables.products[0];
+
+  backend.state.tables.products.push(
+    { ...original, id: 3, category: "Vegetables" },
+    { ...original, id: 4, status: "deleted" },
+  );
+  const page = await backend.request("GET", undefined, "?limit=1");
+
+  assert.equal(page.data.hasMore, true);
+  assert.equal(page.data.products.length, 1);
+  const category = await backend.request(
+    "GET",
+    undefined,
+    "?category=Vegetables",
+  );
+
+  assert.deepEqual(
+    category.data.products.map((product) => product.id),
+    [3],
+  );
+  assert.deepEqual(category.data.categories, ["Seafood", "Vegetables"]);
+  assert.deepEqual(category.data.units, ["kg", "pc"]);
+  assert.equal(
+    (await backend.request("GET", undefined, "?category=Imaginary")).status,
+    400,
+  );
+  assert.equal(
+    (await backend.request("GET", undefined, "?offset=-1")).status,
+    400,
+  );
+  assert.equal(
+    (await backend.request("GET", undefined, "?limit=500")).status,
+    400,
+  );
+});
+
+test("invalid edits and forged fields never mutate products or storage", async () => {
+  const invalidFields = [
+    { name: " " },
+    { category: "Unknown" },
+    { unit: "invalid" },
+    { price: -1 },
+    { price: 1.234 },
+    { stock: -1 },
+    { stock: 1.5 },
+    { status: "deleted" },
+    { vendor_id: 11 },
+    { image_path: "another-file" },
+    { image: { base64: "not image", contentType: "image/png" } },
+    { image: { base64: png, contentType: "image/jpeg" } },
+  ];
+
+  for (const invalid of invalidFields) {
+    const backend = createBackend();
+    const result = await backend.request("PATCH", {
+      productId: 1,
+      ...fields,
+      ...invalid,
+    });
+
+    assert.equal(result.status, 400, JSON.stringify(invalid));
+    assert.equal(backend.state.uploads.length, 0);
+    assert.equal(
+      backend.state.operations.some(
+        (operation) => operation.operation !== "select",
+      ),
+      false,
+    );
+  }
+});
+
+test("availability and stock updates persist while suspended or deleted products cannot be edited", async () => {
+  const backend = createBackend();
+  const updated = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    stock: 0,
+    status: "disabled",
+  });
+
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.product.stock, 0);
+  assert.equal(updated.data.product.status, "disabled");
+  backend.state.tables.products[0].status = "suspended";
+  assert.equal(
+    (await backend.request("PATCH", { productId: 1, ...fields })).status,
+    409,
+  );
+  backend.state.tables.products[0].status = "deleted";
+  assert.equal(
+    (await backend.request("PATCH", { productId: 1, ...fields })).status,
+    409,
+  );
+});
+
+test("replacement uploads a new image and removes the previous image only after successful persistence", async () => {
+  const backend = createBackend();
+  const result = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    image: { base64: png, contentType: "image/png" },
+  });
+
+  assert.equal(result.status, 200);
+  assert.match(
+    result.data.product.image_path,
+    /^product-images\/vendor-10\/.+\.png$/,
+  );
+  assert.equal(backend.state.files.has(originalPath), false);
+  assert.equal(backend.state.files.has(result.data.product.image_path), true);
+  assert.equal(backend.state.uploads.length, 1);
+});
+
+test("failed persistence cleans the staged image and retains the original image and product", async () => {
+  const backend = createBackend();
+
+  backend.state.failProductUpdate = true;
+  const result = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    name: "Changed",
+    image: { base64: png, contentType: "image/png" },
+  });
+
+  assert.equal(result.status, 503);
+  assert.equal(backend.state.files.has(originalPath), true);
+  assert.equal(backend.state.files.has(backend.state.uploads[0]), false);
+  assert.equal(backend.state.tables.products[0].name, fields.name);
+  assert.equal(backend.state.tables.products[0].image_path, originalPath);
+});
+
+test("old-image cleanup failures return a signed retry scoped to the same authenticated vendor and product", async () => {
+  const backend = createBackend();
+
+  backend.state.failedRemovalPaths.add(originalPath);
+  const result = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    image: { base64: png, contentType: "image/png" },
+  });
+
+  assert.equal(result.status, 503);
+  assert.equal(result.data.code, "IMAGE_CLEANUP_PENDING");
+  assert.equal(backend.state.files.has(originalPath), true);
+  assert.notEqual(backend.state.tables.products[0].image_path, originalPath);
+  assert.equal(
+    (
+      await backend.request(
+        "PATCH",
+        { productId: 2, cleanupToken: result.data.cleanupToken },
+        "",
+        "foreign",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await backend.request("PATCH", {
+        productId: 1,
+        cleanupToken: `${result.data.cleanupToken}x`,
+      })
+    ).status,
+    400,
+  );
+  backend.state.failedRemovalPaths.clear();
+  const retry = await backend.request("PATCH", {
+    productId: 1,
+    cleanupToken: result.data.cleanupToken,
+  });
+
+  assert.equal(retry.status, 200);
+  assert.equal(retry.data.committed, true);
+  assert.equal(backend.state.files.has(originalPath), false);
+  assert.equal(backend.state.uploads.length, 1);
+});
+
+test("staged-image cleanup can be retried after a failed edit without claiming the edit succeeded", async () => {
+  const backend = createBackend();
+
+  backend.state.failProductUpdate = true;
+  backend.state.failEveryRemoval = true;
+  const result = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    image: { base64: png, contentType: "image/png" },
+  });
+
+  assert.equal(result.status, 503);
+  assert.equal(result.data.code, "IMAGE_CLEANUP_PENDING");
+  backend.state.failEveryRemoval = false;
+  const retry = await backend.request("PATCH", {
+    productId: 1,
+    cleanupToken: result.data.cleanupToken,
+  });
+
+  assert.equal(retry.data.committed, false);
+  assert.equal(backend.state.files.has(originalPath), true);
+  assert.equal(backend.state.files.has(backend.state.uploads[0]), false);
+  assert.equal(backend.state.tables.products[0].image_path, originalPath);
+});
+
+test("removal preserves historical order items while removing cart references and images", async () => {
+  const backend = createBackend();
+  const result = await backend.request("DELETE", { productId: 1 });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.data.deleted, true);
+  assert.equal(backend.state.tables.products[0].status, "deleted");
+  assert.equal(backend.state.tables.products[0].stock, 0);
+  assert.equal(backend.state.tables.products[0].image_path, null);
+  assert.equal(backend.state.files.has(originalPath), false);
+  assert.deepEqual(backend.state.tables.cart_items, [{ id: 2, product_id: 2 }]);
+  assert.equal(
+    backend.state.tables.order_items[0].product_name,
+    "Historical tuna",
+  );
+  assert.equal(
+    backend.state.operations.some(
+      (operation) =>
+        operation.table === "products" && operation.operation === "delete",
+    ),
+    false,
+  );
+  assert.equal((await backend.request("DELETE", { productId: 1 })).status, 200);
+});
+
+test("storage removal failure retains an owner-visible tombstone so cleanup can safely be retried", async () => {
+  const backend = createBackend();
+
+  backend.state.failedRemovalPaths.add(originalPath);
+  const result = await backend.request("DELETE", { productId: 1 });
+
+  assert.equal(result.status, 503);
+  assert.equal(result.data.code, "DELETE_CLEANUP_PENDING");
+  assert.equal(result.data.product.status, "deleted");
+  assert.equal(result.data.product.image_path, originalPath);
+  assert.equal(
+    (await backend.request("GET", undefined, "?productId=1")).data.product
+      .image_path,
+    originalPath,
+  );
+  assert.equal((await backend.request("GET")).data.products.length, 0);
+  backend.state.failedRemovalPaths.clear();
+  assert.equal((await backend.request("DELETE", { productId: 1 })).status, 200);
+  assert.equal(backend.state.tables.products[0].image_path, null);
+});
+
+test("storage deletion rejects foreign legacy paths and retains shared images used by live products", async () => {
+  const backend = createBackend();
+
+  backend.state.tables.products[0].image_path =
+    "product-images/vendor-11/other.png";
+  assert.equal((await backend.request("DELETE", { productId: 1 })).status, 409);
+  assert.equal(backend.state.tables.products[0].status, "active");
+  assert.equal(backend.state.removals.length, 0);
+  backend.state.tables.products[0].image_path = originalPath;
+  backend.state.tables.products.push({
+    ...backend.state.tables.products[0],
+    id: 3,
+  });
+  assert.equal((await backend.request("DELETE", { productId: 1 })).status, 200);
+  assert.equal(backend.state.files.has(originalPath), true);
+  assert.equal(backend.state.removals.length, 0);
+});
+
+test("suspended products can be removed without reactivating or editing them", async () => {
+  const backend = createBackend();
+
+  backend.state.tables.products[0].status = "suspended";
+  assert.equal((await backend.request("DELETE", { productId: 1 })).status, 200);
+  assert.equal(backend.state.tables.products[0].status, "deleted");
+});
+
+test("status-only availability preserves current stock, price, details, and image", async () => {
+  const backend = createBackend();
+  const current = backend.state.tables.products[0];
+
+  current.stock = 3;
+  current.price = 215;
+  current.name = "Recently updated tuna";
+  const result = await backend.request("PATCH", {
+    productId: 1,
+    status: "disabled",
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.data.product.status, "disabled");
+  assert.equal(result.data.product.stock, 3);
+  assert.equal(result.data.product.price, 215);
+  assert.equal(result.data.product.name, "Recently updated tuna");
+  assert.equal(result.data.product.image_path, originalPath);
+  assert.equal(backend.state.uploads.length, 0);
+  assert.equal(backend.state.removals.length, 0);
+  current.status = "suspended";
+  assert.equal(
+    (await backend.request("PATCH", { productId: 1, status: "active" })).status,
+    409,
+  );
+  current.status = "deleted";
+  assert.equal(
+    (await backend.request("PATCH", { productId: 1, status: "active" })).status,
+    409,
+  );
+  current.status = "active";
+  assert.equal(
+    (await backend.request("PATCH", { productId: 1, status: "suspended" }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await backend.request("PATCH", { productId: 2, status: "disabled" }))
+      .status,
+    404,
+  );
+});

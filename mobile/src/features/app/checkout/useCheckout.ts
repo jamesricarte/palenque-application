@@ -232,6 +232,7 @@ export const useCheckout = () => {
                 await supabase
                     .from("products")
                     .select("id, stock")
+                    .eq("status", "active")
                     .in("id", productIds);
 
             if (latestProductsError) {

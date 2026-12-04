@@ -11,13 +11,13 @@ const VendorApplicationSuccessScreen = () => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
-      <View className="flex-1 px-5">
+      <View className="flex-1 px-4">
         {/* Header */}
-        <View className="flex-row items-center px-5 py-4 -mx-5 border-b border-[#E9E9E9]">
-          <Text className="text-[18px] font-semibold text-[#222222]">
+        <View className="flex-row items-center px-4 py-4 -mx-4 border-b border-white-600 bg-white">
+          <Text className="text-[18px] font-semibold text-brandBlack-500">
             Application Review
           </Text>
         </View>
@@ -29,11 +29,11 @@ const VendorApplicationSuccessScreen = () => {
               <Ionicons name="search-outline" size={72} color="white" />
             </View>
 
-            <Text className="text-lg leading-7 text-center text-[#CFCFCF]">
+            <Text className="font-sans text-lg leading-7 text-center text-white-700">
               Your application is being reviewed.
             </Text>
 
-            <Text className="text-lg leading-7 text-center text-[#CFCFCF]">
+            <Text className="font-sans text-lg leading-7 text-center text-white-700">
               This process usually takes 24-48 hours.
             </Text>
           </View>
@@ -41,14 +41,14 @@ const VendorApplicationSuccessScreen = () => {
           <View className="w-full mt-8">
             <Pressable
               onPress={handleGoBackHome}
-              className="py-4 rounded-md bg-primary-500"
+              className="py-4 rounded-lg bg-primary-500"
             >
               <Text className="text-lg font-semibold text-center text-white">
                 Back to Home
               </Text>
             </Pressable>
 
-            <Text className="mt-4 text-lg text-center text-brandBlack-500">
+            <Text className="font-sans mt-4 text-lg text-center text-brandBlack-500">
               We&apos;ll notify you once approved.
             </Text>
           </View>

@@ -1,0 +1,291 @@
+import React from "react";
+import {
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { Ionicons } from "@expo/vector-icons";
+
+import { themeColors } from "@/src/constants/theme";
+import { CustomDropdown } from "@/src/components/ui/custom-dropdown";
+import { useEditVendorProduct } from "@/src/features/app/vendor-products/edit/useEditVendorProduct";
+import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
+
+const EditVendorProductScreen = () => {
+  const edit = useEditVendorProduct();
+
+  return (
+    <SafeAreaView className="flex-1 bg-surface">
+      <StatusBar style="dark" />
+      <View className="flex-row items-center gap-3 border-b border-border bg-white px-4 py-4">
+        <Pressable
+          onPress={edit.handleBack}
+          disabled={edit.saving}
+          hitSlop={12}
+          accessibilityLabel="Cancel editing"
+        >
+          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+        </Pressable>
+        <Text className="text-lg font-semibold text-ink">Edit product</Text>
+      </View>
+      {edit.loading ? (
+        <VendorProductLoadingSkeleton />
+      ) : edit.loadError ? (
+        <View className="flex-1 items-center justify-center px-6">
+          <Text
+            accessibilityRole="alert"
+            className="text-center font-sans text-base leading-6 text-muted"
+          >
+            {edit.loadError}
+          </Text>
+          <Pressable
+            onPress={edit.fetchProduct}
+            className="mt-5 rounded-lg bg-primary-500 px-6 py-3"
+          >
+            <Text className="font-medium text-white">Try again</Text>
+          </Pressable>
+        </View>
+      ) : !edit.canManage ? (
+        <View className="flex-1 items-center justify-center px-6">
+          <Text className="text-center font-sans text-base leading-6 text-muted">
+            This product cannot be edited. Suspended listings need to be
+            reviewed before you can make changes.
+          </Text>
+        </View>
+      ) : (
+        <KeyboardAvoidingView
+          className="flex-1"
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerClassName="gap-4 p-4 pb-8"
+          >
+            <View className="rounded-lg border border-border bg-white p-4">
+              <Text className="mb-3 text-base font-semibold text-ink">
+                Product photo
+              </Text>
+              <View className="overflow-hidden rounded-lg bg-surface">
+                {edit.imageUri ? (
+                  <Image
+                    source={{ uri: edit.imageUri }}
+                    className="h-48 w-full"
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View className="h-48 items-center justify-center">
+                    <Ionicons
+                      name="image-outline"
+                      size={40}
+                      color={themeColors.muted}
+                    />
+                  </View>
+                )}
+              </View>
+              {edit.pendingImage ? (
+                <View className="mt-3 flex-row items-center justify-between gap-3">
+                  <Text className="flex-1 font-sans text-sm text-muted">
+                    Use this photo?
+                  </Text>
+                  <Pressable
+                    onPress={edit.handleCancelImage}
+                    className="h-11 w-11 items-center justify-center rounded-full border border-border"
+                    accessibilityLabel="Cancel photo preview"
+                  >
+                    <Ionicons
+                      name="close"
+                      size={22}
+                      color={themeColors.muted}
+                    />
+                  </Pressable>
+                  <Pressable
+                    onPress={edit.handleApproveImage}
+                    className="h-11 w-11 items-center justify-center rounded-full bg-secondary-500"
+                    accessibilityLabel="Approve product photo"
+                  >
+                    <Ionicons
+                      name="checkmark"
+                      size={22}
+                      color={themeColors.white}
+                    />
+                  </Pressable>
+                </View>
+              ) : (
+                <View className="mt-3 flex-row flex-wrap items-center justify-between gap-3">
+                  <Pressable
+                    onPress={edit.handlePickImage}
+                    disabled={edit.saving}
+                    className="py-2"
+                  >
+                    <Text className="text-sm font-medium text-primary-500">
+                      Choose a new photo
+                    </Text>
+                  </Pressable>
+                  {edit.approvedImage && (
+                    <Pressable
+                      onPress={edit.handleRestoreImage}
+                      disabled={edit.saving}
+                      className="py-2"
+                    >
+                      <Text className="font-sans text-sm text-muted">
+                        Keep original
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+              <Text className="mt-2 font-sans text-xs leading-5 text-muted">
+                JPEG, PNG, or WebP. Up to 5 MB.
+              </Text>
+            </View>
+            <View className="gap-4 rounded-lg border border-border bg-white p-4">
+              <Text className="text-base font-semibold text-ink">
+                Product information
+              </Text>
+              <View>
+                <Text className="mb-2 text-sm font-medium text-ink">Name</Text>
+                <TextInput
+                  value={edit.form.name}
+                  onChangeText={edit.handleNameChange}
+                  editable={!edit.saving}
+                  maxLength={120}
+                  placeholder="Product name"
+                  placeholderTextColor={themeColors.muted}
+                  className="rounded-lg border border-border px-4 py-3 font-sans text-base text-ink"
+                />
+              </View>
+              <View className="z-30">
+                <Text className="mb-2 text-sm font-medium text-ink">
+                  Category
+                </Text>
+                <CustomDropdown
+                  items={edit.categories}
+                  selectedItem={edit.form.category || null}
+                  isOpen={edit.categoryOpen && !edit.saving}
+                  placeholder="Choose a category"
+                  emptyText="No categories are available."
+                  onToggle={edit.handleToggleCategory}
+                  onSelect={edit.handleSelectCategory}
+                  keyExtractor={(category) => category}
+                  labelExtractor={(category) => category}
+                />
+              </View>
+              <View>
+                <Text className="mb-2 text-sm font-medium text-ink">
+                  Price (₱)
+                </Text>
+                <TextInput
+                  value={edit.form.price}
+                  onChangeText={edit.handlePriceChange}
+                  editable={!edit.saving}
+                  keyboardType="decimal-pad"
+                  placeholder="0.00"
+                  placeholderTextColor={themeColors.muted}
+                  className="rounded-lg border border-border px-4 py-3 font-sans text-base text-ink"
+                />
+              </View>
+              <View className="z-20">
+                <Text className="mb-2 text-sm font-medium text-ink">Unit</Text>
+                <CustomDropdown
+                  items={edit.units}
+                  selectedItem={edit.form.unit || null}
+                  isOpen={edit.unitOpen && !edit.saving}
+                  placeholder="Choose a unit"
+                  emptyText="No units are available."
+                  onToggle={edit.handleToggleUnit}
+                  onSelect={edit.handleSelectUnit}
+                  keyExtractor={(unit) => unit}
+                  labelExtractor={(unit) => unit}
+                />
+              </View>
+              <View>
+                <Text className="mb-2 text-sm font-medium text-ink">Stock</Text>
+                <TextInput
+                  value={edit.form.stock}
+                  onChangeText={edit.handleStockChange}
+                  editable={!edit.saving}
+                  keyboardType="number-pad"
+                  placeholder="0"
+                  placeholderTextColor={themeColors.muted}
+                  className="rounded-lg border border-border px-4 py-3 font-sans text-base text-ink"
+                />
+                <Text className="mt-2 font-sans text-xs leading-5 text-muted">
+                  Use 0 when the product is out of stock.
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center gap-4 rounded-lg border border-border bg-white p-4">
+              <View className="flex-1">
+                <Text className="text-base font-semibold text-ink">
+                  Show in your store
+                </Text>
+                <Text className="mt-1 font-sans text-sm leading-5 text-muted">
+                  {edit.form.status === "active"
+                    ? "Customers can find this product while it is in stock."
+                    : "Hidden from customers until you turn it back on."}
+                </Text>
+              </View>
+              <Switch
+                value={edit.form.status === "active"}
+                onValueChange={edit.handleStatusChange}
+                disabled={edit.saving}
+                accessibilityLabel="Show product in store"
+                trackColor={{
+                  false: themeColors.border,
+                  true: themeColors.secondary,
+                }}
+                thumbColor={themeColors.white}
+                ios_backgroundColor={themeColors.border}
+              />
+            </View>
+            {edit.error || edit.validationMessage ? (
+              <Text
+                accessibilityRole="alert"
+                className="font-sans text-sm leading-6 text-danger"
+              >
+                {edit.error || edit.validationMessage}
+              </Text>
+            ) : null}
+            {!edit.hasChanges && (
+              <Text className="text-center font-sans text-sm text-muted">
+                Make a change to enable saving.
+              </Text>
+            )}
+          </ScrollView>
+          <View className="flex-row gap-3 border-t border-border bg-white p-4">
+            <Pressable
+              onPress={edit.handleBack}
+              disabled={edit.saving}
+              className="flex-1 items-center rounded-lg border border-border py-4"
+            >
+              <Text className="font-medium text-ink">Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={edit.handleSave}
+              disabled={!edit.canSave}
+              className={`flex-1 items-center rounded-lg bg-primary-500 py-4 ${!edit.canSave ? "opacity-50" : ""}`}
+            >
+              {edit.saving ? (
+                <ActivityIndicator color={themeColors.white} />
+              ) : (
+                <Text className="font-medium text-white">Save changes</Text>
+              )}
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      )}
+    </SafeAreaView>
+  );
+};
+
+export default EditVendorProductScreen;

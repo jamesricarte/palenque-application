@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { supabase } from "@/src/config/supabaseClient";
 import { router, useLocalSearchParams } from "expo-router";
 import { handleFormChange } from "@/src/utils/formHandler";
+import { useAuth } from "@/src/hooks/useAuth";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 import * as Location from "expo-location";
 
 type AddressType = {
@@ -52,6 +54,10 @@ const FALLBACK_ADDRESS_TYPES: AddressType[] = [
 
 export const useCompleteProfile = () => {
     const { id } = useLocalSearchParams<{ id?: string }>();
+    const auth = useAuth();
+
+    const savedRegistration = useRef<string | null>(null);
+    const submitting = useRef(false);
 
     const [formData, setFormData] = useState({
         firstName: "",
@@ -360,6 +366,7 @@ export const useCompleteProfile = () => {
     };
 
     const handleSave = async () => {
+        if (submitting.current) return;
         if (error) setError("");
 
         const msg = validate();
@@ -369,83 +376,105 @@ export const useCompleteProfile = () => {
         }
 
         try {
+            submitting.current = true;
             setLoading(true);
 
-            const { error: updateUserError } = await supabase
-                .from("users")
-                .update({
-                    first_name: formData.firstName,
-                    last_name: formData.lastName,
-                    email: formData.email || null,
-                })
-                .eq("user_id", id);
+            const session = auth.session;
 
-            if (updateUserError) {
-                throw new Error(updateUserError.message);
-            }
-
-            const { data: userRecord, error: userRecordError } = await supabase
-                .from("users")
-                .select("*")
-                .eq("user_id", id)
-                .maybeSingle();
-
-            if (userRecordError) {
-                throw new Error(userRecordError.message);
-            }
-
-            const ownerId = (userRecord as any)?.user_id;
-
-            if (!ownerId) {
+            if (!session || !id || session.user.id !== id) {
                 throw new Error(
-                    "Unable to find the public user id needed for saving the address. Please check your users and addresses table relationship.",
+                    "Your account session is unavailable. Please log in again.",
                 );
             }
 
-            const { error: resetDefaultError } = await supabase
-                .from("addresses")
-                .update({ is_default: false })
-                .eq("owner_type", "user")
-                .eq("owner_id", ownerId);
+            const registrationSnapshot = JSON.stringify({
+                userId: session.user.id,
+                formData,
+                addressData,
+                selectedAddressTypeId,
+                selectedCoordinate,
+            });
 
-            if (resetDefaultError) {
-                throw new Error(resetDefaultError.message);
+            if (savedRegistration.current !== registrationSnapshot) {
+                const { error: updateUserError } = await supabase
+                    .from("users")
+                    .update({
+                        first_name: formData.firstName,
+                        last_name: formData.lastName,
+                        email: formData.email || null,
+                    })
+                    .eq("user_id", id);
+
+                if (updateUserError) {
+                    throw new Error(updateUserError.message);
+                }
+
+                const { data: userRecord, error: userRecordError } = await supabase
+                    .from("users")
+                    .select("*")
+                    .eq("user_id", id)
+                    .maybeSingle();
+
+                if (userRecordError) {
+                    throw new Error(userRecordError.message);
+                }
+
+                const ownerId = (userRecord as any)?.user_id;
+
+                if (!ownerId) {
+                    throw new Error(
+                        "Unable to find the public user id needed for saving the address. Please check your users and addresses table relationship.",
+                    );
+                }
+
+                const { error: resetDefaultError } = await supabase
+                    .from("addresses")
+                    .update({ is_default: false })
+                    .eq("owner_type", "user")
+                    .eq("owner_id", ownerId);
+
+                if (resetDefaultError) {
+                    throw new Error(resetDefaultError.message);
+                }
+
+                const { error: insertAddressError } = await supabase
+                    .from("addresses")
+                    .insert({
+                        owner_type: "user",
+                        owner_id: ownerId,
+                        address_type_id: selectedAddressTypeId,
+                        street_address: addressData.streetAddress.trim(),
+                        barangay: addressData.barangay.trim(),
+                        city: addressData.city.trim(),
+                        province: addressData.province.trim(),
+                        postal_code: addressData.postalCode.trim() || null,
+                        coordinates: {
+                            latitude: selectedCoordinate?.latitude,
+                            longitude: selectedCoordinate?.longitude,
+                        },
+                        is_default: true,
+                    });
+
+                if (insertAddressError) {
+                    throw new Error(insertAddressError.message);
+                }
+
+                savedRegistration.current = registrationSnapshot;
             }
 
-            const { error: insertAddressError } = await supabase
-                .from("addresses")
-                .insert({
-                    owner_type: "user",
-                    owner_id: ownerId,
-                    address_type_id: selectedAddressTypeId,
-                    street_address: addressData.streetAddress.trim(),
-                    barangay: addressData.barangay.trim(),
-                    city: addressData.city.trim(),
-                    province: addressData.province.trim(),
-                    postal_code: addressData.postalCode.trim() || null,
-                    coordinates: {
-                        latitude: selectedCoordinate?.latitude,
-                        longitude: selectedCoordinate?.longitude,
-                    },
-                    is_default: true,
-                });
-
-            if (insertAddressError) {
-                throw new Error(insertAddressError.message);
-            }
+            await auth.fetchUserData(session);
 
             if (router.canDismiss?.()) {
                 router.dismissAll();
             }
             router.replace("/(app)/(consumer-tabs)/home");
-        } catch (error: any) {
-            const message = error?.response?.data?.error ||
-                error?.response?.data || error?.message || error ||
-                "Unknown error";
+        } catch (error: unknown) {
+            const message = getErrorMessage(error);
 
             setError(message);
             console.error(message);
         } finally {
+            submitting.current = false;
             setLoading(false);
         }
     };

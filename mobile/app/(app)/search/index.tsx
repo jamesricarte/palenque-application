@@ -1,3 +1,4 @@
+import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
   ActivityIndicator,
@@ -38,27 +39,27 @@ const SearchOverlayScreen = () => {
   } = useSearchOverlay();
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
       {/* Header */}
-      <View className="flex-row items-center px-4 pt-2 pb-4 border-b border-white-600">
+      <View className="flex-row items-center px-4 pt-2 pb-4 border-b border-white-600 bg-white">
         <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color="#111111" />
+          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
         </Pressable>
 
-        <View className="flex-row items-center flex-1 px-4 rounded-full bg-white-600">
-          <Ionicons name="search" size={22} color="#b5b5b5" />
+        <View className="flex-row items-center flex-1 px-4 rounded-full bg-surface">
+          <Ionicons name="search" size={22} color={themeColors.muted} />
 
           <TextInput
             value={searchText}
             onChangeText={handleSearchTextChange}
             onSubmitEditing={handleSubmitSearch}
             placeholder="Search a product"
-            placeholderTextColor="#b5b5b5"
+            placeholderTextColor={themeColors.muted}
             returnKeyType="search"
             autoFocus
-            className="flex-1 py-3 pl-3 text-base text-black-500"
+            className="font-sans flex-1 py-3 pl-3 text-base text-brandBlack-500"
           />
 
           {searchText.trim().length > 0 ? (
@@ -67,7 +68,11 @@ const SearchOverlayScreen = () => {
               className="ml-2"
               hitSlop={10}
             >
-              <Ionicons name="close-circle" size={20} color="#b5b5b5" />
+              <Ionicons
+                name="close-circle"
+                size={20}
+                color={themeColors.muted}
+              />
             </Pressable>
           ) : null}
         </View>
@@ -79,11 +84,11 @@ const SearchOverlayScreen = () => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View className="py-4 border-b border-white-600">
+          <View className="py-4 border-b border-white-600 bg-white">
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 20 }}
+              contentContainerStyle={{ paddingHorizontal: 16 }}
             >
               <View className="flex-row gap-2">
                 {sortOptions.map((option) => {
@@ -93,15 +98,15 @@ const SearchOverlayScreen = () => {
                     <Pressable
                       key={option.value}
                       onPress={() => handleSortChange(option.value)}
-                      className={`rounded-md border px-3 py-2 ${
+                      className={`rounded-lg border px-3 py-2 ${
                         isSelected
                           ? "border-primary-500 bg-primary-500"
-                          : "border-brandBlack-50 bg-white"
+                          : "border-white-600 bg-white"
                       }`}
                     >
                       <Text
-                        className={`text-[13px] ${
-                          isSelected ? "text-white" : "text-black"
+                        className={`font-sans text-[13px] ${
+                          isSelected ? "text-white" : "text-brandBlack-500"
                         }`}
                       >
                         {option.label}
@@ -113,9 +118,9 @@ const SearchOverlayScreen = () => {
             </ScrollView>
           </View>
 
-          <View className="px-5 pt-4 pb-8">
+          <View className="px-4 pt-4 pb-8">
             <View className="mt-1.5">
-              <Text className="text-xl font-semibold text-black-500">
+              <Text className="text-xl font-semibold text-brandBlack-500">
                 Search Results ({searchResults.length})
               </Text>
             </View>
@@ -124,7 +129,7 @@ const SearchOverlayScreen = () => {
               <SearchResultsLoadingSkeleton />
             ) : searchResults.length === 0 ? (
               <View className="items-center justify-center py-16">
-                <Text className="text-base text-center text-white-700">
+                <Text className="font-sans text-base text-center text-white-700">
                   No products matched your search.
                 </Text>
               </View>
@@ -145,11 +150,11 @@ const SearchOverlayScreen = () => {
                           resizeMode="cover"
                         />
                       ) : (
-                        <View className="items-center justify-center w-full h-full bg-brandBlack-50">
+                        <View className="items-center justify-center w-full h-full bg-surface">
                           <Ionicons
                             name="image-outline"
                             size={28}
-                            color="#9ca3af"
+                            color={themeColors.muted}
                           />
                         </View>
                       )}
@@ -157,7 +162,7 @@ const SearchOverlayScreen = () => {
 
                     <View className="px-3 py-3">
                       <Text
-                        className="text-base font-semibold text-black-500"
+                        className="text-base font-semibold text-brandBlack-500"
                         numberOfLines={2}
                       >
                         {product.name}
@@ -171,15 +176,15 @@ const SearchOverlayScreen = () => {
                             resizeMode="cover"
                           />
                         ) : (
-                          <View className="items-center justify-center w-5 h-5 rounded-full bg-brandBlack-50">
-                            <Text className="text-[10px] font-semibold text-black-500">
+                          <View className="items-center justify-center w-5 h-5 rounded-full bg-surface">
+                            <Text className="text-[10px] font-semibold text-brandBlack-500">
                               {product.vendorInitials}
                             </Text>
                           </View>
                         )}
 
                         <Text
-                          className="flex-1 text-sm text-white-700"
+                          className="font-sans flex-1 text-sm text-white-700"
                           numberOfLines={1}
                         >
                           {product.vendorName}
@@ -187,8 +192,8 @@ const SearchOverlayScreen = () => {
                       </View>
 
                       <View className="mt-2">
-                        <View className="self-start px-2 py-1 bg-green-700 rounded">
-                          <Text className="text-xs text-white">
+                        <View className="self-start px-2 py-1 bg-secondary-500 rounded-full">
+                          <Text className="font-sans text-xs text-white">
                             {product.category}
                           </Text>
                         </View>
@@ -208,7 +213,7 @@ const SearchOverlayScreen = () => {
         <ScrollView
           className="flex-1"
           contentContainerStyle={{
-            paddingHorizontal: 20,
+            paddingHorizontal: 16,
             paddingTop: 16,
             paddingBottom: 32,
           }}
@@ -217,13 +222,13 @@ const SearchOverlayScreen = () => {
         >
           {!searchText.trim() ? (
             <View>
-              <Text className="text-xl font-semibold text-black-500">
+              <Text className="text-xl font-semibold text-brandBlack-500">
                 Recent Searches
               </Text>
 
               <View className="mt-4">
                 {recentSearches.length === 0 ? (
-                  <Text className="text-base text-white-700">
+                  <Text className="font-sans text-base text-white-700">
                     Your recent searches will show up here.
                   </Text>
                 ) : (
@@ -236,14 +241,20 @@ const SearchOverlayScreen = () => {
                         onPress={() => handleRecentSearchPress(item)}
                         className="flex-1 pr-4"
                       >
-                        <Text className="text-lg text-black-500">{item}</Text>
+                        <Text className="font-sans text-lg text-brandBlack-500">
+                          {item}
+                        </Text>
                       </Pressable>
 
                       <Pressable
                         onPress={() => handleRemoveRecentSearch(item)}
                         hitSlop={10}
                       >
-                        <Ionicons name="close" size={22} color="#374151" />
+                        <Ionicons
+                          name="close"
+                          size={22}
+                          color={themeColors.muted}
+                        />
                       </Pressable>
                     </View>
                   ))
@@ -252,7 +263,7 @@ const SearchOverlayScreen = () => {
             </View>
           ) : (
             <View>
-              <Text className="text-xl font-semibold text-black-500">
+              <Text className="text-xl font-semibold text-brandBlack-500">
                 Suggestions
               </Text>
 
@@ -260,7 +271,7 @@ const SearchOverlayScreen = () => {
                 {isSuggestionsLoading ? (
                   <SearchSuggestionsLoadingSkeleton />
                 ) : searchSuggestions.length === 0 ? (
-                  <Text className="text-base text-white-700">
+                  <Text className="font-sans text-base text-white-700">
                     No suggestions found.
                   </Text>
                 ) : (
@@ -273,11 +284,11 @@ const SearchOverlayScreen = () => {
                       <Ionicons
                         name="search"
                         size={18}
-                        color="#6b7280"
+                        color={themeColors.muted}
                         style={{ marginRight: 12 }}
                       />
 
-                      <Text className="flex-1 text-lg text-black-500">
+                      <Text className="font-sans flex-1 text-lg text-brandBlack-500">
                         {item}
                       </Text>
                     </Pressable>

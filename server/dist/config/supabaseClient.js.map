@@ -1,0 +1,1 @@
+{"version":3,"file":"supabaseClient.js","sourceRoot":"","sources":["../../src/config/supabaseClient.ts"],"names":[],"mappings":";;;AAAA,uDAAqD;AAErD,OAAO,CAAC,QAAQ,CAAC,CAAC,MAAM,EAAE,CAAC;AAEd,QAAA,QAAQ,GAAG,IAAA,0BAAY,EAClC,OAAO,CAAC,GAAG,CAAC,YAAa,EACzB,OAAO,CAAC,GAAG,CAAC,iBAAkB,CAC/B,CAAC"}
