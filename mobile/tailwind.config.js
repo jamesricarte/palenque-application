@@ -8,6 +8,8 @@ module.exports = {
       fontFamily: { sans: ["Poppins-Regular"] },
       colors: {
         surface: "#F3F4F6",
+        "snackbar-surface": "#322F35",
+        "snackbar-text": "#F5EFF7",
         border: "#E5E7EB",
         muted: "#6B7280",
         ink: "#111827",

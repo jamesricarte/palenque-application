@@ -7,6 +7,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { SnackbarProvider } from "@/src/providers/SnackbarProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
 
 import { prettyLog } from "@/src/utils/pretyyLog";
@@ -31,10 +32,12 @@ const RootLayout = () => {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AuthProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }} />
-      </AuthProvider>
+      <SnackbarProvider>
+        <AuthProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </AuthProvider>
+      </SnackbarProvider>
     </GestureHandlerRootView>
   );
 };

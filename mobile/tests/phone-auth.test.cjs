@@ -63,6 +63,7 @@ async function createHarness(hookName, options = {}) {
     otp: [],
     verification: [],
     profile: [],
+    snackbars: [],
   };
   const active = { focused: true };
   const auth = {
@@ -87,6 +88,9 @@ async function createHarness(hookName, options = {}) {
       calls.navigation.push(["dispatch", action]);
       options.dispatch?.(action);
     },
+  };
+  const snackbar = {
+    showSnackbarOnConsumerEntry: (message) => calls.snackbars.push(message),
   };
   const load = createLoader({
     "expo-router": {
@@ -142,6 +146,9 @@ async function createHarness(hookName, options = {}) {
       },
     },
     "@/src/hooks/useAuth": { useAuth: () => auth },
+    "@/src/hooks/useSnackbar": {
+      useSnackbar: () => snackbar,
+    },
   });
   const hook = load(`src/features/auth/${hookName}.ts`)[hookName];
   let current;
@@ -237,6 +244,11 @@ test("signup and login use SMS Auth, with new account creation allowed only by s
       assert.equal(harness.calls.navigation[0][1].params.intent, intent);
       assert.equal(harness.calls.navigation[0][1].params.phone, phone);
       assert.equal(harness.calls.profile.length, 0);
+      const deadline = Number(
+        harness.calls.navigation[0][1].params.resendAfter,
+      );
+      assert.ok(deadline > Date.now() + 119_000);
+      assert.ok(deadline <= Date.now() + 120_000);
     } finally {
       await harness.unmount();
     }
@@ -314,7 +326,7 @@ test("resend preserves the auth intent, clears the old code, and enforces a dead
     await harness.action("handleResend");
     await harness.action("handleResend");
 
-    assert.equal(harness.current.resendTimeout, 5);
+    assert.equal(harness.current.resendTimeout, 120);
     assert.equal(harness.current.code, "");
     assert.deepEqual(harness.calls.otp, [
       { phone, options: { channel: "sms", shouldCreateUser: false } },
@@ -342,6 +354,14 @@ test("completed accounts retain home navigation after verification", async () =>
       assert.deepEqual(harness.calls.navigation, []);
       await harness.updateAuth({ isLoading: false });
 
+      assert.deepEqual(
+        harness.calls.snackbars,
+        intent === "login"
+          ? ["You’re logged in! Let’s find something fresh."]
+          : [],
+      );
+      await harness.updateAuth({ user: completedProfile });
+      assert.equal(harness.calls.snackbars.length, intent === "login" ? 1 : 0);
       assert.deepEqual(harness.calls.navigation, [
         ["dismissAll"],
         ["replace", "/(app)/(consumer-tabs)/home"],
@@ -439,6 +459,7 @@ test("incomplete login and registration reset the root stack and discard every p
         await harness.updateAuth({ profileError: "" });
 
         assert.equal(harness.calls.navigation.length, 1);
+        assert.deepEqual(harness.calls.snackbars, []);
         assert.notEqual(result, "UNHANDLED");
         const state = result.state;
 

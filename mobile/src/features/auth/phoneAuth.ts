@@ -4,7 +4,7 @@ import { supabase } from "@/src/config/supabaseClient";
 export type PhoneAuthIntent = "login" | "register";
 
 export const OTP_LENGTH = 6;
-export const OTP_RESEND_DELAY = 5_000;
+export const OTP_RESEND_DELAY = 120_000;
 export const CONSUMER_HOME_ROUTE = "/(app)/(consumer-tabs)/home";
 
 export function isE164Phone(phone: unknown): phone is string {

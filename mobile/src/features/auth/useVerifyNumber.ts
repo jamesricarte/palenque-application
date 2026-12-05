@@ -15,6 +15,7 @@ import {
   OTP_RESEND_DELAY,
   requestPhoneOtp,
 } from "@/src/features/auth/phoneAuth";
+import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { useAuth } from "@/src/hooks/useAuth";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
@@ -28,6 +29,7 @@ export function useVerifyNumber() {
   const router = useRouter();
   const navigation = useNavigation();
   const auth = useAuth();
+  const snackbar = useSnackbar();
   const submitting = useRef(false);
   const didNavigate = useRef(false);
 
@@ -106,6 +108,11 @@ export function useVerifyNumber() {
 
       if (profileComplete) {
         didNavigate.current = true;
+        if (!isRegistration) {
+          snackbar.showSnackbarOnConsumerEntry(
+            "You’re logged in! Let’s find something fresh.",
+          );
+        }
         if (router.canDismiss()) router.dismissAll();
         router.replace(CONSUMER_HOME_ROUTE);
       } else {
@@ -131,6 +138,8 @@ export function useVerifyNumber() {
       }
     }, [
       activeAccount,
+      isRegistration,
+      snackbar,
       auth.isLoading,
       profileComplete,
       profileError,

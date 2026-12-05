@@ -81,7 +81,11 @@ export default function VerifyNumberScreen() {
           >
             <Text className="text-center font-semibold text-base text-ink">
               Didn’t receive a code?{" "}
-              <Text className="text-primary-600">
+              <Text
+                className={
+                  canResend ? "text-primary-600" : "text-primary-600/60"
+                }
+              >
                 {verifyNumber.resending ? "Sending…" : "Resend code"}
               </Text>
             </Text>

@@ -37,10 +37,18 @@ const makeProfile = (userId = "consumer-one", firstName = "Maria") => ({
 async function createHarness(options = {}) {
   const requests = [];
   const logs = [];
-  const sessionResponse = options.sessionResponse ?? Promise.resolve({
-    data: { session: options.session === undefined ? makeSession() : options.session },
-    error: null,
-  });
+  const navigation = [];
+  const signOutResponse = deferred();
+  let signOutCalls = 0;
+  const sessionResponse =
+    options.sessionResponse ??
+    Promise.resolve({
+      data: {
+        session:
+          options.session === undefined ? makeSession() : options.session,
+      },
+      error: null,
+    });
   let authListener;
   let current;
   let rendered;
@@ -62,6 +70,8 @@ async function createHarness(options = {}) {
         };
       },
       async signOut() {
+        signOutCalls += 1;
+        if (options.deferSignOut) return signOutResponse.promise;
         authListener("SIGNED_OUT", null);
 
         return { error: null };
@@ -92,7 +102,9 @@ async function createHarness(options = {}) {
       from() {
         return {
           getPublicUrl(profilePath) {
-            return { data: { publicUrl: `https://storage.test/${profilePath}` } };
+            return {
+              data: { publicUrl: `https://storage.test/${profilePath}` },
+            };
           },
         };
       },
@@ -109,20 +121,31 @@ async function createHarness(options = {}) {
   }).outputText;
   const loadedModule = { exports: {} };
 
-  vm.runInNewContext(source, {
-    module: loadedModule,
-    exports: loadedModule.exports,
-    console: { error: (...arguments) => logs.push(arguments) },
-    require(moduleName) {
-      if (moduleName === "react") return React;
-      if (moduleName === "@/src/config/supabaseClient") return { supabase };
-      if (moduleName === "expo-router") {
-        return { router: { replace() {}, canDismiss: () => false } };
-      }
+  vm.runInNewContext(
+    source,
+    {
+      module: loadedModule,
+      exports: loadedModule.exports,
+      console: { error: (...arguments) => logs.push(arguments) },
+      require(moduleName) {
+        if (moduleName === "react") return React;
+        if (moduleName === "@/src/config/supabaseClient") return { supabase };
+        if (moduleName === "expo-router") {
+          return {
+            router: {
+              replace(route) {
+                navigation.push(route);
+              },
+              canDismiss: () => false,
+            },
+          };
+        }
 
-      throw new Error(`Unexpected dependency: ${moduleName}`);
+        throw new Error(`Unexpected dependency: ${moduleName}`);
+      },
     },
-  }, { filename });
+    { filename },
+  );
 
   const { AuthProvider, AuthContext } = loadedModule.exports;
 
@@ -141,6 +164,28 @@ async function createHarness(options = {}) {
   return {
     requests,
     logs,
+    navigation,
+    get signOutCalls() {
+      return signOutCalls;
+    },
+    async beginLogout() {
+      let result;
+
+      await renderer.act(async () => {
+        result = current.logout().then(
+          () => ({ fulfilled: true }),
+          (error) => ({ error }),
+        );
+      });
+
+      return { result };
+    },
+    async resolveSignOut(error = null) {
+      await renderer.act(async () => {
+        if (!error) authListener("SIGNED_OUT", null);
+        signOutResponse.resolve({ error });
+      });
+    },
     get current() {
       return current;
     },
@@ -283,7 +328,10 @@ test("account switching clears old data and rejects a refresh from the previous 
     await harness.resolveRequest(2, makeProfile("consumer-two", "Jose"));
     await harness.resolveRequest(1, makeProfile());
 
-    assert.match((await refresh.result).error.message, /account details changed/);
+    assert.match(
+      (await refresh.result).error.message,
+      /account details changed/,
+    );
     assert.equal(harness.current.user.first_name, "Jose");
     assert.equal(harness.current.user.user_id, "consumer-two");
   } finally {
@@ -305,7 +353,10 @@ test("logout clears account and vendor data and blocks an in-flight profile resp
     await renderer.act(async () => harness.current.logout());
     await harness.resolveRequest(1, makeProfile());
 
-    assert.match((await refresh.result).error.message, /account details changed/);
+    assert.match(
+      (await refresh.result).error.message,
+      /account details changed/,
+    );
     assert.equal(harness.current.session, null);
     assert.equal(harness.current.user, null);
     assert.equal(harness.current.vendorData, null);
@@ -320,10 +371,13 @@ test("same-account token changes update the session without refetching or resett
 
   try {
     await harness.resolveRequest(0, makeProfile());
-    await harness.emitSession({
-      ...makeSession(),
-      access_token: "refreshed-token",
-    }, "TOKEN_REFRESHED");
+    await harness.emitSession(
+      {
+        ...makeSession(),
+        access_token: "refreshed-token",
+      },
+      "TOKEN_REFRESHED",
+    );
 
     assert.equal(harness.requests.length, 1);
     assert.equal(harness.current.session.access_token, "refreshed-token");
@@ -336,7 +390,9 @@ test("same-account token changes update the session without refetching or resett
 
 test("a late getSession result cannot replace a newer sign-in", async () => {
   const initialSession = deferred();
-  const harness = await createHarness({ sessionResponse: initialSession.promise });
+  const harness = await createHarness({
+    sessionResponse: initialSession.promise,
+  });
 
   try {
     await harness.emitSession(makeSession("consumer-two"));
@@ -368,4 +424,43 @@ test("guest startup resolves loading and unmount cancels late profile state upda
 
   assert.equal(harness.unsubscribed, true);
   assert.equal(harness.current.user, null);
+});
+
+test("logout keeps global loading idle and waits for signOut before redirecting", async () => {
+  const harness = await createHarness({ deferSignOut: true });
+
+  try {
+    await harness.resolveRequest(0, makeProfile());
+    const logout = await harness.beginLogout();
+
+    assert.equal(harness.signOutCalls, 1);
+    assert.deepEqual(harness.navigation, []);
+    assert.equal(harness.current.isLoading, false);
+    assert.equal(harness.current.user.first_name, "Maria");
+
+    await harness.resolveSignOut();
+    assert.equal((await logout.result).fulfilled, true);
+    assert.deepEqual(harness.navigation, ["/"]);
+    assert.equal(harness.current.user, null);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("failed logout rejects without redirecting or clearing the account", async () => {
+  const harness = await createHarness({ deferSignOut: true });
+
+  try {
+    await harness.resolveRequest(0, makeProfile());
+    const logout = await harness.beginLogout();
+
+    await harness.resolveSignOut({ message: "Offline" });
+    assert.equal((await logout.result).error.message, "Offline");
+    assert.deepEqual(harness.navigation, []);
+    assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(harness.current.session.user.id, "consumer-one");
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
 });

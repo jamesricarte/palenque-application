@@ -40,3 +40,7 @@ Auth sizing follows the original application screens. Use 26px bold headings, 16
 Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, outline icons, and Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, My Orders, Notifications, and Profile. Vendor tabs are Home, My Products, and My Store.
 
 Tab bars reserve at least 78px with a minimum of 14px bottom padding, expanded for the device's bottom safe-area inset. Keep content clear of the tab bar and gesture indicator. Detail screens remain outside the tab layouts. Use custom headers and SafeAreaView for screen content, including authentication screens.
+
+## Snackbars
+
+Custom snackbars use a compact Material-style inverse surface (`#322F35`) and light text (`#F5EFF7`), system typography at 14px with 20px line height, 4px corners, subtle elevation, and 16px horizontal padding. Keep them above the safe area and consumer tabs. Show with a 200ms fade and slight scale from 0.9 to 1, remain visible for five seconds, then fade out over 100ms before unmounting. Snackbars have no close button.

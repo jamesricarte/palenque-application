@@ -1,6 +1,12 @@
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  ActivityIndicator,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useProfile } from "@/src/features/app/consumer-tabs/profile/useProfile";
@@ -10,19 +16,8 @@ import { useCartCount } from "@/src/hooks/useCartCount";
 import ProfileLoadingSkeleton from "@/src/features/app/consumer-tabs/profile/components/ProfileLoadingSkeleton";
 
 const ProfileScreen = () => {
-  const {
-    userName,
-    hasApprovedVendorApplication,
-    loading,
-    onPressCart,
-    onPressViewProfile,
-    onPressMyAddress,
-    onPressBecomeVendor,
-    onPressVendorDashboard,
-    onPressLogout,
-  } = useProfile();
-
-  const { cartCount } = useCartCount();
+  const profile = useProfile();
+  const cart = useCartCount();
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-surface">
@@ -41,35 +36,35 @@ const ProfileScreen = () => {
             </Text>
 
             <Pressable
-              onPress={onPressCart}
+              onPress={profile.onPressCart}
               className="relative items-center justify-center w-10 h-10"
               hitSlop={10}
             >
               <Ionicons name="bag-outline" size={26} color={themeColors.text} />
 
-              {cartCount > 0 && (
+              {cart.cartCount > 0 && (
                 <View className="absolute items-center justify-center min-w-[20px] h-5 px-1 rounded-full -top-1 -right-1 bg-primary-500">
                   <Text className="text-[11px] font-semibold text-white">
-                    {cartCount > 99 ? "99+" : cartCount}
+                    {cart.cartCount > 99 ? "99+" : cart.cartCount}
                   </Text>
                 </View>
               )}
             </Pressable>
           </View>
 
-          {loading ? (
+          {profile.loading ? (
             <ProfileLoadingSkeleton />
           ) : (
             <>
               {/* Profile Card */}
               <Pressable
-                onPress={onPressViewProfile}
+                onPress={profile.onPressViewProfile}
                 className="mt-6 bg-white border rounded-lg border-white-600"
               >
                 <View className="flex-row items-center justify-between py-4 pl-4 pr-2">
                   <View>
                     <Text className="text-lg font-semibold text-brandBlack-500">
-                      {userName}
+                      {profile.userName}
                     </Text>
                     <Text className="font-sans mt-1 text-base text-white-700">
                       View profile
@@ -94,7 +89,7 @@ const ProfileScreen = () => {
 
                 {/* My Address */}
                 <Pressable
-                  onPress={onPressMyAddress}
+                  onPress={profile.onPressMyAddress}
                   className="py-4 pl-4 pr-2"
                 >
                   <View className="flex-row items-center justify-between">
@@ -128,9 +123,9 @@ const ProfileScreen = () => {
                 <View className="h-[1px] bg-surface" />
 
                 {/* Become a Vendor */}
-                {hasApprovedVendorApplication ? (
+                {profile.hasApprovedVendorApplication ? (
                   <Pressable
-                    onPress={onPressVendorDashboard}
+                    onPress={profile.onPressVendorDashboard}
                     className="py-4 pl-4 pr-2"
                   >
                     <View className="flex-row items-center justify-between">
@@ -162,7 +157,7 @@ const ProfileScreen = () => {
                   </Pressable>
                 ) : (
                   <Pressable
-                    onPress={onPressBecomeVendor}
+                    onPress={profile.onPressBecomeVendor}
                     className="py-4 pl-4 pr-2"
                   >
                     <View className="flex-row items-center justify-between">
@@ -197,12 +192,23 @@ const ProfileScreen = () => {
 
               {/* Logout Button */}
               <Pressable
-                onPress={onPressLogout}
-                className="items-center justify-center py-4 mt-6 border rounded-lg border-primary-500"
+                onPress={profile.onPressLogout}
+                disabled={profile.loggingOut}
+                accessibilityRole="button"
+                accessibilityLabel="Logout"
+                accessibilityState={{
+                  disabled: profile.loggingOut,
+                  busy: profile.loggingOut,
+                }}
+                className="min-h-14 items-center justify-center py-4 mt-6 border rounded-lg border-primary-500"
               >
-                <Text className="text-base font-semibold text-primary-500">
-                  Logout
-                </Text>
+                {profile.loggingOut ? (
+                  <ActivityIndicator color={themeColors.primary} />
+                ) : (
+                  <Text className="text-base font-semibold text-primary-500">
+                    Logout
+                  </Text>
+                )}
               </Pressable>
             </>
           )}

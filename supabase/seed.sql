@@ -239,7 +239,8 @@ INSERT INTO "public"."categories" ("id", "name", "image_path") VALUES
 	(1, 'Eggs', 'category-images/1/1.png'),
 	(6, 'Rice & Grains', 'category-images/6/6.png'),
 	(8, 'Spices', 'category-images/8/8.png'),
-	(9, 'Vegetables', 'category-images/9/9.png');
+	(9, 'Vegetables', 'category-images/9/9.png')
+ON CONFLICT (id) DO UPDATE SET image_path = EXCLUDED.image_path;
 
 
 --
@@ -286,7 +287,9 @@ INSERT INTO "public"."units" ("id", "name") VALUES
 --
 
 INSERT INTO "public"."country_calling_codes" ("id", "country_code", "calling_code", "flag_path") VALUES
-	(1, 'PH', '+63', 'PH.png');
+	(1, 'PH', '+63', 'PH.png')
+ON CONFLICT (id) DO UPDATE
+SET calling_code = EXCLUDED.calling_code, flag_path = EXCLUDED.flag_path;
 
 
 --
@@ -344,7 +347,8 @@ INSERT INTO "storage"."buckets" ("id", "name", "owner", "created_at", "updated_a
 	('markets', 'markets', NULL, '2026-03-18 15:18:01.930084+00', '2026-03-18 15:18:01.930084+00', true, false, NULL, NULL, NULL, 'STANDARD'),
 	('categories', 'categories', NULL, '2026-04-06 07:27:22.386473+00', '2026-04-06 07:27:22.386473+00', true, false, NULL, NULL, NULL, 'STANDARD'),
 	('users', 'users', NULL, '2026-04-08 15:37:15.249892+00', '2026-04-08 15:37:15.249892+00', true, false, NULL, NULL, NULL, 'STANDARD'),
-	('country-flags', 'country-flags', NULL, '2026-12-05 07:32:40.238437+00', '2026-12-05 07:32:40.238437+00', true, false, 52428800, '{image/png}', NULL, 'STANDARD');
+	('country-flags', 'country-flags', NULL, '2026-12-05 07:32:40.238437+00', '2026-12-05 07:32:40.238437+00', true, false, 52428800, '{image/png}', NULL, 'STANDARD')
+ON CONFLICT (id) DO NOTHING;
 
 
 --

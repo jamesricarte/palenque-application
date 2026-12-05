@@ -1,91 +1,135 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/src/config/supabaseClient";
 import { useNavigation, useRouter } from "expo-router";
-import { switchAccountMode, type AccountModeNavigation } from "@/src/utils/switchAccountMode";
-
+import {
+  switchAccountMode,
+  type AccountModeNavigation,
+} from "@/src/utils/switchAccountMode";
 import { useAuth } from "@/src/hooks/useAuth";
+import { useSnackbar } from "@/src/hooks/useSnackbar";
+
+type LogoutSnapshot = {
+  userName: string;
+  hasApprovedVendorApplication: boolean;
+};
 
 export const useProfile = () => {
-    const { session, user, logout, isLoading: authLoading } = useAuth();
+  const auth = useAuth();
+  const snackbar = useSnackbar();
+  const router = useRouter();
+  const navigation = useNavigation<AccountModeNavigation>("/(app)");
+  const mounted = useRef(false);
+  const loggingOut = useRef(false);
 
-    const router = useRouter();
-    const navigation = useNavigation<AccountModeNavigation>("/(app)");
+  const [hasApprovedVendorApplication, setHasApprovedVendorApplication] =
+    useState(false);
+  const [loading, setLoading] = useState(true);
+  const [logoutSnapshot, setLogoutSnapshot] = useState<LogoutSnapshot | null>(
+    null,
+  );
 
-    const [hasApprovedVendorApplication, setHasApprovedVendorApplication] =
-        useState(false);
-    const [loading, setLoading] = useState(true);
+  const userName =
+    `${auth.user?.first_name || ""} ${auth.user?.last_name || ""}`.trim();
+  const sessionUserId = auth.session?.user.id;
 
-    const userName = useMemo(() => {
-        return `${user?.first_name || ""} ${user?.last_name || ""}`;
-    }, [user]);
+  useEffect(() => {
+    mounted.current = true;
 
-    useEffect(() => {
-        const checkVendorApplication = async () => {
-            setLoading(true);
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-            try {
-                const userId = session?.user.id;
+  useEffect(() => {
+    if (loggingOut.current) return;
 
-                if (!userId) {
-                    setHasApprovedVendorApplication(false);
-                    return;
-                }
+    let current = true;
 
-                const { data, error } = await supabase
-                    .from("vendor_applications")
-                    .select("status")
-                    .eq("user_id", userId)
-                    .maybeSingle();
+    const checkVendorApplication = async () => {
+      setLoading(true);
 
-                if (error) throw new Error(error.message);
+      try {
+        if (!sessionUserId) {
+          if (current) setHasApprovedVendorApplication(false);
+          return;
+        }
 
-                setHasApprovedVendorApplication(
-                    data?.status === "approved",
-                );
-            } catch (error) {
-                console.error(error);
-                setHasApprovedVendorApplication(false);
-            } finally {
-                setLoading(false);
-            }
-        };
+        const { data, error } = await supabase
+          .from("vendor_applications")
+          .select("status")
+          .eq("user_id", sessionUserId)
+          .maybeSingle();
 
-        checkVendorApplication();
-    }, [session?.user?.id, user]);
+        if (error) throw new Error(error.message);
 
-    const onPressCart = () => {
-        router.push("/(app)/cart");
+        if (current)
+          setHasApprovedVendorApplication(data?.status === "approved");
+      } catch (error) {
+        console.error(error);
+        if (current) setHasApprovedVendorApplication(false);
+      } finally {
+        if (current) setLoading(false);
+      }
     };
 
-    const onPressViewProfile = () => {
-        router.push("/(app)/profile-details");
-    };
+    checkVendorApplication();
 
-    const onPressMyAddress = () => {
-        // Navigate to address screen later
+    return () => {
+      current = false;
     };
+  }, [sessionUserId]);
 
-    const onPressBecomeVendor = async () => {
-        router.push("/(app)/vendor-application/vendor-application");
-    };
+  const onPressCart = () => {
+    if (!loggingOut.current) router.push("/(app)/cart");
+  };
 
-    const onPressVendorDashboard = async () => {
-        switchAccountMode(navigation, "vendor");
-    };
+  const onPressViewProfile = () => {
+    if (!loggingOut.current) router.push("/(app)/profile-details");
+  };
 
-    const onPressLogout = async () => {
-        logout();
-    };
+  const onPressMyAddress = () => {
+    // Navigate to address screen later
+  };
 
-    return {
-        userName,
-        hasApprovedVendorApplication,
-        loading: authLoading || loading,
-        onPressCart,
-        onPressViewProfile,
-        onPressMyAddress,
-        onPressBecomeVendor,
-        onPressVendorDashboard,
-        onPressLogout,
-    };
+  const onPressBecomeVendor = () => {
+    if (!loggingOut.current) {
+      router.push("/(app)/vendor-application/vendor-application");
+    }
+  };
+
+  const onPressVendorDashboard = () => {
+    if (!loggingOut.current) switchAccountMode(navigation, "vendor");
+  };
+
+  const onPressLogout = async () => {
+    if (loggingOut.current) return;
+
+    loggingOut.current = true;
+    setLogoutSnapshot({ userName, hasApprovedVendorApplication });
+
+    try {
+      await auth.logout();
+    } catch {
+      if (mounted.current) {
+        loggingOut.current = false;
+        setLogoutSnapshot(null);
+        snackbar.showSnackbar("Couldn't log out. Please try again.");
+      }
+    }
+  };
+
+  return {
+    userName: logoutSnapshot?.userName ?? userName,
+    hasApprovedVendorApplication:
+      logoutSnapshot?.hasApprovedVendorApplication ??
+      hasApprovedVendorApplication,
+    loading: logoutSnapshot ? false : auth.isLoading || loading,
+    loggingOut: logoutSnapshot !== null,
+    onPressCart,
+    onPressViewProfile,
+    onPressMyAddress,
+    onPressBecomeVendor,
+    onPressVendorDashboard,
+    onPressLogout,
+  };
 };

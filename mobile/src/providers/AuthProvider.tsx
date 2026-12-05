@@ -143,10 +143,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     const initialVersion = authEventVersion.current;
 
-    supabase.auth.getSession()
+    supabase.auth
+      .getSession()
       .then(({ data, error }) => {
         if (error) throw error;
-        if (authEventVersion.current === initialVersion) applySession(data.session);
+        if (authEventVersion.current === initialVersion)
+          applySession(data.session);
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -205,12 +207,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       loggingOut.current = true;
       profileRequestVersion.current += 1;
-      setIsLoading(true);
-
-      if (router.canDismiss?.()) {
-        router.dismissAll();
-      }
-      router.replace("/");
 
       const { error } = await supabase.auth.signOut();
 
@@ -222,8 +218,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setVendorData(null);
       setProfileError("");
+
+      if (router.canDismiss?.()) {
+        router.dismissAll();
+      }
+      router.replace("/");
     } catch (error: unknown) {
       console.error(error);
+      throw error;
     } finally {
       loggingOut.current = false;
 
