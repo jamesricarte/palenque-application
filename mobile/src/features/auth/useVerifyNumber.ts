@@ -1,165 +1,259 @@
-import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-    TextInputInstance,
-    TextInputKeyPressEvent,
-} from "react-native";
-import { supabaseFunctions } from "@/src/config/supabaseFunctions";
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from "expo-router";
+import { supabase } from "@/src/config/supabaseClient";
+import {
+  CONSUMER_HOME_ROUTE,
+  getVerifiedPhone,
+  hasCompleteProfile,
+  isE164Phone,
+  OTP_LENGTH,
+  OTP_RESEND_DELAY,
+  requestPhoneOtp,
+} from "@/src/features/auth/phoneAuth";
+import { useAuth } from "@/src/hooks/useAuth";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
-import { useLocalSearchParams } from "expo-router";
-
 export function useVerifyNumber() {
-    const { phone } = useLocalSearchParams<{ phone?: string }>();
-    const router = useRouter();
+  const params = useLocalSearchParams<{
+    phone?: string;
+    callingCode?: string;
+    intent?: "login" | "register";
+    resendAfter?: string;
+  }>();
+  const router = useRouter();
+  const navigation = useNavigation();
+  const auth = useAuth();
+  const submitting = useRef(false);
+  const didNavigate = useRef(false);
 
-    if (!phone) router.back();
+  const [code, setCodeValue] = useState("");
+  const [verifiedAccount, setVerifiedAccount] = useState<string | null>(null);
+  const [request, setRequest] = useState<"verify" | "resend" | null>(null);
+  const [error, setError] = useState("");
+  const [resendAfter, setResendAfter] = useState(() => {
+    const deadline = Number(params.resendAfter);
 
-    const countryCallingCode = "+63";
+    return Number.isFinite(deadline)
+      ? Math.min(deadline, Date.now() + OTP_RESEND_DELAY)
+      : 0;
+  });
+  const [now, setNow] = useState(Date.now);
 
-    const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-    const [resendTimeout, setResendTimeout] = useState<number>(60);
+  const isValidChallenge = Boolean(
+    isE164Phone(params.phone) &&
+    (params.intent === "login" || params.intent === "register"),
+  );
+  const isRegistration = params.intent === "register";
+  const isVerified = verifiedAccount !== null;
+  const activeAccount = auth.session?.user.id;
+  const profileComplete = hasCompleteProfile(auth.user);
+  const profileError = isVerified ? auth.profileError : "";
+  const loading = Boolean(
+    request || (isVerified && (!activeAccount || auth.isLoading)),
+  );
+  const canVerify =
+    !loading &&
+    isValidChallenge &&
+    (isVerified ? Boolean(profileError) : code.length === OTP_LENGTH);
+  const resendTimeout = Math.max(0, Math.ceil((resendAfter - now) / 1000));
+  const callingCode = params.callingCode;
+  const nationalNumber =
+    callingCode && params.phone?.startsWith(callingCode)
+      ? params.phone.slice(callingCode.length)
+      : null;
+  const phone =
+    nationalNumber && /^\+[1-9]\d{0,2}$/.test(callingCode ?? "")
+      ? `${callingCode} ${nationalNumber[0]}XX XXX ${nationalNumber.slice(-4)}`
+      : params.phone
+        ? `••• ${params.phone.slice(-4)}`
+        : "";
 
-    const inputRefs = useRef<Array<TextInputInstance | null>>([]);
+  useEffect(() => {
+    if (!resendAfter) return;
 
-    const otp = useMemo(() => digits.join(""), [digits]);
-    const isComplete = otp.length === 6 && !digits.includes("");
+    const startedAt = Date.now();
+    if (resendAfter <= startedAt) {
+      setNow(startedAt);
+      return;
+    }
 
-    const focusIndex = (i: number) => {
-        const el = inputRefs.current[i];
-        if (el) el.focus();
-    };
+    const timer = setInterval(() => {
+      const timestamp = Date.now();
 
-    const handleChange = (index: number, value: string) => {
-        if (error) setError("");
+      setNow(timestamp);
+      if (timestamp >= resendAfter) clearInterval(timer);
+    }, 250);
 
-        // Keep only the last typed character, numeric only
-        const last = value.replace(/\D/g, "").slice(-1);
+    return () => clearInterval(timer);
+  }, [resendAfter]);
 
-        setDigits((prev) => {
-            const next = [...prev];
-            next[index] = last;
-            return next;
+  useFocusEffect(
+    useCallback(() => {
+      if (
+        !verifiedAccount ||
+        verifiedAccount !== activeAccount ||
+        auth.isLoading ||
+        profileError ||
+        didNavigate.current
+      ) {
+        return;
+      }
+
+      if (profileComplete) {
+        didNavigate.current = true;
+        if (router.canDismiss()) router.dismissAll();
+        router.replace(CONSUMER_HOME_ROUTE);
+      } else {
+        const rootState = navigation.getState();
+
+        if (!rootState) return;
+
+        didNavigate.current = true;
+
+        navigation.dispatch({
+          type: "RESET",
+          target: rootState.key,
+          payload: {
+            key: rootState.key,
+            routeKeySeq: rootState.routeKeySeq,
+            routeNames: rootState.routeNames,
+            type: rootState.type,
+            stale: false,
+            index: 0,
+            routes: [{ name: "(auth)/complete-profile" }],
+          },
         });
+      }
+    }, [
+      activeAccount,
+      auth.isLoading,
+      profileComplete,
+      profileError,
+      router,
+      navigation,
+      verifiedAccount,
+    ]),
+  );
 
-        if (last && index < 5) focusIndex(index + 1);
-    };
+  function setCode(value: string) {
+    setCodeValue(value.replace(/\D/g, "").slice(0, OTP_LENGTH));
+    setError("");
+  }
 
-    const handleKeyPress = (
-        index: number,
-        e: TextInputKeyPressEvent,
-    ) => {
-        if (e.nativeEvent.key === "Backspace") {
-            // If current is empty, jump back and clear previous
-            if (!digits[index] && index > 0) {
-                setDigits((prev) => {
-                    const next = [...prev];
-                    next[index - 1] = "";
-                    return next;
-                });
-                focusIndex(index - 1);
-            }
-        }
-    };
+  async function handleVerify() {
+    if (!canVerify || !isE164Phone(params.phone) || submitting.current) return;
 
-    const handleVerify = async () => {
-        if (!isComplete) {
-            setError("Please enter the 6-digit code.");
-            return;
-        }
+    submitting.current = true;
+    setRequest("verify");
+    setError("");
 
-        if (!phone) {
-            setError("There is no phone number detected.");
-            return;
-        }
+    try {
+      if (verifiedAccount) {
+        await auth.fetchUserData(auth.session);
+        return;
+      }
 
-        try {
-            setLoading(true);
+      const { data, error } = await supabase.auth.verifyOtp({
+        phone: params.phone,
+        token: code,
+        type: "sms",
+      });
 
-            const response = await supabaseFunctions.post(
-                "verify-otp",
-                {
-                    phone,
-                    otp,
-                },
-            );
+      if (error?.code === "otp_expired") {
+        throw new Error(
+          "That code is incorrect or has expired. Try again or request a new code.",
+        );
+      }
 
-            if (response.data.success && response.data.phone) {
-                if (!response.data.isUserExists) {
-                    router.push({
-                        pathname: "/(auth)/create-password",
-                        params: { phone: response.data.phone },
-                    });
-                } else {
-                    throw new Error("User already exists.");
-                }
-            }
-        } catch (error: unknown) {
-            const message = getErrorMessage(error);
+      if (error) throw error;
 
-            setError(message);
-            console.error(message);
-        } finally {
-            setLoading(false);
-        }
-    };
+      if (
+        !data.session ||
+        getVerifiedPhone(data.session.user) !== params.phone
+      ) {
+        throw new Error(
+          "Couldn't verify this mobile number. Please try again.",
+        );
+      }
 
-    const handleResend = async () => {
-        try {
-            setError("");
-            setLoading(true);
+      if (navigation.isFocused()) setVerifiedAccount(data.session.user.id);
+    } catch (error: unknown) {
+      if (navigation.isFocused()) {
+        setError(
+          getErrorMessage(error, "Couldn't verify your code. Try again."),
+        );
+      }
+    } finally {
+      submitting.current = false;
+      setRequest(null);
+    }
+  }
 
-            const response = await supabaseFunctions.post(
-                "generate-otp",
-                {
-                    phone,
-                },
-            );
+  async function handleResend() {
+    if (
+      !isValidChallenge ||
+      !isE164Phone(params.phone) ||
+      isVerified ||
+      Date.now() < resendAfter ||
+      submitting.current
+    ) {
+      return;
+    }
 
-            if (response.data.success) {
-                setResendTimeout(60);
-            }
-        } catch (error: unknown) {
-            const message = getErrorMessage(error);
+    submitting.current = true;
+    setRequest("resend");
+    setError("");
 
-            setError(message);
-            console.error(message);
-        } finally {
-            setLoading(false);
-        }
-    };
+    try {
+      await requestPhoneOtp(
+        params.phone,
+        isRegistration ? "register" : "login",
+      );
 
-    useEffect(() => {
-        let interval: any;
+      if (!navigation.isFocused()) return;
 
-        if (resendTimeout > 0) {
-            interval = setTimeout(() => {
-                setResendTimeout((prev) => {
-                    if (prev <= 1) {
-                        clearInterval(interval);
-                        return 0;
-                    }
+      const timestamp = Date.now();
 
-                    return prev - 1;
-                });
-            }, 1000);
-        }
-    }, [resendTimeout]);
+      setNow(timestamp);
+      setResendAfter(timestamp + OTP_RESEND_DELAY);
+      setCodeValue("");
+    } catch (error: unknown) {
+      if (navigation.isFocused()) {
+        setError(
+          getErrorMessage(error, "Couldn't resend the code. Try again."),
+        );
+      }
+    } finally {
+      submitting.current = false;
+      setRequest(null);
+    }
+  }
 
-    return {
-        router,
-        countryCallingCode,
-        phone,
-        digits,
-        inputRefs,
-        handleChange,
-        handleKeyPress,
-        error,
-        loading,
-        handleVerify,
-        handleResend,
-        resendTimeout,
-    };
+  function handleChangePhone() {
+    if (submitting.current || isVerified) return;
+
+    router.dismissTo(isRegistration ? "/(auth)/register" : "/(auth)/login");
+  }
+
+  return {
+    phone,
+    isRegistration,
+    isValidChallenge,
+    isVerified,
+    code,
+    setCode,
+    error: error || profileError,
+    loading,
+    resending: request === "resend",
+    canVerify,
+    resendTimeout,
+    handleVerify,
+    handleResend,
+    handleChangePhone,
+  };
 }

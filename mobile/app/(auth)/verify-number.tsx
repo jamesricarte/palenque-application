@@ -1,120 +1,99 @@
-import React from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ActivityIndicator,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-
+import { Redirect } from "expo-router";
+import { Pressable, Text, View } from "react-native";
+import { AuthAction } from "@/src/features/auth/components/AuthAction";
+import { AuthError } from "@/src/features/auth/components/AuthError";
+import { AuthHeading } from "@/src/features/auth/components/AuthHeading";
+import { AuthStepLayout } from "@/src/features/auth/components/AuthStepLayout";
+import { OtpInput } from "@/src/features/auth/components/OtpInput";
 import { useVerifyNumber } from "@/src/features/auth/useVerifyNumber";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { StatusBar } from "expo-status-bar";
-import { themeColors } from "@/src/constants/theme";
 
-const VerifyNumberScreen = () => {
+export default function VerifyNumberScreen() {
   const verifyNumber = useVerifyNumber();
+  const canResend = !verifyNumber.loading && verifyNumber.resendTimeout === 0;
+  const resendMinutes = String(
+    Math.floor(verifyNumber.resendTimeout / 60),
+  ).padStart(2, "0");
+  const resendSeconds = String(verifyNumber.resendTimeout % 60).padStart(
+    2,
+    "0",
+  );
+
+  if (!verifyNumber.isValidChallenge) return <Redirect href="/" />;
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <StatusBar style="dark" />
+    <AuthStepLayout
+      step={verifyNumber.isRegistration ? 1 : undefined}
+      footer={
+        <>
+          <AuthAction
+            label={verifyNumber.isVerified ? "Try again" : "Verify Code"}
+            onPress={verifyNumber.handleVerify}
+            disabled={!verifyNumber.canVerify}
+            loading={verifyNumber.loading && !verifyNumber.resending}
+          />
+          {!verifyNumber.isVerified ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={verifyNumber.handleChangePhone}
+              disabled={verifyNumber.loading}
+              className="mt-1 min-h-14 items-center justify-center disabled:opacity-60"
+            >
+              <Text className="text-center font-semibold text-base text-muted">
+                Change mobile number
+              </Text>
+            </Pressable>
+          ) : null}
+        </>
+      }
+    >
+      <AuthHeading
+        title="Verify your number"
+        subtitle="Enter the 6-digit code sent to your mobile."
+      />
 
-      <View className="flex-1 mx-4 pt-3">
-        {/* Top bar */}
-        <View className="flex-row items-center justify-between">
+      <View className="mt-8 gap-5">
+        <Text className="font-sans text-base text-muted">
+          Code sent to{" "}
+          <Text className="font-semibold text-ink">{verifyNumber.phone}</Text>
+        </Text>
+        <OtpInput
+          value={verifyNumber.code}
+          onChangeText={verifyNumber.setCode}
+          onSubmit={verifyNumber.handleVerify}
+          disabled={verifyNumber.loading || verifyNumber.isVerified}
+          invalid={Boolean(verifyNumber.error)}
+        />
+        <AuthError message={verifyNumber.error} />
+      </View>
+
+      {!verifyNumber.isVerified ? (
+        <View className="mt-5 items-center">
           <Pressable
-            onPress={() => verifyNumber.router.back()}
-            className="items-center justify-center w-10 h-10 rounded-full bg-surface"
+            accessibilityRole="button"
+            accessibilityLabel="Resend code"
+            accessibilityState={{
+              disabled: !canResend,
+              busy: verifyNumber.resending,
+            }}
+            onPress={verifyNumber.handleResend}
+            disabled={!canResend}
+            className="min-h-14 justify-center"
           >
-            <Ionicons name="chevron-back" size={24} color={themeColors.text} />
+            <Text className="text-center font-semibold text-base text-ink">
+              Didn’t receive a code?{" "}
+              <Text className="text-primary-600">
+                {verifyNumber.resending ? "Sending…" : "Resend code"}
+              </Text>
+            </Text>
           </Pressable>
 
-          <Text className="font-sans text-base text-black">Step 1 of 3</Text>
-        </View>
-
-        {/* Content */}
-        <View className="mt-10">
-          <Text className="text-[26px] font-bold text-ink">
-            Verify your number
-          </Text>
-          <Text className="font-sans mt-2 text-base leading-6 text-muted">
-            Enter the 6-digit code sent to your mobile.
-          </Text>
-
-          <Text className="font-sans mt-8 text-base text-muted">
-            Code sent to{" "}
-            <Text className="font-semibold text-black">
-              {verifyNumber.countryCallingCode}{" "}
-              {verifyNumber.phone?.replace("+63", "")}
-            </Text>
-          </Text>
-
-          {/* OTP boxes */}
-          <View className="flex-row justify-between mt-5">
-            {verifyNumber.digits.map((digit, index) => (
-              <TextInput
-                key={index}
-                ref={(ref) => {
-                  verifyNumber.inputRefs.current[index] = ref;
-                }}
-                value={digit}
-                onChangeText={(value) =>
-                  verifyNumber.handleChange(index, value)
-                }
-                onKeyPress={(event) =>
-                  verifyNumber.handleKeyPress(index, event)
-                }
-                keyboardType="number-pad"
-                maxLength={1}
-                className={`text-ink font-sans w-[14%] h-14 text-xl text-center border rounded-lg ${
-                  verifyNumber.error ? "border-red-500" : "border-border"
-                }`}
-                returnKeyType="done"
-              />
-            ))}
-          </View>
-
-          {verifyNumber.error ? (
-            <Text className="font-sans mt-4 text-red-500">
-              {verifyNumber.error}
+          {verifyNumber.resendTimeout > 0 ? (
+            <Text className="text-center font-sans text-base text-muted">
+              You can resend in {resendMinutes}:{resendSeconds}
             </Text>
           ) : null}
-
-          {/* Verify button */}
-          <Pressable
-            className={`mt-8 py-4 rounded-lg ${
-              !verifyNumber.loading ? "bg-primary-500" : "bg-brandBlack-200"
-            }`}
-            onPress={verifyNumber.handleVerify}
-            disabled={verifyNumber.loading}
-          >
-            {!verifyNumber.loading ? (
-              <Text className="text-base font-semibold text-center text-white">
-                Verify Code
-              </Text>
-            ) : (
-              <ActivityIndicator size="small" color={themeColors.white} />
-            )}
-          </Pressable>
-
-          {/* Resend */}
-
-          <Pressable
-            onPress={verifyNumber.handleResend}
-            disabled={verifyNumber.loading || verifyNumber.resendTimeout > 0}
-            className="items-center mt-5"
-          >
-            <Text className="font-sans text-lg text-muted">
-              {verifyNumber.resendTimeout > 0
-                ? `Resend in ${verifyNumber.resendTimeout} secs`
-                : "Resend Verification Code"}
-            </Text>
-          </Pressable>
         </View>
-      </View>
-    </SafeAreaView>
+      ) : null}
+    </AuthStepLayout>
   );
-};
-
-export default VerifyNumberScreen;
+}

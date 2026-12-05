@@ -29,6 +29,12 @@ Use 16px screen gutters and around 16–24px between related sections. White sec
 
 Consumer home shows a delivery-location header, search, square category images, horizontal nearby market cards, compact horizontal weekly vendor cards, and a two-column product grid. Display real content, availability, and location states rather than the reference's example names or figures. Loading, empty, unavailable, and error states share the same typography and palette.
 
+## Authentication
+
+The supplied Login Screen and four Registration Screen SVGs define the phone authentication layout. Login and registration use a market photo above a rounded white sheet, with orange supporting copy, a separate country-code control, and a footer link between the two screens. Verification and profile completion use white surfaces, 16px gutters, and bottom-aligned primary actions. Registration shows two numbered steps, with six code boxes on the first step and first name, last name, and optional contact email on the second. The welcome screen centers a blank peach-orange circle as the placeholder for the future logo.
+
+Auth sizing follows the original application screens. Use 26px bold headings, 16px supporting text, inputs, button labels, and footer links. Phone prefixes use 18px text and 20px flags. Inputs use 16px padding, primary and social buttons use 16px vertical padding, and OTP cells are 56px tall with 20px digits. Login and registration use 24px sheet gutters, while verification and profile screens retain 16px gutters. Keep 8px control corners and 16–24px spacing between form controls and actions.
+
 ## Navigation and safe areas
 
 Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, outline icons, and Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, My Orders, Notifications, and Profile. Vendor tabs are Home, My Products, and My Store.

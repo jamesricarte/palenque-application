@@ -13,6 +13,22 @@ A brief description of what this project does and who it's for.
 
 Instructions on how to install and set up the project (To be added soon).
 
+## Local phone authentication
+
+Use the local Supabase instance for mobile registration and login. Restart an existing stack to reload its SMS settings, then apply pending migrations.
+
+```sh
+supabase stop
+supabase start
+supabase migration up --local
+```
+
+With the `+63` country code selected, enter `9171234567` and verify with `123456`. The other local test numbers and codes are in `[auth.sms.test_otp]` in `supabase/config.toml`. Supabase Auth handles the OTP verification and skips SMS delivery for those numbers. Add or change entries there and restart local Supabase to use them.
+
+The country-code picker reads `public.country_calling_codes` and uses public objects from the `country-flags` bucket. The initial choice is Philippines (`PH`, `+63`). Run `npm run storage:restore` if the repository-backed flag needs to be restored locally.
+
+For a hosted release, configure a real SMS provider with phone signup and confirmation, apply the auth migrations, and upload the Philippine flag from `supabase/storage-assets/country-flags`. Keep the test OTP map and placeholder credentials in local development. Remove the legacy `generate-otp` and `verify-otp` functions from the hosted project when retiring the old app flow.
+
 ## Local schema and image storage migration
 
 Use a Supabase CLI compatible with this project’s configuration; version 2.115 was used for validation. For an existing local Supabase project, apply the schema migration without resetting its data, then migrate category and market images:

@@ -12,8 +12,8 @@ import { router } from "expo-router";
 type userType = {
   status: string;
   user_id: string;
-  first_name: string;
-  last_name: string;
+  first_name: string | null;
+  last_name: string | null;
   email: string | null;
   delivery_address: string | null;
   phone: string;
@@ -34,7 +34,8 @@ type AuthContextType = {
   vendorData: vendorDataType | null;
   setVendorData: React.Dispatch<React.SetStateAction<vendorDataType | null>>;
   isLoading: boolean;
-  fetchUserData: (session: Session | null) => Promise<void>;
+  profileError: string;
+  fetchUserData: (session: Session | null) => Promise<userType | null>;
   logout: () => Promise<void>;
 };
 
@@ -44,7 +45,8 @@ export const AuthContext = createContext<AuthContextType>({
   vendorData: null,
   setVendorData: () => {},
   isLoading: true,
-  fetchUserData: async () => {},
+  profileError: "",
+  fetchUserData: async () => null,
   logout: async () => {},
 });
 
@@ -54,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [vendorData, setVendorData] = useState<vendorDataType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [sessionResolved, setSessionResolved] = useState(false);
+  const [profileError, setProfileError] = useState("");
 
   const mounted = useRef(false);
   const activeSession = useRef<Session | null>(null);
@@ -62,7 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loggingOut = useRef(false);
 
   const fetchUserData = useCallback(async (nextSession: Session | null) => {
-    if (!mounted.current) return;
+    if (!mounted.current) return null;
 
     if (
       !nextSession ||
@@ -80,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .eq("user_id", userId)
       .maybeSingle();
 
-    if (!mounted.current) return;
+    if (!mounted.current) return null;
 
     if (
       requestVersion !== profileRequestVersion.current ||
@@ -90,9 +93,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Your account details changed. Please try again.");
     }
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      setProfileError("Couldn't load your account details. Try again.");
+      throw new Error(error.message);
+    }
+
+    setProfileError("");
+
     if (!data) {
-      throw new Error("Unable to load your account details. Please try again.");
+      setUser(null);
+      setIsLoading(false);
+      return null;
     }
 
     const profileImageUrl = data.profile_image_path
@@ -100,8 +111,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .data.publicUrl
       : null;
 
-    setUser({ ...data, profile_image_url: profileImageUrl });
+    const nextUser = { ...data, profile_image_url: profileImageUrl };
+
+    setUser(nextUser);
     setIsLoading(false);
+    return nextUser;
   }, []);
 
   useEffect(() => {
@@ -119,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profileRequestVersion.current += 1;
         setUser(null);
         setVendorData(null);
+        setProfileError("");
 
         if (nextSession) setIsLoading(true);
       }
@@ -206,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(null);
       setUser(null);
       setVendorData(null);
+      setProfileError("");
     } catch (error: unknown) {
       console.error(error);
     } finally {
@@ -223,6 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         vendorData,
         setVendorData,
         isLoading,
+        profileError,
         fetchUserData,
         logout,
       }}

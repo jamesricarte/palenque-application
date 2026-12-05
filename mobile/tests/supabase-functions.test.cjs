@@ -49,7 +49,7 @@ function createFunctionsClient(url, publicKey) {
     }).supabaseFunctions;
 }
 
-test("generation, verification and resend follow the configured project", async () => {
+test("application Edge Functions follow the configured project", async () => {
     for (const projectUrl of [
         "http://10.0.2.2:54321/",
         "https://example-project.supabase.co/",
@@ -61,7 +61,7 @@ test("generation, verification and resend follow the configured project", async 
             requests.push({
                 url: axios.getUri(request),
                 headers: request.headers,
-                body: JSON.parse(request.data),
+                method: request.method,
             });
 
             return {
@@ -73,20 +73,18 @@ test("generation, verification and resend follow the configured project", async 
             };
         };
 
-        await client.post("generate-otp", { phone: "+639123456789" });
-        await client.post("verify-otp", { phone: "+639123456789", otp: "123456" });
-        await client.post("generate-otp", { phone: "+639123456789" });
+        await client.get("popular-vendors");
+        await client.get("vendor-products", { params: { id: 1 } });
 
         assert.deepEqual(
             requests.map((request) => request.url),
             [
-                `${projectUrl.replace(/\/+$/, "")}/functions/v1/generate-otp`,
-                `${projectUrl.replace(/\/+$/, "")}/functions/v1/verify-otp`,
-                `${projectUrl.replace(/\/+$/, "")}/functions/v1/generate-otp`,
+                `${projectUrl.replace(/\/+$/, "")}/functions/v1/popular-vendors`,
+                `${projectUrl.replace(/\/+$/, "")}/functions/v1/vendor-products?id=1`,
             ],
         );
-        assert.equal(requests[1].body.otp, "123456");
         requests.forEach((request) => {
+            assert.equal(request.method, "get");
             assert.equal(request.headers.get("apikey"), "sb_publishable_test");
             assert.equal(request.headers.has("Authorization"), false);
         });

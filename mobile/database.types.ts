@@ -213,6 +213,27 @@ export type Database = {
         }
         Relationships: []
       }
+      country_calling_codes: {
+        Row: {
+          calling_code: string
+          country_code: string
+          flag_path: string
+          id: number
+        }
+        Insert: {
+          calling_code: string
+          country_code: string
+          flag_path: string
+          id?: number
+        }
+        Update: {
+          calling_code?: string
+          country_code?: string
+          flag_path?: string
+          id?: number
+        }
+        Relationships: []
+      }
       markets: {
         Row: {
           coordinates: Json
@@ -662,6 +683,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      complete_phone_profile: {
+        Args: {
+          email_input?: string
+          first_name_input: string
+          last_name_input: string
+        }
+        Returns: undefined
+      }
       get_top_products_by_category: {
         Args: { category_name: string; result_limit?: number }
         Returns: {

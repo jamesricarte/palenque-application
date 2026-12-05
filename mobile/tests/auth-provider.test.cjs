@@ -207,6 +207,7 @@ test("completed registration refreshes the same mounted context after an initial
 
     assert.equal(harness.current.user, null);
     assert.equal(harness.current.isLoading, false);
+    assert.equal(harness.current.profileError, "");
 
     const refresh = await harness.beginRefresh();
 
@@ -260,6 +261,7 @@ test("failed explicit refresh rejects while preserving the last good profile", a
     assert.equal((await refresh.result).error.message, "Network unavailable");
     assert.equal(harness.current.user.first_name, "Maria");
     assert.equal(harness.current.isLoading, false);
+    assert.match(harness.current.profileError, /Couldn't load/);
   } finally {
     await harness.unmount();
   }
