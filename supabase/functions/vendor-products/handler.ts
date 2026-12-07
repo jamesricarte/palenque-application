@@ -6,12 +6,13 @@ import {
   validateStoragePath,
 } from "./validation.ts";
 import { signCleanupToken, verifyCleanupToken } from "./cleanupToken.ts";
+import { createProduct } from "./createProduct.ts";
 
 const responseHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
   "Content-Type": "application/json",
   "Cache-Control": "no-store",
 };
@@ -103,7 +104,7 @@ export const createVendorProductsHandler = (
 
   return async (request: Request) => {
     if (request.method === "OPTIONS") return respond({ ok: true });
-    if (!["GET", "PATCH", "DELETE"].includes(request.method))
+    if (!["GET", "POST", "PATCH", "DELETE"].includes(request.method))
       return respond({ error: "Method not allowed." }, 405);
 
     try {
@@ -243,6 +244,50 @@ export const createVendorProductsHandler = (
           throw new Error();
       } catch {
         throw new ProductRequestError(400, "Enter valid product details.");
+      }
+
+      if (request.method === "POST") {
+        if (input.cleanupToken !== undefined) {
+          if (Object.keys(input).some((key) => key !== "cleanupToken"))
+            throw new ProductRequestError(
+              400,
+              "The cleanup request contains unsupported fields.",
+            );
+
+          const claim = await verifyCleanupToken(
+            input.cleanupToken,
+            cleanupSecret,
+            vendor.id,
+            0,
+          );
+
+          await removeImage(claim.imagePath, vendor.id);
+
+          return respond({ committed: false });
+        }
+
+        const options = await getOptions();
+        const result = await createProduct(
+          admin,
+          vendor.id,
+          input,
+          options,
+          removeImage,
+          cleanupSecret,
+        );
+
+        if (result.cleanupToken)
+          return respond(
+            {
+              error:
+                "The product was not saved. Retry saving to finish image cleanup and try again.",
+              code: "IMAGE_CLEANUP_PENDING",
+              cleanupToken: result.cleanupToken,
+            },
+            503,
+          );
+
+        return respond({ product: serializeProduct(result.product) }, 201);
       }
 
       const productId = parseProductId(input.productId);

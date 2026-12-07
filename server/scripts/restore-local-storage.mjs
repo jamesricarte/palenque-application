@@ -11,7 +11,13 @@ const localSecretsPath = join(
   "supabase/.temp/start-secrets/supabase_edge_runtime_palenque/env/docker.env",
 );
 const sourcePath = join(projectRoot, "supabase/storage-assets");
-const bucketNames = new Set(["categories", "country-flags", "markets"]);
+const bucketNames = new Set([
+  "categories",
+  "country-flags",
+  "markets",
+  "products",
+  "users",
+]);
 const contentTypes = new Map([
   [".jpeg", "image/jpeg"],
   [".jpg", "image/jpeg"],

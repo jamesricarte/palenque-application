@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -6,278 +6,293 @@ import * as ImagePicker from "expo-image-picker";
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
 import type { ProductOption } from "@/src/features/app/vendor-products/types";
+import { createVendorProduct } from "@/src/features/app/vendor-products/api";
+import type { ProductImage } from "@/src/features/app/vendor-products/formHelpers";
+import {
+  getProductImageByteLength,
+  getProductImageContentType,
+  maximumProductImageBytes,
+} from "@/src/features/app/vendor-products/imageHelpers";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 export const useAddProduct = () => {
-    const { vendorData } = useAuth();
+  const auth = useAuth();
+  const savingLock = useRef(false);
 
-    const [productName, setProductName] = useState("");
-    const [category, setCategory] = useState<ProductOption | null>(null);
-    const [price, setPrice] = useState("");
-    const [unit, setUnit] = useState<ProductOption | null>(null);
-    const [selectedImage, setSelectedImage] = useState<string | null>(null);
-    const [isSaving, setIsSaving] = useState(false);
+  const [productName, setProductName] = useState("");
+  const [category, setCategory] = useState<ProductOption | null>(null);
+  const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("");
+  const [unit, setUnit] = useState<ProductOption | null>(null);
+  const [selectedImage, setSelectedImage] = useState<ProductImage | null>(null);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [unitOpen, setUnitOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-    const [categoryOptions, setCategoryOptions] = useState<ProductOption[]>([]);
-    const [unitOptions, setUnitOptions] = useState<ProductOption[]>([]);
-    const [loadingOptions, setLoadingOptions] = useState(true);
-    const [optionsError, setOptionsError] = useState("");
+  const [categoryOptions, setCategoryOptions] = useState<ProductOption[]>([]);
+  const [unitOptions, setUnitOptions] = useState<ProductOption[]>([]);
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [optionsError, setOptionsError] = useState("");
 
-    const fetchOptions = useCallback(async () => {
-        setOptionsError("");
+  const fetchOptions = useCallback(async () => {
+    setOptionsError("");
 
-        try {
-            const [categoryResult, unitResult] = await Promise.all([
-                supabase
-                    .from("categories")
-                    .select("id, name")
-                    .order("name")
-                    .limit(200),
-                supabase
-                    .from("units")
-                    .select("id, name")
-                    .order("name")
-                    .limit(200),
-            ]);
+    try {
+      const [categoryResult, unitResult] = await Promise.all([
+        supabase.from("categories").select("id, name").order("name").limit(200),
+        supabase.from("units").select("id, name").order("name").limit(200),
+      ]);
 
-            if (categoryResult.error) throw categoryResult.error;
-            if (unitResult.error) throw unitResult.error;
+      if (categoryResult.error) throw categoryResult.error;
+      if (unitResult.error) throw unitResult.error;
 
-            setCategoryOptions(categoryResult.data ?? []);
-            setUnitOptions(unitResult.data ?? []);
-        } catch {
-            setOptionsError(
-                "Unable to load categories and units. Please try again.",
-            );
-        } finally {
-            setLoadingOptions(false);
-        }
-    }, []);
+      setCategoryOptions(categoryResult.data ?? []);
+      setUnitOptions(unitResult.data ?? []);
+    } catch {
+      setOptionsError("Unable to load categories and units. Please try again.");
+    } finally {
+      setLoadingOptions(false);
+    }
+  }, []);
 
-    useEffect(() => {
-        void fetchOptions();
-    }, [fetchOptions]);
+  useEffect(() => {
+    void fetchOptions();
+  }, [fetchOptions]);
 
-    const handleBack = () => {
-        if (router.canGoBack()) router.back();
-    };
+  const handleBack = () => {
+    if (savingLock.current) return;
 
-    const handleSelectImage = async () => {
-        try {
-            const permissionResult = await ImagePicker
-                .requestMediaLibraryPermissionsAsync();
+    if (router.canGoBack()) router.back();
+  };
 
-            if (!permissionResult.granted) {
-                Alert.alert(
-                    "Permission required",
-                    "Please allow access to your photo library to select a product image.",
-                );
-                return;
-            }
+  const handleSelectImage = async () => {
+    if (savingLock.current) return;
 
-            const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ["images"],
-                allowsEditing: true,
-                aspect: [4, 3],
-                quality: 0.8,
-            });
+    try {
+      const permissionResult =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-            if (result.canceled) return;
-
-            const asset = result.assets?.[0];
-
-            if (!asset?.uri) {
-                Alert.alert(
-                    "Image selection failed",
-                    "Unable to get the selected image.",
-                );
-                return;
-            }
-
-            setSelectedImage(asset.uri);
-        } catch (error) {
-            console.error(error);
-            Alert.alert(
-                "Image selection failed",
-                "Something went wrong while selecting the image.",
-            );
-        }
-    };
-
-    const handleSelectCategory = () => {
-        if (!categoryOptions.length) return;
-
-        const currentIndex = categoryOptions.findIndex((item) =>
-            item.id === category?.id
+      if (!permissionResult.granted) {
+        Alert.alert(
+          "Permission required",
+          "Please allow access to your photo library to select a product image.",
         );
-        const nextIndex =
-            currentIndex === -1 || currentIndex === categoryOptions.length - 1
-                ? 0
-                : currentIndex + 1;
+        return;
+      }
 
-        setCategory(categoryOptions[nextIndex]);
-    };
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+        base64: true,
+      });
 
-    const handleSelectUnit = () => {
-        if (!unitOptions.length) return;
+      if (result.canceled) return;
 
-        const currentIndex = unitOptions.findIndex((item) =>
-            item.id === unit?.id
+      const asset = result.assets?.[0];
+
+      const contentType = asset?.base64
+        ? getProductImageContentType(asset.base64)
+        : null;
+
+      if (!asset?.uri || !asset.base64 || !contentType) {
+        throw new Error("Choose a JPEG, PNG, or WebP product image.");
+      }
+
+      if (getProductImageByteLength(asset.base64) > maximumProductImageBytes) {
+        throw new Error("Choose an image smaller than 5 MB.");
+      }
+
+      setSelectedImage({ uri: asset.uri, base64: asset.base64, contentType });
+    } catch (error) {
+      console.error(error);
+      Alert.alert(
+        "Image selection failed",
+        getErrorMessage(
+          error,
+          "Something went wrong while selecting the image.",
+        ),
+      );
+    }
+  };
+
+  const openCategory = () => {
+    if (savingLock.current || loadingOptions || optionsError) return;
+
+    setUnitOpen(false);
+    setCategoryOpen(true);
+  };
+
+  const openUnit = () => {
+    if (savingLock.current || loadingOptions || optionsError) return;
+
+    setCategoryOpen(false);
+    setUnitOpen(true);
+  };
+
+  const handleSelectCategory = (option: ProductOption) => {
+    if (
+      savingLock.current ||
+      !categoryOptions.some((item) => item.id === option.id)
+    )
+      return;
+
+    setCategory(option);
+    setCategoryOpen(false);
+  };
+
+  const handleSelectUnit = (option: ProductOption) => {
+    if (
+      savingLock.current ||
+      !unitOptions.some((item) => item.id === option.id)
+    )
+      return;
+
+    setUnit(option);
+    setUnitOpen(false);
+  };
+
+  const handleSaveProduct = async () => {
+    if (savingLock.current) return;
+
+    try {
+      const vendorId = auth.vendorData?.id;
+
+      if (!vendorId) {
+        Alert.alert(
+          "Session required",
+          "Unable to get your account session. Please log in again.",
         );
-        const nextIndex =
-            currentIndex === -1 || currentIndex === unitOptions.length - 1
-                ? 0
-                : currentIndex + 1;
+        return;
+      }
 
-        setUnit(unitOptions[nextIndex]);
-    };
+      if (!selectedImage) {
+        Alert.alert("Image required", "Please select a product image.");
+        return;
+      }
 
-    const handleSaveProduct = async () => {
-        try {
-            if (isSaving) return;
+      if (!productName.trim()) {
+        Alert.alert("Product name required", "Please enter the product name.");
+        return;
+      }
 
-            const vendorId = vendorData?.id;
+      if (
+        !category ||
+        !categoryOptions.some((option) => option.id === category.id)
+      ) {
+        Alert.alert("Category required", "Please select a product category.");
+        return;
+      }
 
-            if (!vendorId) {
-                Alert.alert(
-                    "Session required",
-                    "Unable to get your account session. Please log in again.",
-                );
-                return;
-            }
+      if (!price.trim()) {
+        Alert.alert("Price required", "Please enter the product price.");
+        return;
+      }
 
-            if (!selectedImage) {
-                Alert.alert(
-                    "Image required",
-                    "Please select a product image.",
-                );
-                return;
-            }
+      const numericPrice = Number(price);
 
-            if (!productName.trim()) {
-                Alert.alert(
-                    "Product name required",
-                    "Please enter the product name.",
-                );
-                return;
-            }
+      if (
+        !Number.isFinite(numericPrice) ||
+        numericPrice <= 0 ||
+        numericPrice > 99999999.99 ||
+        Math.abs(numericPrice * 100 - Math.round(numericPrice * 100)) > 0.00001
+      ) {
+        Alert.alert(
+          "Invalid price",
+          "Enter a price greater than zero, up to ₱99,999,999.99, with at most two decimal places.",
+        );
+        return;
+      }
 
-            if (!category) {
-                Alert.alert(
-                    "Category required",
-                    "Please select a product category.",
-                );
-                return;
-            }
+      if (!unit || !unitOptions.some((option) => option.id === unit.id)) {
+        Alert.alert("Unit required", "Please select a unit.");
+        return;
+      }
 
-            if (!price.trim()) {
-                Alert.alert(
-                    "Price required",
-                    "Please enter the product price.",
-                );
-                return;
-            }
+      if (
+        !/^\d+$/.test(stock.trim()) ||
+        !Number.isSafeInteger(Number(stock)) ||
+        Number(stock) > 2147483647
+      ) {
+        Alert.alert(
+          "Invalid stock",
+          "Enter stock as a whole number from 0 to 2,147,483,647.",
+        );
+        return;
+      }
 
-            const numericPrice = Number(price);
+      savingLock.current = true;
+      setIsSaving(true);
+      setCategoryOpen(false);
+      setUnitOpen(false);
 
-            if (Number.isNaN(numericPrice) || numericPrice <= 0) {
-                Alert.alert(
-                    "Invalid price",
-                    "Please enter a valid price greater than 0.",
-                );
-                return;
-            }
+      await createVendorProduct({
+        name: productName.trim(),
+        category: category.id,
+        price: numericPrice,
+        unit: unit.id,
+        stock: Number(stock),
+        image: {
+          base64: selectedImage.base64,
+          contentType: selectedImage.contentType,
+        },
+      });
 
-            if (!unit) {
-                Alert.alert(
-                    "Unit required",
-                    "Please select a unit.",
-                );
-                return;
-            }
+      Alert.alert("Product saved", "Your product has been saved successfully.");
 
-            setIsSaving(true);
+      setProductName("");
+      setCategory(null);
+      setPrice("");
+      setStock("");
+      setUnit(null);
+      setSelectedImage(null);
 
-            const fileNameFromUri = selectedImage.split("/").pop() ||
-                `product-image-${Date.now()}.jpg`;
-            const sanitizedFileName = fileNameFromUri.replace(
-                /[^a-zA-Z0-9._-]/g,
-                "_",
-            );
-            const imagePath =
-                `product-images/vendor-${vendorId}/${sanitizedFileName}`;
+      if (router.canGoBack()) router.back();
+    } catch (error) {
+      console.error(error);
 
-            const imageResponse = await fetch(selectedImage);
-            const imageArrayBuffer = await imageResponse.arrayBuffer();
+      Alert.alert(
+        "Save failed",
+        getErrorMessage(
+          error,
+          "Something went wrong while saving the product.",
+        ),
+      );
+    } finally {
+      savingLock.current = false;
+      setIsSaving(false);
+    }
+  };
 
-            const { error: uploadError } = await supabase.storage
-                .from("products")
-                .upload(imagePath, imageArrayBuffer, {
-                    upsert: false,
-                    contentType: "image/jpeg",
-                });
-
-            if (uploadError) {
-                throw new Error(uploadError.message);
-            }
-
-            const { error: insertError } = await supabase
-                .from("products")
-                .insert({
-                    vendor_id: vendorId,
-                    name: productName.trim(),
-                    category: category.id,
-                    price: numericPrice,
-                    unit: unit.id,
-                    image_path: imagePath,
-                    stock: 50,
-                });
-
-            if (insertError) throw new Error(insertError.message);
-
-            Alert.alert(
-                "Product saved",
-                "Your product has been saved successfully.",
-            );
-
-            setProductName("");
-            setCategory(null);
-            setPrice("");
-            setUnit(null);
-            setSelectedImage(null);
-
-            if (router.canGoBack()) router.back();
-        } catch (error) {
-            console.error(error);
-
-            Alert.alert(
-                "Save failed",
-                error instanceof Error
-                    ? error.message
-                    : "Something went wrong while saving the product.",
-            );
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    return {
-        productName,
-        category: category?.name ?? "",
-        price,
-        unit: unit?.name ?? "",
-        selectedImage,
-        categoryOptions,
-        unitOptions,
-        isSaving,
-        loadingOptions,
-        optionsError,
-        fetchOptions,
-        handleBack,
-        setProductName,
-        setPrice,
-        handleSelectImage,
-        handleSelectCategory,
-        handleSelectUnit,
-        handleSaveProduct,
-    };
+  return {
+    productName,
+    category: category?.name ?? "",
+    price,
+    stock,
+    selectedCategory: category,
+    selectedUnit: unit,
+    categoryOpen,
+    unitOpen,
+    unit: unit?.name ?? "",
+    selectedImage: selectedImage?.uri ?? null,
+    categoryOptions,
+    unitOptions,
+    isSaving,
+    loadingOptions,
+    optionsError,
+    fetchOptions,
+    handleBack,
+    setProductName,
+    setPrice,
+    setStock,
+    openCategory,
+    openUnit,
+    closeCategory: () => setCategoryOpen(false),
+    closeUnit: () => setUnitOpen(false),
+    handleSelectImage,
+    handleSelectCategory,
+    handleSelectUnit,
+    handleSaveProduct,
+  };
 };

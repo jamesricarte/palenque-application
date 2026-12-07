@@ -15,13 +15,7 @@ import { useVendorApplication } from "@/src/features/app/vendor-application/useV
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const VendorApplicationScreen = () => {
-  const {
-    handleBack,
-    handleStartApplication,
-    heroImageSource,
-    existingApplication,
-    loading,
-  } = useVendorApplication();
+  const application = useVendorApplication();
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -29,7 +23,7 @@ const VendorApplicationScreen = () => {
 
       {/* Header */}
       <View className="flex-row items-center px-4 py-4 border-b border-white-600 bg-white">
-        <Pressable onPress={handleBack} className="pr-3">
+        <Pressable onPress={application.handleBack} className="pr-3">
           <Ionicons name="arrow-back" size={22} color={themeColors.text} />
         </Pressable>
 
@@ -43,11 +37,25 @@ const VendorApplicationScreen = () => {
         contentContainerStyle={{ paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        {loading ? (
+        {application.loading ? (
           <View className="pt-6">
             <ActivityIndicator size="large" color="black" />
           </View>
-        ) : existingApplication ? (
+        ) : application.error ? (
+          <View className="gap-4 px-4 pt-6">
+            <Text className="font-sans text-base text-white-700">
+              We couldn’t load your application. Please try again.
+            </Text>
+            <Pressable
+              onPress={application.retry}
+              className="rounded-lg bg-primary-500 py-4"
+            >
+              <Text className="text-center text-lg font-semibold text-white">
+                Try again
+              </Text>
+            </Pressable>
+          </View>
+        ) : application.existingApplication && application.status ? (
           <View className="px-4 pt-6">
             {/* Title */}
             <View className="mb-8">
@@ -79,11 +87,17 @@ const VendorApplicationScreen = () => {
 
                   <View className="flex-1">
                     <Text className="text-base font-semibold capitalize text-brandBlack-500">
-                      {existingApplication.status || "Pending"}
+                      {application.existingApplication.status}
                     </Text>
                     <Text className="font-sans mt-1 text-base text-white-700">
-                      We are currently reviewing your application details.
+                      {application.status.message}
                     </Text>
+                    {application.existingApplication.status === "rejected" &&
+                      application.existingApplication.rejected_reason && (
+                        <Text className="font-sans mt-1 text-base text-white-700">
+                          {application.existingApplication.rejected_reason}
+                        </Text>
+                      )}
                   </View>
                 </View>
               </View>
@@ -103,7 +117,8 @@ const VendorApplicationScreen = () => {
                     Market Location
                   </Text>
                   <Text className="font-sans text-base text-white-700">
-                    {existingApplication.market_name || "Not provided"}
+                    {application.existingApplication.markets?.name ||
+                      "Not provided"}
                   </Text>
                 </View>
 
@@ -114,44 +129,34 @@ const VendorApplicationScreen = () => {
                     Short Description
                   </Text>
                   <Text className="font-sans text-base leading-6 text-white-700">
-                    {existingApplication.description || "Not provided"}
+                    {application.existingApplication.description ||
+                      "Not provided"}
                   </Text>
                 </View>
               </View>
             </View>
 
             {/* Information Card */}
-            <View className="mb-8 overflow-hidden bg-white border rounded-lg border-white-600">
-              <View className="px-4 py-3 border-b border-white-600 bg-white">
-                <Text className="text-base font-semibold text-brandBlack-500">
-                  What happens next
-                </Text>
-              </View>
-
-              <View className="gap-3 px-4 py-4">
-                <View className="flex-row">
-                  <Text className="font-sans mr-2 text-white-700">•</Text>
-                  <Text className="font-sans flex-1 text-white-700">
-                    Our team will review your submitted application.
+            {application.status.nextSteps.length > 0 && (
+              <View className="mb-8 overflow-hidden bg-white border rounded-lg border-white-600">
+                <View className="px-4 py-3 border-b border-white-600 bg-white">
+                  <Text className="text-base font-semibold text-brandBlack-500">
+                    What happens next
                   </Text>
                 </View>
 
-                <View className="flex-row">
-                  <Text className="font-sans mr-2 text-white-700">•</Text>
-                  <Text className="font-sans flex-1 text-white-700">
-                    You will be updated once your application has been approved.
-                  </Text>
-                </View>
-
-                <View className="flex-row">
-                  <Text className="font-sans mr-2 text-white-700">•</Text>
-                  <Text className="font-sans flex-1 text-white-700">
-                    For now, you do not need to submit another vendor
-                    application.
-                  </Text>
+                <View className="gap-3 px-4 py-4">
+                  {application.status.nextSteps.map((step) => (
+                    <View key={step} className="flex-row">
+                      <Text className="font-sans mr-2 text-white-700">•</Text>
+                      <Text className="font-sans flex-1 text-white-700">
+                        {step}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               </View>
-            </View>
+            )}
           </View>
         ) : (
           <View className="px-4 pt-6">
@@ -163,7 +168,7 @@ const VendorApplicationScreen = () => {
             {/* Hero Image */}
             <View className="mb-3 overflow-hidden rounded-lg bg-surface">
               <Image
-                source={heroImageSource}
+                source={application.heroImageSource}
                 className="w-full h-[170px]"
                 resizeMode="cover"
               />
@@ -205,7 +210,7 @@ const VendorApplicationScreen = () => {
 
             {/* CTA Button */}
             <Pressable
-              onPress={handleStartApplication}
+              onPress={application.handleStartApplication}
               className="py-4 rounded-lg bg-primary-500"
             >
               <Text className="text-lg font-semibold text-center text-white">

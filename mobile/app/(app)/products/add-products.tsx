@@ -13,29 +13,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 
+import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
 import { useAddProduct } from "@/src/features/app/products/useAddProduct";
 
 const AddProductScreen = () => {
-  const {
-    productName,
-    category,
-    price,
-    unit,
-    selectedImage,
-    categoryOptions,
-    unitOptions,
-    isSaving,
-    loadingOptions,
-    optionsError,
-    fetchOptions,
-    handleBack,
-    setProductName,
-    setPrice,
-    handleSelectImage,
-    handleSelectCategory,
-    handleSelectUnit,
-    handleSaveProduct,
-  } = useAddProduct();
+  const addProduct = useAddProduct();
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -43,7 +25,11 @@ const AddProductScreen = () => {
 
       {/* Header */}
       <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
-        <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
+        <Pressable
+          onPress={addProduct.handleBack}
+          className="mr-3"
+          hitSlop={10}
+        >
           <Ionicons name="arrow-back" size={24} color={themeColors.text} />
         </Pressable>
 
@@ -60,6 +46,7 @@ const AddProductScreen = () => {
           paddingBottom: 40,
         }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Text className="font-sans mb-5 text-lg text-brandBlack-500">
           Enter product details below.
@@ -67,12 +54,13 @@ const AddProductScreen = () => {
 
         {/* Image Picker */}
         <Pressable
-          onPress={handleSelectImage}
+          onPress={addProduct.handleSelectImage}
+          disabled={addProduct.isSaving}
           className="items-center justify-center overflow-hidden mb-4 rounded-lg bg-white border border-white-600 h-[150px]"
         >
-          {selectedImage ? (
+          {addProduct.selectedImage ? (
             <Image
-              source={{ uri: selectedImage }}
+              source={{ uri: addProduct.selectedImage }}
               className="w-full h-full"
               resizeMode="cover"
             />
@@ -83,21 +71,27 @@ const AddProductScreen = () => {
 
         {/* Product Name */}
         <TextInput
-          value={productName}
-          onChangeText={setProductName}
+          editable={!addProduct.isSaving}
+          accessibilityLabel="Product name"
+          maxLength={120}
+          value={addProduct.productName}
+          onChangeText={addProduct.setProductName}
           placeholder="Product Name"
           placeholderTextColor={themeColors.muted}
           className="font-sans p-4 mb-4 text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
         />
 
-        {loadingOptions ? (
+        {addProduct.loadingOptions ? (
           <ActivityIndicator className="mb-4" color={themeColors.primary} />
-        ) : optionsError ? (
-          <Pressable onPress={fetchOptions} className="mb-4">
-            <Text className="font-sans text-sm text-danger">{optionsError}</Text>
+        ) : addProduct.optionsError ? (
+          <Pressable onPress={addProduct.fetchOptions} className="mb-4">
+            <Text className="font-sans text-sm text-danger">
+              {addProduct.optionsError}
+            </Text>
             <Text className="mt-2 font-medium text-primary-500">Retry</Text>
           </Pressable>
-        ) : categoryOptions.length === 0 || unitOptions.length === 0 ? (
+        ) : addProduct.categoryOptions.length === 0 ||
+          addProduct.unitOptions.length === 0 ? (
           <Text className="mb-4 font-sans text-sm text-muted">
             Categories and units need to be available before adding a product.
           </Text>
@@ -105,13 +99,20 @@ const AddProductScreen = () => {
 
         {/* Category */}
         <Pressable
-          onPress={handleSelectCategory}
+          onPress={addProduct.openCategory}
+          disabled={
+            addProduct.isSaving ||
+            addProduct.loadingOptions ||
+            !!addProduct.optionsError
+          }
+          accessibilityRole="button"
+          accessibilityLabel="Select category"
           className="flex-row items-center justify-between p-4 mb-4 bg-white border rounded-lg border-white-600"
         >
           <Text
-            className={`font-sans ${category ? "text-brandBlack-500" : "text-white-700"} text-lg`}
+            className={`font-sans ${addProduct.category ? "text-brandBlack-500" : "text-white-700"} text-lg`}
           >
-            {category || "Category"}
+            {addProduct.category || "Category"}
           </Text>
 
           <Ionicons name="chevron-down" size={20} color={themeColors.muted} />
@@ -119,39 +120,67 @@ const AddProductScreen = () => {
 
         {/* Price and Unit */}
         <View className="flex-row gap-3 mb-6">
-          <TextInput
-            value={price}
-            onChangeText={setPrice}
-            placeholder="Price"
-            placeholderTextColor={themeColors.muted}
-            keyboardType="numeric"
-            className="font-sans flex-1 p-4 text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
-          />
+          <View className="flex-row items-center flex-1 px-4 bg-white border rounded-lg border-white-600">
+            <Text className="mr-2 font-sans text-lg text-brandBlack-500">
+              ₱
+            </Text>
+            <TextInput
+              value={addProduct.price}
+              onChangeText={addProduct.setPrice}
+              editable={!addProduct.isSaving}
+              accessibilityLabel="Price in Philippine pesos"
+              placeholder="Price"
+              placeholderTextColor={themeColors.muted}
+              keyboardType="decimal-pad"
+              className="flex-1 py-4 font-sans text-lg text-brandBlack-500"
+            />
+          </View>
 
           <Pressable
-            onPress={handleSelectUnit}
+            onPress={addProduct.openUnit}
+            disabled={
+              addProduct.isSaving ||
+              addProduct.loadingOptions ||
+              !!addProduct.optionsError
+            }
+            accessibilityRole="button"
+            accessibilityLabel="Select unit"
             className="flex-row items-center justify-between flex-1 p-4 bg-white border rounded-lg border-white-600"
           >
             <Text
-              className={`font-sans ${unit ? "text-brandBlack-500" : "text-white-700"} text-lg`}
+              className={`font-sans ${addProduct.unit ? "text-brandBlack-500" : "text-white-700"} text-lg`}
             >
-              {unit || "Unit"}
+              {addProduct.unit || "Unit"}
             </Text>
 
             <Ionicons name="chevron-down" size={20} color={themeColors.muted} />
           </Pressable>
         </View>
 
+        <TextInput
+          value={addProduct.stock}
+          onChangeText={addProduct.setStock}
+          editable={!addProduct.isSaving}
+          accessibilityLabel="Current stock"
+          placeholder="Current stock"
+          placeholderTextColor={themeColors.muted}
+          keyboardType="number-pad"
+          className="p-4 mb-6 font-sans text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
+        />
+
         {/* Save Button */}
         <Pressable
-          onPress={handleSaveProduct}
+          onPress={addProduct.handleSaveProduct}
           disabled={
-            isSaving || loadingOptions || !!optionsError ||
-            !categoryOptions.length || !unitOptions.length
+            addProduct.isSaving ||
+            addProduct.loadingOptions ||
+            !!addProduct.optionsError ||
+            !addProduct.categoryOptions.length ||
+            !addProduct.unitOptions.length
           }
-          className={`py-4 rounded-lg ${isSaving ? "bg-primary-300" : "bg-primary-500"}`}
+          className={`py-4 rounded-lg ${addProduct.isSaving ? "bg-primary-300" : "bg-primary-500"}`}
         >
-          {isSaving ? (
+          {addProduct.isSaving ? (
             <ActivityIndicator color={themeColors.white} />
           ) : (
             <Text className="text-lg font-semibold text-center text-white">
@@ -160,6 +189,30 @@ const AddProductScreen = () => {
           )}
         </Pressable>
       </ScrollView>
+
+      {/* Modals */}
+      <OptionBottomSheet
+        visible={addProduct.categoryOpen}
+        title="Select category"
+        items={addProduct.categoryOptions}
+        selectedId={addProduct.selectedCategory?.id}
+        onClose={addProduct.closeCategory}
+        onSelect={addProduct.handleSelectCategory}
+        keyExtractor={(option) => option.id}
+        labelExtractor={(option) => option.name}
+        emptyText="No categories available right now."
+      />
+      <OptionBottomSheet
+        visible={addProduct.unitOpen}
+        title="Select unit"
+        items={addProduct.unitOptions}
+        selectedId={addProduct.selectedUnit?.id}
+        onClose={addProduct.closeUnit}
+        onSelect={addProduct.handleSelectUnit}
+        keyExtractor={(option) => option.id}
+        labelExtractor={(option) => option.name}
+        emptyText="No units available right now."
+      />
     </SafeAreaView>
   );
 };

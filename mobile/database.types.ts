@@ -484,15 +484,15 @@ export type Database = {
       user_roles: {
         Row: {
           role_id: number
-          user_id: number
+          user_id: string
         }
         Insert: {
           role_id: number
-          user_id: number
+          user_id: string
         }
         Update: {
           role_id?: number
-          user_id?: number
+          user_id?: string
         }
         Relationships: [
           {
@@ -501,6 +501,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "roles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_roles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -683,6 +690,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_vendor_application: {
+        Args: { p_actor: string; p_application_id: number }
+        Returns: Json
+      }
+      admin_vendor_applications: {
+        Args: {
+          p_actor: string
+          p_page: number
+          p_search: string
+          p_status: string
+          p_suggestions: boolean
+        }
+        Returns: Json
+      }
+      admin_vendor_session: { Args: { p_actor: string }; Returns: boolean }
+      approve_vendor_application: {
+        Args: { p_actor: string; p_application_id: number }
+        Returns: Json
+      }
+      can_review_vendor_applications: { Args: never; Returns: boolean }
       complete_phone_profile: {
         Args: {
           email_input?: string

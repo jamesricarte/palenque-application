@@ -5,6 +5,7 @@ A brief description of what this project does and who it's for.
 ## Table of Contents
 
 - [Installation](#installation)
+- [Vendor application admin](#vendor-application-admin)
 - [Usage](#usage)
 - [Contributing](#contributing)
 - [License](#license)
@@ -12,6 +13,41 @@ A brief description of what this project does and who it's for.
 ## Installation
 
 Instructions on how to install and set up the project (To be added soon).
+
+## Vendor application admin
+
+The React portal lives in `admin/` and uses the same Supabase project as the mobile app. Apply the local migrations, then start the Edge Function and the React development server in separate terminals.
+
+```sh
+supabase migration up --local
+supabase functions serve admin-vendor-applications
+```
+
+```sh
+cp admin/.env.example admin/.env.local
+npm --prefix admin ci
+npm --prefix admin run dev
+```
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `admin/.env.local` using the local API URL and publishable key from `supabase status`. Open [the local admin portal](http://127.0.0.1:5173) and sign in with the SMS code for a provisioned phone account.
+
+An operator with database administration access can assign the existing `admin` role to a registered user's UUID in `public.user_roles`. For SQL Editor provisioning, substitute the verified ID from `public.users` in this statement. Application clients cannot change role assignments or role definitions.
+
+```sql
+insert into public.user_roles (user_id, role_id)
+select '<admin-auth-user-id>'::uuid, role.id
+from public.roles as role
+where role.name = 'admin'
+  and not exists (
+    select 1 from public.user_roles as assignment
+    where assignment.user_id = '<admin-auth-user-id>'::uuid
+      and assignment.role_id = role.id
+  );
+```
+
+For a hosted rollout, apply the migration to the linked Supabase project, deploy `admin-vendor-applications`, and enable SMS delivery for the provisioned admin phone. Build the portal with `npm --prefix admin run build` using the hosted API URL and publishable key. Serve `admin/dist/` with an SPA fallback to `index.html` so application detail links open directly. Keep the service-role key in the Edge Function environment.
+
+The admin portal subscribes to Supabase Realtime Postgres Changes for vendor applications. Apply `20261206030000_admin_vendor_applications_realtime.sql` to enable the publication and administrator read policy. New submissions notify signed-in admins, and application changes refresh the current list and details. The Refresh button remains available when live updates are interrupted.
 
 ## Local phone authentication
 
@@ -53,5 +89,7 @@ npm run storage:restore
 ```
 
 A reset replaces local database data; use the migration commands above to keep an existing project's rows.
+
+The seed includes the local accounts, role assignments, approved vendor applications, vendors, and products. The image backups in `supabase/storage-assets/` include product photos at their original Storage paths. After a reset, run `npm run storage:restore` to upload the backed-up files and verify their contents. Use `npm run storage:restore -- --dry-run` to inspect the restore list first.
 
 Hosted deployment also requires the SQL migration and updated `vendor-products` and `popular-vendors` Edge Functions. Migrate hosted images using separate tooling that performs the same upload, hash verification, database-path update, and original-file cleanup steps. The included storage migration scripts intentionally reject hosted URLs.

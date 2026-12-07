@@ -14,8 +14,20 @@ async function createHarness() {
   let finishLogout;
   let failLogout;
   let logoutCalls = 0;
+  let approvedApplication = { id: 12 };
+  let focused = true;
   const messages = [];
   const pushes = [];
+  const filters = [];
+  const appStateListeners = new Set();
+  const appState = {
+    currentState: "active",
+    addEventListener(event, listener) {
+      assert.equal(event, "change");
+      appStateListeners.add(listener);
+      return { remove: () => appStateListeners.delete(listener) };
+    },
+  };
   const logout = new Promise((resolve, reject) => {
     finishLogout = resolve;
     failLogout = reject;
@@ -31,54 +43,71 @@ async function createHarness() {
   };
   const query = {
     select: () => query,
-    eq: () => query,
-    maybeSingle: async () => ({ data: { status: "approved" }, error: null }),
+    eq: (column, value) => {
+      filters.push([column, value]);
+      return query;
+    },
+    limit: () => query,
+    maybeSingle: async () => ({ data: approvedApplication, error: null }),
   };
-  const filename = path.join(
-    __dirname,
-    "../src/features/app/consumer-tabs/profile/useProfile.ts",
-  );
-  const source = typescript.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      module: typescript.ModuleKind.CommonJS,
-      target: typescript.ScriptTarget.ES2022,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
-
-  vm.runInNewContext(
-    source,
-    {
-      module: loaded,
-      exports: loaded.exports,
-      console,
-      require(moduleName) {
-        if (moduleName === "react") return React;
-        if (moduleName === "@/src/hooks/useAuth")
-          return { useAuth: () => auth };
-        if (moduleName === "@/src/hooks/useSnackbar")
-          return {
-            useSnackbar: () => ({
-              showSnackbar: (message) => messages.push(message),
-            }),
-          };
-        if (moduleName === "expo-router")
-          return {
-            useNavigation: () => ({}),
-            useRouter: () => ({ push: (route) => pushes.push(route) }),
-          };
-        if (moduleName === "@/src/config/supabaseClient")
-          return { supabase: { from: () => query } };
-        if (moduleName === "@/src/utils/switchAccountMode")
-          return { switchAccountMode() {} };
-        throw new Error(`Unexpected dependency: ${moduleName}`);
+  const load = (modulePath) => {
+    const filename = path.join(__dirname, "..", modulePath);
+    const source = typescript.transpileModule(
+      fs.readFileSync(filename, "utf8"),
+      {
+        compilerOptions: {
+          module: typescript.ModuleKind.CommonJS,
+          target: typescript.ScriptTarget.ES2022,
+        },
       },
-    },
-    { filename },
-  );
+    ).outputText;
+    const loaded = { exports: {} };
+
+    vm.runInNewContext(
+      source,
+      {
+        module: loaded,
+        exports: loaded.exports,
+        console,
+        require(moduleName) {
+          if (moduleName === "react") return React;
+          if (moduleName === "react-native") return { AppState: appState };
+          if (moduleName === "@/src/hooks/useAuth")
+            return { useAuth: () => auth };
+          if (moduleName === "@/src/hooks/useRefreshOnFocus")
+            return load("src/hooks/useRefreshOnFocus.ts");
+          if (moduleName === "@/src/hooks/useSnackbar")
+            return {
+              useSnackbar: () => ({
+                showSnackbar: (message) => messages.push(message),
+              }),
+            };
+          if (moduleName === "expo-router")
+            return {
+              useFocusEffect: (callback) =>
+                React.useEffect(
+                  () => (focused ? callback() : undefined),
+                  [callback, focused],
+                ),
+              useNavigation: () => ({}),
+              useRouter: () => ({ push: (route) => pushes.push(route) }),
+            };
+          if (moduleName === "@/src/config/supabaseClient")
+            return { supabase: { from: () => query } };
+          if (moduleName === "@/src/utils/switchAccountMode")
+            return { switchAccountMode() {} };
+          throw new Error(`Unexpected dependency: ${moduleName}`);
+        },
+      },
+      { filename },
+    );
+
+    return loaded.exports;
+  };
+  const profile = load("src/features/app/consumer-tabs/profile/useProfile.ts");
 
   function Probe() {
-    current = loaded.exports.useProfile();
+    current = profile.useProfile();
     return React.createElement("profile", null, current.userName);
   }
 
@@ -97,6 +126,22 @@ async function createHarness() {
     },
     messages,
     pushes,
+    filters,
+    setApprovedApplication(application) {
+      approvedApplication = application;
+    },
+    async changeFocus(nextFocus) {
+      focused = nextFocus;
+      await renderer.act(async () => {
+        rendered.update(React.createElement(Probe));
+      });
+    },
+    async changeAppState(nextState) {
+      appState.currentState = nextState;
+      await renderer.act(async () => {
+        appStateListeners.forEach((listener) => listener(nextState));
+      });
+    },
     async changeAuth(update) {
       auth = { ...auth, ...update };
       await renderer.act(async () => {
@@ -181,4 +226,28 @@ test("unmount during logout releases the screen without showing a late failure",
   await harness.unmount();
   await harness.fail(operation.pending);
   assert.deepEqual(harness.messages, []);
+});
+
+test("Profile refreshes approval on focus and foreground without showing the initial loader again", async () => {
+  const harness = await createHarness();
+
+  try {
+    assert.deepEqual(harness.filters, [
+      ["user_id", "consumer-one"],
+      ["status", "approved"],
+    ]);
+    await harness.changeFocus(false);
+    harness.setApprovedApplication(null);
+    await harness.changeFocus(true);
+    assert.equal(harness.current.hasApprovedVendorApplication, false);
+    assert.equal(harness.current.loading, false);
+
+    await harness.changeAppState("background");
+    harness.setApprovedApplication({ id: 54 });
+    await harness.changeAppState("active");
+    assert.equal(harness.current.hasApprovedVendorApplication, true);
+    assert.equal(harness.current.loading, false);
+  } finally {
+    await harness.unmount();
+  }
 });

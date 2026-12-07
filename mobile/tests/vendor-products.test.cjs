@@ -29,6 +29,7 @@ const loadTypeScript = (filename) => {
       exports: loadedModule.exports,
       Request,
       Response,
+      Blob,
       URL,
       TextEncoder,
       TextDecoder,
@@ -93,8 +94,14 @@ const createBackend = () => {
         { id: 11, user_id: "foreign", vendor_status: "approved" },
         { id: 12, user_id: "inactive", vendor_status: "approved" },
       ],
-      categories: [{ id: 6, name: "Seafood" }, { id: 8, name: "Vegetables" }],
-      units: [{ id: 1, name: "kg" }, { id: 2, name: "pc" }],
+      categories: [
+        { id: 6, name: "Seafood" },
+        { id: 8, name: "Vegetables" },
+      ],
+      units: [
+        { id: 1, name: "kg" },
+        { id: 2, name: "pc" },
+      ],
       cart_items: [
         { id: 1, product_id: 1 },
         { id: 2, product_id: 2 },
@@ -110,6 +117,8 @@ const createBackend = () => {
     failedRemovalPaths: new Set(),
     failEveryRemoval: false,
     failProductUpdate: false,
+    failProductInsert: false,
+    failImageUpload: false,
     failCartCleanup: false,
   };
   const admin = {
@@ -161,6 +170,11 @@ const createBackend = () => {
           singular = true;
           return query;
         },
+        insert(fields) {
+          operation = "insert";
+          values = fields;
+          return query;
+        },
         update(fields) {
           operation = "update";
           values = fields;
@@ -172,6 +186,23 @@ const createBackend = () => {
         },
         then(resolve, reject) {
           state.operations.push({ table, operation, values });
+
+          if (
+            table === "products" &&
+            operation === "insert" &&
+            state.failProductInsert
+          )
+            return Promise.resolve({
+              data: null,
+              error: new Error("DB unavailable"),
+            }).then(resolve, reject);
+
+          if (operation === "insert")
+            state.tables[table].push({
+              id: Math.max(...state.tables[table].map((row) => row.id)) + 1,
+              created_at: new Date().toISOString(),
+              ...values,
+            });
 
           if (
             table === "products" &&
@@ -192,9 +223,12 @@ const createBackend = () => {
               error: new Error("Cart cleanup unavailable"),
             }).then(resolve, reject);
 
-          let rows = state.tables[table].filter((row) =>
-            filters.every((filter) => filter(row)),
-          );
+          let rows =
+            operation === "insert"
+              ? [state.tables[table].at(-1)]
+              : state.tables[table].filter((row) =>
+                  filters.every((filter) => filter(row)),
+                );
 
           if (operation === "update")
             rows.forEach((row) => Object.assign(row, values));
@@ -209,10 +243,19 @@ const createBackend = () => {
             rows = rows.map((row) => ({
               ...row,
               ...(selectedColumns.includes("categories(name)")
-                ? { categories: state.tables.categories.find((category) => category.id === row.category) ?? null }
+                ? {
+                    categories:
+                      state.tables.categories.find(
+                        (category) => category.id === row.category,
+                      ) ?? null,
+                  }
                 : {}),
               ...(selectedColumns.includes("units(name)")
-                ? { units: state.tables.units.find((unit) => unit.id === row.unit) ?? null }
+                ? {
+                    units:
+                      state.tables.units.find((unit) => unit.id === row.unit) ??
+                      null,
+                  }
                 : {}),
             }));
           }
@@ -243,6 +286,8 @@ const createBackend = () => {
           },
           async upload(imagePath) {
             state.uploads.push(imagePath);
+            if (state.failImageUpload)
+              return { error: new Error("Upload unavailable") };
             state.files.add(imagePath);
             return { error: null };
           },
@@ -337,18 +382,20 @@ test("owner list pagination and category filtering hide deleted records and prov
 
   assert.equal(page.data.hasMore, true);
   assert.equal(page.data.products.length, 1);
-  const category = await backend.request(
-    "GET",
-    undefined,
-    "?category=8",
-  );
+  const category = await backend.request("GET", undefined, "?category=8");
 
   assert.deepEqual(
     category.data.products.map((product) => product.id),
     [3],
   );
-  assert.deepEqual(category.data.categories, [{ id: 6, name: "Seafood" }, { id: 8, name: "Vegetables" }]);
-  assert.deepEqual(category.data.units, [{ id: 1, name: "kg" }, { id: 2, name: "pc" }]);
+  assert.deepEqual(category.data.categories, [
+    { id: 6, name: "Seafood" },
+    { id: 8, name: "Vegetables" },
+  ]);
+  assert.deepEqual(category.data.units, [
+    { id: 1, name: "kg" },
+    { id: 2, name: "pc" },
+  ]);
   assert.equal(
     (await backend.request("GET", undefined, "?category=Imaginary")).status,
     400,
@@ -652,7 +699,6 @@ test("status-only availability preserves current stock, price, details, and imag
   );
 });
 
-
 test("numeric category and unit references stay stable when display names change", async () => {
   const backend = createBackend();
 
@@ -687,4 +733,118 @@ test("numeric category and unit references stay stable when display names change
     (await backend.request("GET", undefined, "?category=99")).status,
     400,
   );
+});
+
+test("creation derives the vendor, preserves explicit stock, and stores unique validated images", async () => {
+  const backend = createBackend();
+  const { status, ...createFields } = fields;
+  const input = {
+    ...createFields,
+    stock: 0,
+    image: { base64: png, contentType: "image/png" },
+  };
+  const result = await backend.request("POST", input);
+
+  assert.equal(result.status, 201);
+  assert.equal(result.data.product.vendor_id, 10);
+  assert.equal(result.data.product.stock, 0);
+  assert.equal(result.data.product.status, "active");
+  assert.equal(result.data.product.category_name, "Seafood");
+  assert.match(
+    result.data.product.image_path,
+    /^product-images\/vendor-10\/[a-f0-9-]+\.png$/,
+  );
+  const second = await backend.request("POST", { ...input, stock: 17 });
+
+  assert.equal(second.data.product.stock, 17);
+  assert.notEqual(
+    result.data.product.image_path,
+    second.data.product.image_path,
+  );
+});
+
+test("creation rejects unauthorized accounts, foreign ownership and invalid fields before uploading", async () => {
+  const backend = createBackend();
+  const { status, ...createFields } = fields;
+  const input = {
+    ...createFields,
+    image: { base64: png, contentType: "image/png" },
+  };
+
+  for (const [token, expected] of [
+    [null, 401],
+    ["invalid", 401],
+    ["consumer", 403],
+    ["inactive", 403],
+  ])
+    assert.equal(
+      (await backend.request("POST", input, "", token)).status,
+      expected,
+    );
+  for (const invalid of [
+    { vendor_id: 11 },
+    { productId: 2 },
+    { status: "disabled" },
+    { stock: -1 },
+    { stock: 1.5 },
+    { category: 99 },
+    { price: Infinity },
+    { image: undefined },
+  ])
+    assert.equal(
+      (await backend.request("POST", { ...input, ...invalid })).status,
+      400,
+    );
+  assert.equal(backend.state.uploads.length, 0);
+  assert.equal(backend.state.tables.products.length, 2);
+});
+
+test("failed creation removes staged images and signed cleanup is retryable only by its vendor", async () => {
+  const backend = createBackend();
+  const { status, ...createFields } = fields;
+  const input = {
+    ...createFields,
+    image: { base64: png, contentType: "image/png" },
+  };
+
+  backend.state.failProductInsert = true;
+  assert.equal((await backend.request("POST", input)).status, 503);
+  assert.equal(backend.state.files.has(backend.state.uploads[0]), false);
+  assert.equal(backend.state.tables.products.length, 2);
+  backend.state.failEveryRemoval = true;
+  const failed = await backend.request("POST", input);
+
+  assert.equal(failed.data.code, "IMAGE_CLEANUP_PENDING");
+  assert.equal(
+    (
+      await backend.request(
+        "POST",
+        { cleanupToken: failed.data.cleanupToken },
+        "",
+        "foreign",
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await backend.request("POST", {
+        cleanupToken: `${failed.data.cleanupToken}x`,
+      })
+    ).status,
+    400,
+  );
+  backend.state.failEveryRemoval = false;
+  const cleanup = await backend.request("POST", {
+    cleanupToken: failed.data.cleanupToken,
+  });
+
+  assert.equal(cleanup.status, 200);
+  assert.equal(cleanup.data.committed, false);
+  assert.equal(backend.state.files.has(backend.state.uploads[1]), false);
+  assert.equal(backend.state.tables.products.length, 2);
+  backend.state.failProductInsert = false;
+  backend.state.failImageUpload = true;
+  assert.equal((await backend.request("POST", input)).status, 503);
+  assert.equal(backend.state.tables.products.length, 2);
 });

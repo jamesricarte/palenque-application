@@ -1,4 +1,4 @@
-# PalenqueMart design system
+# Palenque design system
 
 The visual reference is the designer's **Home Screen (Full Overview).svg**. Use its clean, light marketplace style across consumer, vendor, authentication, checkout, product, order, profile, search, and application screens.
 
@@ -41,6 +41,20 @@ Both consumer and vendor bottom tab bars use a full-width white background, a su
 
 Tab bars reserve at least 78px with a minimum of 14px bottom padding, expanded for the device's bottom safe-area inset. Keep content clear of the tab bar and gesture indicator. Detail screens remain outside the tab layouts. Use custom headers and SafeAreaView for screen content, including authentication screens.
 
+## Vendor application admin
+
+The React portal uses the mobile app's Poppins font files, market photography, and Palenque palette. It places a white top bar above a pale gray workspace, with thin borders and 8px corners on cards and controls. The application queue uses a table at desktop widths and stacked records on small screens. Use orange for primary actions, green pills for approved applications, and a dedicated detail route for the approval decision.
+
+New vendor submissions show a compact green notice near the bottom of the admin workspace for five seconds. Background updates preserve the current queue and filters. A connection interruption shows an inline notice with a Reconnect action, and manual Refresh remains available.
+
 ## Snackbars
 
 Custom snackbars use a compact Material-style inverse surface (`#322F35`) and light text (`#F5EFF7`), system typography at 14px with 20px line height, 4px corners, subtle elevation, and 16px horizontal padding. Keep them above the safe area and consumer tabs. Show with a 200ms fade and slight scale from 0.9 to 1, remain visible for five seconds, then fade out over 100ms before unmounting. Snackbars have no close button.
+
+## Vendor form selectors
+
+Vendor product category and unit fields, including editing, and the vendor application Public Market field open shared bottom sheets. Keep the field as a bordered white control with muted placeholder text and a downward chevron. The sheet uses a white surface with rounded upper corners, a centered gray drag handle, a semibold title, a close icon, and separated full-width option rows. Mark the selected row with an orange checkmark, and show closed markets with muted text and a Closed description.
+
+Fade the dark backdrop independently while the panel slides from the bottom. Reserve bottom safe-area padding, constrain long option lists to 70% of the screen, and allow scrolling. Dismiss through the backdrop, close icon, system Back, or downward header drag; paused drags below half the sheet height return without bouncing. Dismiss the keyboard when opening.
+
+Add Products displays a persistent Philippine peso symbol at the left of the price input and a separate Current stock field below the price/unit row. Keep the existing Poppins typography, palette, input corners, and orange Save Product action.

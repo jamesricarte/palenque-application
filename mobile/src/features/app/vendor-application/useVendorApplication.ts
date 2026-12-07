@@ -1,77 +1,92 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { router } from "expo-router";
 import VendorApplicationImage from "@/src/assets/VendorApplication.jpg";
 
 import { useAuth } from "@/src/hooks/useAuth";
+import { useRefreshOnFocus } from "@/src/hooks/useRefreshOnFocus";
 import { supabase } from "@/src/config/supabaseClient";
+import { vendorApplicationStatus } from "@/src/features/app/vendor-application/vendorApplicationStatus";
 
 type ExistingApplication = {
   id: number;
-  market_id: number | null;
   description: string | null;
-  status: string;
-  market_name: string | null;
+  status: keyof typeof vendorApplicationStatus;
+  rejected_reason: string | null;
+  markets: { name: string } | null;
+};
+
+type ApplicationResult = {
+  userId: string;
+  application: ExistingApplication | null;
+  error: boolean;
 };
 
 export const useVendorApplication = () => {
-  const { session } = useAuth();
+  const auth = useAuth();
+  const userId = auth.session?.user.id;
 
-  const [existingApplication, setExistingApplication] =
-    useState<ExistingApplication | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<ApplicationResult | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
-  const checkExistingApplication = async () => {
-    try {
-      const userId = session?.user?.id || null;
+  useRefreshOnFocus(
+    useCallback(
+      async (isCurrent) => {
+        if (!userId) return;
 
-      if (!userId) throw new Error("User session id is required.");
+        const applicationQuery = () =>
+          supabase
+            .from("vendor_applications")
+            .select("id, description, status, rejected_reason, markets(name)")
+            .eq("user_id", userId);
 
-      const { data, error } = await supabase
-        .from("vendor_applications")
-        .select("id, market_id, description, status")
-        .eq("user_id", userId)
-        .maybeSingle();
+        const mostRecent = (query: ReturnType<typeof applicationQuery>) =>
+          query
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+            .overrideTypes<ExistingApplication, { merge: false }>();
 
-      if (error) throw new Error(error.message);
+        try {
+          const active = await mostRecent(
+            applicationQuery()
+              .in("status", ["approved", "submitted"])
+              .order("status", { ascending: false }),
+          );
 
-      if (!data) {
-        setExistingApplication(null);
-        return;
-      }
+          if (!isCurrent()) return;
+          if (active.error) throw active.error;
 
-      let marketName: string | null = null;
+          const response = active.data
+            ? active
+            : await mostRecent(applicationQuery().eq("status", "rejected"));
 
-      if (data.market_id) {
-        const { data: market, error: marketError } = await supabase
-          .from("markets")
-          .select("name")
-          .eq("id", data.market_id)
-          .maybeSingle();
+          if (response.error) throw response.error;
 
-        if (marketError) throw new Error(marketError.message);
+          if (isCurrent()) {
+            setResult({ userId, application: response.data, error: false });
+          }
+        } catch (error) {
+          console.error(error);
 
-        marketName = market?.name ?? null;
-      }
+          if (isCurrent()) {
+            setResult((previous) =>
+              previous?.userId === userId && !previous.error
+                ? previous
+                : { userId, application: null, error: true },
+            );
+          }
+        }
+      },
+      [userId, retryCount],
+    ),
+  );
 
-      setExistingApplication({
-        ...data,
-        market_name: marketName,
-      });
-    } catch (error) {
-      console.error(error);
-      setExistingApplication(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    checkExistingApplication();
-  }, [session?.user?.id]);
-
-  const heroImageSource = useMemo(() => {
-    return VendorApplicationImage;
-  }, []);
+  const currentResult = result?.userId === userId ? result : null;
+  const existingApplication = currentResult?.application ?? null;
+  const status = existingApplication
+    ? vendorApplicationStatus[existingApplication.status]
+    : null;
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
@@ -82,11 +97,16 @@ export const useVendorApplication = () => {
     router.push("/(app)/vendor-application/vendor-application-form");
   };
 
+  const retry = () => setRetryCount((previous) => previous + 1);
+
   return {
-    heroImageSource,
+    heroImageSource: VendorApplicationImage,
     handleBack,
     handleStartApplication,
     existingApplication,
-    loading,
+    status,
+    loading: auth.isLoading || Boolean(userId && !currentResult),
+    error: currentResult?.error ?? false,
+    retry,
   };
 };

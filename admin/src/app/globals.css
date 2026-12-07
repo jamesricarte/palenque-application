@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: Poppins;
+  src: url("@market-assets/fonts/Poppins-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("@market-assets/fonts/Poppins-Medium.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("@market-assets/fonts/Poppins-SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("@market-assets/fonts/Poppins-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Poppins, system-ui, sans-serif;
+  --color-ink: #111827;
+  --color-muted: #6b7280;
+  --color-surface: #f3f4f6;
+  --color-canvas: #f8f9fb;
+  --color-border: #e5e7eb;
+  --color-brand: #f26a3d;
+  --color-brand-strong: #b13b19;
+  --color-brand-ink: #2f160e;
+  --color-brand-tint: #fff2eb;
+  --color-brand-line: #f4d5c9;
+  --color-market: #3d8055;
+  --color-market-ink: #2c633e;
+  --color-market-tint: #ebf6ee;
+  --color-danger: #a62730;
+  --color-danger-tint: #fff0f1;
+  --color-overlay: #111827;
+}
+
+@layer base {
+  body {
+    @apply min-w-72 bg-canvas font-sans text-sm text-ink antialiased;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  button:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  a,
+  button,
+  input {
+    @apply outline-offset-4;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-brand-strong;
+  }
+}
+
+@layer components {
+  .action {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2.5 text-center text-sm font-semibold transition-colors;
+  }
+
+  .action-primary {
+    @apply border-brand bg-brand text-brand-ink hover:border-brand-strong disabled:opacity-60;
+  }
+
+  .action-secondary {
+    @apply border-border bg-white text-ink hover:bg-surface disabled:opacity-60;
+  }
+
+  .action-text {
+    @apply text-brand-strong hover:underline disabled:no-underline disabled:opacity-60;
+  }
+
+  .field {
+    @apply min-h-11 w-full rounded-lg border border-border bg-white px-4 py-3 text-base text-ink placeholder:text-muted focus-visible:outline-offset-2;
+  }
+}

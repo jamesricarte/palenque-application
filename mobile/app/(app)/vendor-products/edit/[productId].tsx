@@ -16,7 +16,7 @@ import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
-import { CustomDropdown } from "@/src/components/ui/custom-dropdown";
+import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
 import { useEditVendorProduct } from "@/src/features/app/vendor-products/edit/useEditVendorProduct";
 import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
 
@@ -168,17 +168,22 @@ const EditVendorProductScreen = () => {
                 <Text className="mb-2 text-sm font-medium text-ink">
                   Category
                 </Text>
-                <CustomDropdown
-                  items={edit.categories}
-                  selectedItem={edit.selectedCategory}
-                  isOpen={edit.categoryOpen && !edit.saving}
-                  placeholder="Choose a category"
-                  emptyText="No categories are available."
-                  onToggle={edit.handleToggleCategory}
-                  onSelect={edit.handleSelectCategory}
-                  keyExtractor={(category) => category.id}
-                  labelExtractor={(category) => category.name}
-                />
+                <Pressable
+                  onPress={edit.handleToggleCategory}
+                  disabled={edit.saving}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: edit.categoryOpen }}
+                  className="flex-row items-center justify-between rounded-lg border border-border px-4 py-3"
+                >
+                  <Text className="font-sans text-base text-ink">
+                    {edit.selectedCategory?.name || "Choose a category"}
+                  </Text>
+                  <Ionicons
+                    name="chevron-down"
+                    size={20}
+                    color={themeColors.muted}
+                  />
+                </Pressable>
               </View>
               <View>
                 <Text className="mb-2 text-sm font-medium text-ink">
@@ -196,17 +201,22 @@ const EditVendorProductScreen = () => {
               </View>
               <View className="z-20">
                 <Text className="mb-2 text-sm font-medium text-ink">Unit</Text>
-                <CustomDropdown
-                  items={edit.units}
-                  selectedItem={edit.selectedUnit}
-                  isOpen={edit.unitOpen && !edit.saving}
-                  placeholder="Choose a unit"
-                  emptyText="No units are available."
-                  onToggle={edit.handleToggleUnit}
-                  onSelect={edit.handleSelectUnit}
-                  keyExtractor={(unit) => unit.id}
-                  labelExtractor={(unit) => unit.name}
-                />
+                <Pressable
+                  onPress={edit.handleToggleUnit}
+                  disabled={edit.saving}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: edit.unitOpen }}
+                  className="flex-row items-center justify-between rounded-lg border border-border px-4 py-3"
+                >
+                  <Text className="font-sans text-base text-ink">
+                    {edit.selectedUnit?.name || "Choose a unit"}
+                  </Text>
+                  <Ionicons
+                    name="chevron-down"
+                    size={20}
+                    color={themeColors.muted}
+                  />
+                </Pressable>
               </View>
               <View>
                 <Text className="mb-2 text-sm font-medium text-ink">Stock</Text>
@@ -284,6 +294,29 @@ const EditVendorProductScreen = () => {
           </View>
         </KeyboardAvoidingView>
       )}
+      {/* Modals */}
+      <OptionBottomSheet
+        visible={edit.categoryOpen && !edit.saving}
+        title="Select category"
+        items={edit.categories}
+        selectedId={edit.selectedCategory?.id}
+        onClose={edit.handleToggleCategory}
+        onSelect={edit.handleSelectCategory}
+        keyExtractor={(category) => category.id}
+        labelExtractor={(category) => category.name}
+        emptyText="No categories are available."
+      />
+      <OptionBottomSheet
+        visible={edit.unitOpen && !edit.saving}
+        title="Select unit"
+        items={edit.units}
+        selectedId={edit.selectedUnit?.id}
+        onClose={edit.handleToggleUnit}
+        onSelect={edit.handleSelectUnit}
+        keyExtractor={(unit) => unit.id}
+        labelExtractor={(unit) => unit.name}
+        emptyText="No units are available."
+      />
     </SafeAreaView>
   );
 };

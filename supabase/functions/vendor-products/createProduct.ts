@@ -1,0 +1,82 @@
+import {
+  decodeProductImage,
+  ProductRequestError,
+  validateProductUpdate,
+} from "./validation.ts";
+import { signCleanupToken } from "./cleanupToken.ts";
+
+export const createProduct = async (
+  admin: any,
+  vendorId: number,
+  input: Record<string, unknown>,
+  options: { categories: { id: number }[]; units: { id: number }[] },
+  removeImage: (imagePath: string, vendorId: number) => Promise<void>,
+  cleanupSecret: string,
+) => {
+  if (
+    Object.keys(input).some(
+      (key) =>
+        !["name", "category", "price", "unit", "stock", "image"].includes(key),
+    )
+  )
+    throw new ProductRequestError(
+      400,
+      "The product contains unsupported fields.",
+    );
+
+  const fields = validateProductUpdate(
+    { ...input, status: "active" },
+    options.categories.map((category) => category.id),
+    options.units.map((unit) => unit.id),
+  );
+  const image = decodeProductImage(input.image);
+  const imagePath = `product-images/vendor-${vendorId}/${crypto.randomUUID()}.${image.extension}`;
+
+  try {
+    const upload = await admin.storage
+      .from("products")
+      .upload(imagePath, new Blob([image.bytes], { type: image.contentType }), {
+        contentType: image.contentType,
+        upsert: false,
+      });
+
+    if (upload.error)
+      throw new ProductRequestError(
+        503,
+        "The selected image could not be uploaded. Please try again.",
+      );
+
+    const result = await admin
+      .from("products")
+      .insert({
+        ...fields,
+        vendor_id: vendorId,
+        image_path: imagePath,
+      })
+      .select(
+        "id, vendor_id, name, category, categories(name), price, unit, units(name), stock, status, image_path, created_at",
+      )
+      .maybeSingle();
+
+    if (result.error || !result.data)
+      throw new ProductRequestError(
+        503,
+        "Your product could not be saved. Please try again.",
+      );
+
+    return { product: result.data, cleanupToken: null };
+  } catch (error) {
+    try {
+      await removeImage(imagePath, vendorId);
+    } catch {
+      const cleanupToken = await signCleanupToken(
+        { vendorId, productId: 0, imagePath, committed: false },
+        cleanupSecret,
+      );
+
+      return { product: null, cleanupToken };
+    }
+
+    throw error;
+  }
+};

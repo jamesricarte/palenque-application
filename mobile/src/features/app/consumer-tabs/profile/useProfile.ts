@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/src/config/supabaseClient";
 import { useNavigation, useRouter } from "expo-router";
 import {
@@ -6,12 +6,15 @@ import {
   type AccountModeNavigation,
 } from "@/src/utils/switchAccountMode";
 import { useAuth } from "@/src/hooks/useAuth";
+import { useRefreshOnFocus } from "@/src/hooks/useRefreshOnFocus";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
 
 type LogoutSnapshot = {
   userName: string;
   hasApprovedVendorApplication: boolean;
 };
+
+type VendorApproval = { userId: string; approved: boolean };
 
 export const useProfile = () => {
   const auth = useAuth();
@@ -21,9 +24,9 @@ export const useProfile = () => {
   const mounted = useRef(false);
   const loggingOut = useRef(false);
 
-  const [hasApprovedVendorApplication, setHasApprovedVendorApplication] =
-    useState(false);
-  const [loading, setLoading] = useState(true);
+  const [vendorApproval, setVendorApproval] = useState<VendorApproval | null>(
+    null,
+  );
   const [logoutSnapshot, setLogoutSnapshot] = useState<LogoutSnapshot | null>(
     null,
   );
@@ -31,6 +34,9 @@ export const useProfile = () => {
   const userName =
     `${auth.user?.first_name || ""} ${auth.user?.last_name || ""}`.trim();
   const sessionUserId = auth.session?.user.id;
+  const hasLoadedVendorApproval = vendorApproval?.userId === sessionUserId;
+  const hasApprovedVendorApplication =
+    hasLoadedVendorApproval && vendorApproval?.approved === true;
 
   useEffect(() => {
     mounted.current = true;
@@ -40,44 +46,43 @@ export const useProfile = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (loggingOut.current) return;
+  useRefreshOnFocus(
+    useCallback(
+      async (isCurrent) => {
+        if (!sessionUserId || loggingOut.current) return;
 
-    let current = true;
+        try {
+          const { data, error } = await supabase
+            .from("vendor_applications")
+            .select("id")
+            .eq("user_id", sessionUserId)
+            .eq("status", "approved")
+            .limit(1)
+            .maybeSingle();
 
-    const checkVendorApplication = async () => {
-      setLoading(true);
+          if (error) throw new Error(error.message);
 
-      try {
-        if (!sessionUserId) {
-          if (current) setHasApprovedVendorApplication(false);
-          return;
+          if (isCurrent() && !loggingOut.current) {
+            setVendorApproval({
+              userId: sessionUserId,
+              approved: Boolean(data),
+            });
+          }
+        } catch (error) {
+          console.error(error);
+
+          if (isCurrent() && !loggingOut.current) {
+            setVendorApproval((previous) =>
+              previous?.userId === sessionUserId
+                ? previous
+                : { userId: sessionUserId, approved: false },
+            );
+          }
         }
-
-        const { data, error } = await supabase
-          .from("vendor_applications")
-          .select("status")
-          .eq("user_id", sessionUserId)
-          .maybeSingle();
-
-        if (error) throw new Error(error.message);
-
-        if (current)
-          setHasApprovedVendorApplication(data?.status === "approved");
-      } catch (error) {
-        console.error(error);
-        if (current) setHasApprovedVendorApplication(false);
-      } finally {
-        if (current) setLoading(false);
-      }
-    };
-
-    checkVendorApplication();
-
-    return () => {
-      current = false;
-    };
-  }, [sessionUserId]);
+      },
+      [sessionUserId],
+    ),
+  );
 
   const onPressCart = () => {
     if (!loggingOut.current) router.push("/(app)/cart");
@@ -123,7 +128,9 @@ export const useProfile = () => {
     hasApprovedVendorApplication:
       logoutSnapshot?.hasApprovedVendorApplication ??
       hasApprovedVendorApplication,
-    loading: logoutSnapshot ? false : auth.isLoading || loading,
+    loading: logoutSnapshot
+      ? false
+      : auth.isLoading || Boolean(sessionUserId && !hasLoadedVendorApproval),
     loggingOut: logoutSnapshot !== null,
     onPressCart,
     onPressViewProfile,

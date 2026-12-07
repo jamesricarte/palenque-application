@@ -120,8 +120,14 @@ const mountEdit = async ({ update, permission = true } = {}) => {
       "@/src/features/app/vendor-products/api": {
         getVendorProduct: async () => ({
           product: { ...product },
-          categories: [{ id: 5, name: "Seafood" }, { id: 3, name: "Meat" }],
-          units: [{ id: 2, name: "500g" }, { id: 1, name: "1kg" }],
+          categories: [
+            { id: 5, name: "Seafood" },
+            { id: 3, name: "Meat" },
+          ],
+          units: [
+            { id: 2, name: "500g" },
+            { id: 1, name: "1kg" },
+          ],
         }),
         updateVendorProduct: async (input) => {
           calls.push(input);
@@ -364,7 +370,11 @@ test("product details resolve lookup names and preserve readable checkout snapsh
       return query;
     },
     storage: {
-      from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "https://image.test/product.jpg" } }) }),
+      from: () => ({
+        getPublicUrl: () => ({
+          data: { publicUrl: "https://image.test/product.jpg" },
+        }),
+      }),
     },
   };
   const loaded = loadModule("src/features/app/products/useProductDetails.ts", {
@@ -375,7 +385,11 @@ test("product details resolve lookup names and preserve readable checkout snapsh
       useLocalSearchParams: () => ({ productId: "21" }),
       router: { push: (route) => navigations.push(route) },
     },
-    "react-native": { Alert: { alert: (...argumentsList) => assert.fail(argumentsList.join(" ")) } },
+    "react-native": {
+      Alert: {
+        alert: (...argumentsList) => assert.fail(argumentsList.join(" ")),
+      },
+    },
   });
   const mounted = await mountHook(() => loaded.useProductDetails(() => {}));
   assert.equal(mounted.value.product.category, "Seafood");
@@ -393,8 +407,19 @@ test("product details resolve lookup names and preserve readable checkout snapsh
 test("category fallback queries use numeric references and display joined lookup names", async () => {
   const filters = [];
   const rows = {
-    categories: { id: 5, name: "Seafood", image_path: "category-images/5/5.png" },
-    products: [{ ...product, categories: { name: "Seafood" }, units: { name: "500g" }, vendors: { users: { first_name: "Maria", last_name: "Nena" } } }],
+    categories: {
+      id: 5,
+      name: "Seafood",
+      image_path: "category-images/5/5.png",
+    },
+    products: [
+      {
+        ...product,
+        categories: { name: "Seafood" },
+        units: { name: "500g" },
+        vendors: { users: { first_name: "Maria", last_name: "Nena" } },
+      },
+    ],
     vendors: [],
   };
   const supabase = {
@@ -407,67 +432,239 @@ test("category fallback queries use numeric references and display joined lookup
         filters.push({ table, column, value });
         return query;
       };
-      query.then = (resolve, reject) => Promise.resolve({ data: rows[table], error: null }).then(resolve, reject);
+      query.then = (resolve, reject) =>
+        Promise.resolve({ data: rows[table], error: null }).then(
+          resolve,
+          reject,
+        );
       return query;
     },
     rpc: async () => ({ data: null, error: { message: "rank unavailable" } }),
-    storage: { from: () => ({ getPublicUrl: (imagePath) => ({ data: { publicUrl: imagePath } }) }) },
+    storage: {
+      from: () => ({
+        getPublicUrl: (imagePath) => ({ data: { publicUrl: imagePath } }),
+      }),
+    },
   };
-  const loaded = loadModule("src/features/app/categories/useCategoryDetails.ts", {
-    "@/src/config/supabaseClient": { supabase },
-    "@/src/utils/getInitials": { getInitials: () => "MN" },
-    "expo-router": { useLocalSearchParams: () => ({ categoryName: "Seafood" }), router: {} },
-  });
+  const loaded = loadModule(
+    "src/features/app/categories/useCategoryDetails.ts",
+    {
+      "@/src/config/supabaseClient": { supabase },
+      "@/src/utils/getInitials": { getInitials: () => "MN" },
+      "expo-router": {
+        useLocalSearchParams: () => ({ categoryName: "Seafood" }),
+        router: {},
+      },
+    },
+  );
   const mounted = await mountHook(loaded.useCategoryDetails);
-  const categoryFilters = filters.filter((filter) => filter.table === "products" && filter.column === "category");
+  const categoryFilters = filters.filter(
+    (filter) => filter.table === "products" && filter.column === "category",
+  );
   assert.equal(categoryFilters.length, 2);
-  assert.equal(categoryFilters.every((filter) => filter.value === 5), true);
+  assert.equal(
+    categoryFilters.every((filter) => filter.value === 5),
+    true,
+  );
   assert.equal(mounted.value.bannerImage, "category-images/5/5.png");
   assert.equal(mounted.value.topProducts[0].tag, "Seafood");
   assert.equal(mounted.value.topProducts[0].price, "₱ 190.00/500g");
   await mounted.unmount();
 });
 
-test("adding a product loads live lookup choices and writes their numeric IDs", async () => {
+const mountAdd = async ({ create } = {}) => {
   const writes = [];
   const alerts = [];
-  const rows = { categories: [{ id: 7, name: "Rice & Grains" }], units: [{ id: 9, name: "sack" }] };
+  const rows = {
+    categories: [{ id: 7, name: "Rice & Grains" }],
+    units: [{ id: 9, name: "sack" }],
+  };
   const supabase = {
     from(table) {
       const query = {};
-      ["select", "order", "limit"].forEach((method) => { query[method] = () => query; });
-      query.insert = async (input) => { writes.push(input); return { error: null }; };
-      query.then = (resolve, reject) => Promise.resolve({ data: rows[table], error: null }).then(resolve, reject);
+      ["select", "order", "limit"].forEach((method) => {
+        query[method] = () => query;
+      });
+      query.insert = async (input) => {
+        writes.push(input);
+        return { error: null };
+      };
+      query.then = (resolve, reject) =>
+        Promise.resolve({ data: rows[table], error: null }).then(
+          resolve,
+          reject,
+        );
       return query;
     },
     storage: { from: () => ({ upload: async () => ({ error: null }) }) },
   };
-  const loaded = loadModule("src/features/app/products/useAddProduct.ts", {
-    "@/src/config/supabaseClient": { supabase },
-    "@/src/hooks/useAuth": { useAuth: () => ({ vendorData: { id: 3 } }) },
-    "expo-router": { router: { canGoBack: () => false } },
-    "react-native": { Alert: { alert: (...argumentsList) => alerts.push(argumentsList) } },
-    "expo-image-picker": {
-      requestMediaLibraryPermissionsAsync: async () => ({ granted: true }),
-      launchImageLibraryAsync: async () => ({ canceled: false, assets: [{ uri: "file:///rice.jpg" }] }),
+  const loaded = loadModule(
+    "src/features/app/products/useAddProduct.ts",
+    {
+      "@/src/config/supabaseClient": { supabase },
+      "@/src/features/app/vendor-products/api": {
+        createVendorProduct: async (input) => {
+          writes.push(input);
+          return create ? create(input) : { product: { id: 22, ...input } };
+        },
+      },
+      "@/src/features/app/vendor-products/imageHelpers": imageHelpers,
+      "@/src/utils/getErrorMessage": { getErrorMessage },
+      "@/src/hooks/useAuth": { useAuth: () => ({ vendorData: { id: 3 } }) },
+      "expo-router": { router: { canGoBack: () => false } },
+      "react-native": {
+        Alert: { alert: (...argumentsList) => alerts.push(argumentsList) },
+      },
+      "expo-image-picker": {
+        requestMediaLibraryPermissionsAsync: async () => ({ granted: true }),
+        launchImageLibraryAsync: async () => ({
+          canceled: false,
+          assets: [
+            { uri: "file:///rice.jpg", base64: "/9j/" + "A".repeat(44) },
+          ],
+        }),
+      },
     },
-  }, { fetch: async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }) });
+    { fetch: async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }) },
+  );
   const mounted = await mountHook(loaded.useAddProduct);
-  assert.equal(mounted.value.loadingOptions, false);
-  await renderer.act(async () => {
-    mounted.value.handleSelectCategory();
-    mounted.value.handleSelectUnit();
-    mounted.value.setProductName("Rice");
-    mounted.value.setPrice("450");
-    await mounted.value.handleSelectImage();
+  const fillForm = async (stock = "23") =>
+    renderer.act(async () => {
+      mounted.value.handleSelectCategory(rows.categories[0]);
+      mounted.value.handleSelectUnit(rows.units[0]);
+      mounted.value.setProductName("Rice");
+      mounted.value.setPrice("450");
+      mounted.value.setStock(stock);
+      await mounted.value.handleSelectImage();
+    });
+
+  return { mounted, writes, alerts, rows, fillForm };
+};
+
+test("adding a product submits numeric lookup IDs and the entered stock through the vendor API", async () => {
+  const add = await mountAdd();
+  assert.equal(add.mounted.value.loadingOptions, false);
+  await add.fillForm();
+  assert.equal(add.mounted.value.category, "Rice & Grains");
+  assert.equal(add.mounted.value.unit, "sack");
+  await renderer.act(async () => add.mounted.value.handleSaveProduct());
+  assert.equal(add.writes.length, 1);
+  assert.equal(add.writes[0].category, 7);
+  assert.equal(add.writes[0].unit, 9);
+  assert.equal(add.writes[0].stock, 23);
+  assert.equal(add.writes[0].image.contentType, "image/jpeg");
+  assert.equal(Object.hasOwn(add.writes[0], "vendor_id"), false);
+  assert.equal(add.mounted.value.category, "");
+  assert.equal(add.mounted.value.unit, "");
+  assert.equal(add.mounted.value.stock, "");
+  await add.mounted.unmount();
+});
+
+test("add-product selectors open without cycling values and select explicit available options", async () => {
+  const add = await mountAdd();
+  await renderer.act(async () => add.mounted.value.openCategory());
+  assert.equal(add.mounted.value.categoryOpen, true);
+  assert.equal(add.mounted.value.category, "");
+  await renderer.act(async () =>
+    add.mounted.value.handleSelectCategory(add.rows.categories[0]),
+  );
+  assert.equal(add.mounted.value.categoryOpen, false);
+  assert.equal(add.mounted.value.category, "Rice & Grains");
+  await renderer.act(async () => add.mounted.value.openCategory());
+  assert.equal(add.mounted.value.category, "Rice & Grains");
+  await renderer.act(async () => add.mounted.value.openUnit());
+  assert.equal(add.mounted.value.categoryOpen, false);
+  assert.equal(add.mounted.value.unitOpen, true);
+  await renderer.act(async () =>
+    add.mounted.value.handleSelectUnit(add.rows.units[0]),
+  );
+  assert.equal(add.mounted.value.unitOpen, false);
+  assert.equal(add.mounted.value.unit, "sack");
+  await renderer.act(async () =>
+    add.mounted.value.handleSelectCategory({ id: 999, name: "Invalid" }),
+  );
+  assert.equal(add.mounted.value.category, "Rice & Grains");
+  await add.mounted.unmount();
+});
+
+test("new-product stock rejects empty, negative, decimal, and unsafe values while allowing zero", async () => {
+  const add = await mountAdd();
+  await add.fillForm("");
+
+  for (const stock of [
+    "",
+    "-1",
+    "1.5",
+    "2147483648",
+    "9007199254740992",
+    "no stock",
+  ]) {
+    await renderer.act(async () => add.mounted.value.setStock(stock));
+    await renderer.act(async () => add.mounted.value.handleSaveProduct());
+    assert.equal(add.writes.length, 0);
+    assert.equal(add.alerts.at(-1)[0], "Invalid stock");
+  }
+
+  await renderer.act(async () => add.mounted.value.setStock("0"));
+  await renderer.act(async () => add.mounted.value.handleSaveProduct());
+  assert.equal(add.writes.length, 1);
+  assert.equal(add.writes[0].stock, 0);
+  await add.mounted.unmount();
+});
+
+test("new-product save blocks duplicate submissions and retains the form after failure for retry", async () => {
+  const pending = deferred();
+  let attempts = 0;
+  const add = await mountAdd({
+    create: async (input) => {
+      attempts += 1;
+      return attempts === 1
+        ? pending.promise
+        : { product: { id: 22, ...input } };
+    },
   });
-  assert.equal(mounted.value.category, "Rice & Grains");
-  assert.equal(mounted.value.unit, "sack");
-  await renderer.act(async () => mounted.value.handleSaveProduct());
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0].category, 7);
-  assert.equal(writes[0].unit, 9);
-  assert.equal(mounted.value.category, "");
-  assert.equal(mounted.value.unit, "");
-  await mounted.unmount();
+  await add.fillForm("17");
+  let firstSave;
+  await renderer.act(async () => {
+    firstSave = add.mounted.value.handleSaveProduct();
+    void add.mounted.value.handleSaveProduct();
+  });
+  assert.equal(add.writes.length, 1);
+  assert.equal(add.mounted.value.isSaving, true);
+  await renderer.act(async () => {
+    pending.reject(new Error("Storage temporarily unavailable."));
+    await firstSave;
+  });
+  assert.equal(add.mounted.value.isSaving, false);
+  assert.equal(add.mounted.value.productName, "Rice");
+  assert.equal(add.mounted.value.stock, "17");
+  assert.equal(add.mounted.value.selectedImage, "file:///rice.jpg");
+  assert.match(add.alerts.at(-1)[1], /temporarily unavailable/);
+  await renderer.act(async () => add.mounted.value.handleSaveProduct());
+  assert.equal(add.writes.length, 2);
+  assert.deepEqual(add.writes[0], add.writes[1]);
+  assert.equal(add.mounted.value.productName, "");
+  await add.mounted.unmount();
+});
+
+test("new-product price matches server decimal precision and maximum before submitting", async () => {
+  const add = await mountAdd();
+  await add.fillForm();
+
+  for (const price of ["Infinity", "0", "-1", "0.001", "100000000", "10.999"]) {
+    await renderer.act(async () => add.mounted.value.setPrice(price));
+    await renderer.act(async () => add.mounted.value.handleSaveProduct());
+    assert.equal(add.writes.length, 0);
+    assert.equal(add.alerts.at(-1)[0], "Invalid price");
+  }
+
+  await renderer.act(async () => {
+    add.mounted.value.setPrice("99999999.99");
+    add.mounted.value.setStock("2147483647");
+  });
+  await renderer.act(async () => add.mounted.value.handleSaveProduct());
+  assert.equal(add.writes.length, 1);
+  assert.equal(add.writes[0].price, 99999999.99);
+  assert.equal(add.writes[0].stock, 2147483647);
+  await add.mounted.unmount();
 });

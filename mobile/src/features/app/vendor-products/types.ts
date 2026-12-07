@@ -49,3 +49,10 @@ export type VendorProductListOptions = {
   offset?: number;
   limit?: number;
 };
+
+export type CreateVendorProductInput = Omit<
+  UpdateVendorProductInput,
+  "productId" | "status" | "image"
+> & {
+  image: NonNullable<UpdateVendorProductInput["image"]>;
+};

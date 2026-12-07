@@ -387,3 +387,42 @@ test("all product responses rebuild image URLs from configured client storage in
     "https://untrusted.example/another-image.jpg",
   );
 });
+
+test("creation API authenticates POST and normalizes created image URLs", async () => {
+  const client = createApi([{ data: { product } }]);
+  const { productId, status, ...createInput } = input;
+  const result = await client.api.createVendorProduct(createInput);
+
+  assert.equal(client.requests[0].method, "POST");
+  assert.equal(
+    client.requests[0].headers.Authorization,
+    "Bearer authenticated-token",
+  );
+  assert.equal(client.requests[0].data.stock, 2);
+  assert.equal(Object.hasOwn(client.requests[0].data, "vendor_id"), false);
+  assert.match(result.product.imageUrl, /10\.0\.2\.2:54321/);
+});
+
+test("creation retains failed image cleanup and completes it before another insert", async () => {
+  const failure = axiosFailure(503, {
+    code: "IMAGE_CLEANUP_PENDING",
+    cleanupToken: "creation-token",
+  });
+  const client = createApi([
+    { error: failure },
+    { error: axiosFailure(503, { error: "storage unavailable" }) },
+    { data: { committed: false } },
+    { data: { product } },
+  ]);
+  const { productId, status, ...createInput } = input;
+
+  await assert.rejects(client.api.createVendorProduct(createInput));
+  assert.equal(client.pending.size, 1);
+  const result = await client.api.createVendorProduct(createInput);
+
+  assert.equal(result.product.id, 1);
+  assert.equal(client.requests[2].method, "POST");
+  assert.equal(client.requests[2].data.cleanupToken, "creation-token");
+  assert.equal(client.requests[3].data.name, "Tuna");
+  assert.equal(client.pending.size, 0);
+});

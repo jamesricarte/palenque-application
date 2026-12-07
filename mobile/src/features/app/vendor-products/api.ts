@@ -9,6 +9,7 @@ import {
   clearPendingProductCleanup,
 } from "@/src/features/app/vendor-products/pendingCleanup";
 import type {
+  CreateVendorProductInput,
   UpdateVendorProductInput,
   VendorProduct,
   VendorProductDetail,
@@ -183,4 +184,49 @@ export const deleteVendorProduct = async (productId: number) => {
     { method: "DELETE", data: { productId } },
     authorization.token,
   );
+};
+
+export const createVendorProduct = async (
+  input: CreateVendorProductInput,
+): Promise<{ product: VendorProduct }> => {
+  const authorization = await getAuthorization();
+  const finishCleanup = async () => {
+    const pending = await readPendingProductCleanup(authorization.userId, 0);
+
+    if (!pending) return;
+
+    await performRequest<{ committed: false }>(
+      { method: "POST", data: { cleanupToken: pending.cleanupToken } },
+      authorization.token,
+    );
+    await clearPendingProductCleanup(authorization.userId, 0);
+  };
+
+  await finishCleanup();
+
+  try {
+    return await performRequest<{ product: VendorProduct }>(
+      { method: "POST", data: input },
+      authorization.token,
+    );
+  } catch (error) {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.data?.code === "IMAGE_CLEANUP_PENDING" &&
+      typeof error.response.data.cleanupToken === "string"
+    ) {
+      await savePendingProductCleanup(authorization.userId, 0, {
+        cleanupToken: error.response.data.cleanupToken,
+        requestHash: "creation",
+      });
+
+      try {
+        await finishCleanup();
+      } catch {
+        // Preserve cleanup for a later retry if storage remains unavailable.
+      }
+    }
+
+    throw error;
+  }
 };
