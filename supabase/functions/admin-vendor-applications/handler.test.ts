@@ -11,6 +11,10 @@ const detail = {
   market_name: "Daraga Public Market",
   status: "approved",
 };
+const sessionToken = (role: string) =>
+  `header.${btoa(JSON.stringify({ role })).replace(/=+$/, "")}.signature`;
+const authenticatedToken = sessionToken("authenticated");
+const pendingToken = sessionToken("palenque_phone_pending");
 
 const createBackend = () => {
   const calls: { name: string; parameters: unknown }[] = [];
@@ -30,7 +34,7 @@ const createBackend = () => {
     auth: {
       getUser(token) {
         return Promise.resolve(
-          token === "verified-token"
+          token === authenticatedToken || token === pendingToken
             ? { data: { user: state.user }, error: null }
             : { data: { user: null }, error: { status: 401 } },
         );
@@ -69,7 +73,7 @@ const createBackend = () => {
   return { handler, calls, state, lookups };
 };
 
-const request = (input: unknown, token: string | null = "verified-token") =>
+const request = (input: unknown, token: string | null = authenticatedToken) =>
   new Request("https://example.test/admin-vendor-applications", {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -94,7 +98,7 @@ Deno.test("allows browser preflight without a session and disables caching", asy
 Deno.test("rejects missing and unverified tokens before accessing the database", async () => {
   const backend = createBackend();
 
-  for (const token of [null, "forged-token"]) {
+  for (const token of [null, "forged-token", pendingToken]) {
     const response = await backend.handler(
       request({ action: "approve", id: 54 }, token),
     );

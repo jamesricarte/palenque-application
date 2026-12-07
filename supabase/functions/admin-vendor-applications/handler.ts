@@ -1,4 +1,5 @@
 import { AdminRequestError, parseAdminRequest } from "./request.ts";
+import { hasAuthenticatedRole } from "../_shared/sessionClaims.ts";
 
 type AuthUser = {
   id: string;
@@ -81,7 +82,7 @@ const requireAdmin = async (request: Request, admin: AdminClient) => {
     throw new AdminRequestError(503, messages.unavailable);
   }
 
-  if (result.error || !result.data.user) {
+  if (result.error || !result.data.user || !hasAuthenticatedRole(token)) {
     throw new AdminRequestError(401, messages.signIn);
   }
 

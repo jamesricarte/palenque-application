@@ -8,6 +8,7 @@ import React, {
 import { supabase } from "@/src/config/supabaseClient";
 import { Session } from "@supabase/supabase-js";
 import { router } from "expo-router";
+import { needsSocialPhoneVerification } from "@/src/features/auth/socialAccount";
 
 type userType = {
   status: string;
@@ -30,6 +31,7 @@ type vendorDataType = {
 
 type AuthContextType = {
   session: Session | null;
+  requiresPhoneVerification: boolean;
   user: userType | null;
   vendorData: vendorDataType | null;
   setVendorData: React.Dispatch<React.SetStateAction<vendorDataType | null>>;
@@ -41,6 +43,7 @@ type AuthContextType = {
 
 export const AuthContext = createContext<AuthContextType>({
   session: null,
+  requiresPhoneVerification: false,
   user: null,
   vendorData: null,
   setVendorData: () => {},
@@ -63,12 +66,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authEventVersion = useRef(0);
   const profileRequestVersion = useRef(0);
   const loggingOut = useRef(false);
+  const requiresPhoneVerification = needsSocialPhoneVerification(session);
 
   const fetchUserData = useCallback(async (nextSession: Session | null) => {
     if (!mounted.current) return null;
 
     if (
       !nextSession ||
+      needsSocialPhoneVerification(nextSession) ||
       loggingOut.current ||
       activeSession.current?.user.id !== nextSession.user.id
     ) {
@@ -126,10 +131,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const previousUserId = activeSession.current?.user.id;
       const nextUserId = nextSession?.user.id;
+      const phoneAccessChanged =
+        needsSocialPhoneVerification(activeSession.current) !==
+        needsSocialPhoneVerification(nextSession);
 
       activeSession.current = nextSession;
 
-      if (previousUserId !== nextUserId) {
+      if (previousUserId !== nextUserId || phoneAccessChanged) {
         profileRequestVersion.current += 1;
         setUser(null);
         setVendorData(null);
@@ -177,7 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const nextSession = activeSession.current;
 
-    if (!nextSession) {
+    if (!nextSession || requiresPhoneVerification) {
       setIsLoading(false);
       return;
     }
@@ -201,14 +209,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       current = false;
     };
-  }, [sessionUserId, sessionResolved, fetchUserData]);
+  }, [
+    sessionUserId,
+    sessionResolved,
+    requiresPhoneVerification,
+    fetchUserData,
+  ]);
 
   const logout = async () => {
     try {
       loggingOut.current = true;
       profileRequestVersion.current += 1;
 
-      const { error } = await supabase.auth.signOut();
+      const { error } = needsSocialPhoneVerification(activeSession.current)
+        ? await supabase.auth.signOut({ scope: "local" })
+        : await supabase.auth.signOut();
 
       if (error) throw error;
       if (!mounted.current) return;
@@ -237,6 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         session,
+        requiresPhoneVerification,
         user,
         vendorData,
         setVendorData,

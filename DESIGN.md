@@ -35,6 +35,8 @@ The supplied Login Screen and four Registration Screen SVGs define the phone aut
 
 Auth sizing follows the original application screens. Use 26px bold headings, 16px supporting text, inputs, button labels, and footer links. Phone prefixes use 18px text and 20px flags. Inputs use 16px padding, primary and social buttons use 16px vertical padding, and OTP cells are 56px tall with 20px digits. Login and registration use 24px sheet gutters, while verification and profile screens retain 16px gutters. Keep 8px control corners and 16–24px spacing between form controls and actions.
 
+Google and Facebook registration uses three steps. Start on the profile form with editable names, a shaded read-only provider email when available, and the existing mobile and country-code controls. The shared OTP screen follows. After verification, return to the profile form and replace mobile entry with a green Mobile Number Verified status. Enable Save & Continue once the verified number and required names are present. Returning social users see the OTP screen with their masked number and a cancel action.
+
 ## Navigation and safe areas
 
 Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, outline icons, and Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, My Orders, Notifications, and Profile. Vendor tabs are Home, My Products, and My Store.

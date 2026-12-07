@@ -61,6 +61,8 @@ async function createHarness(hookName, options = {}) {
     navigation: [],
     from: [],
     otp: [],
+    phoneUpdates: [],
+    signOut: [],
     verification: [],
     profile: [],
     snackbars: [],
@@ -103,6 +105,18 @@ async function createHarness(hookName, options = {}) {
     "@/src/config/supabaseClient": {
       supabase: {
         auth: {
+          getSession: async () => ({
+            data: { session: auth.session },
+            error: null,
+          }),
+          updateUser: async (attributes) => {
+            calls.phoneUpdates.push(attributes);
+            return { error: null };
+          },
+          signOut: async (options) => {
+            calls.signOut.push(options);
+            return { error: null };
+          },
           signInWithOtp: async (credentials) => {
             calls.otp.push(credentials);
             return options.otp?.() ?? { error: null };
@@ -144,6 +158,12 @@ async function createHarness(hookName, options = {}) {
           return options.rpc?.() ?? { error: null };
         },
       },
+      get publicSupabase() {
+        return this.supabase;
+      },
+    },
+    "@/src/features/auth/socialOAuth": {
+      openSocialOAuth: options.socialOAuth ?? (async () => false),
     },
     "@/src/hooks/useAuth": { useAuth: () => auth },
     "@/src/hooks/useSnackbar": {
@@ -210,6 +230,203 @@ test("PH auth normalizes common mobile formats and rejects invalid national numb
 
   assert.equal(buildPhoneNumber("2025550123", "+1"), "+12025550123");
   assert.equal(buildPhoneNumber("+44 7700 900001", "+1"), null);
+});
+
+test("both OAuth entry buttons use the existing app entry after authorization", async () => {
+  for (const [hookName, provider] of [
+    ["useRegister", "google"],
+    ["useLogin", "facebook"],
+  ]) {
+    const providers = [];
+    const harness = await createHarness(hookName, {
+      socialOAuth: async (selected) => {
+        providers.push(selected);
+        return true;
+      },
+    });
+
+    try {
+      await harness.action("handleSocial", provider);
+      assert.deepEqual(providers, [provider]);
+      assert.deepEqual(harness.calls.navigation, [["replace", "/"]]);
+      assert.deepEqual(harness.calls.otp, []);
+    } finally {
+      await harness.unmount();
+    }
+  }
+});
+
+test("the OAuth browser callback exchanges its PKCE code once and requires the limited role", async () => {
+  const callback = "palenque://auth/callback";
+  const authorization =
+    "https://local.test/auth/v1/authorize?code_challenge_method=s256";
+  const exchanges = [];
+  const launches = [];
+  const signOuts = [];
+  const starts = [];
+  let accessRole = "palenque_phone_pending";
+
+  const { openSocialOAuth, completeSocialOAuth } = createLoader({
+    "expo-linking": {
+      createURL: (path, options) => `${options.scheme}://${path}`,
+      parse: (url) => ({
+        queryParams: Object.fromEntries(new URL(url).searchParams),
+      }),
+    },
+    "expo-web-browser": {
+      openAuthSessionAsync: async (...args) => {
+        launches.push(args);
+        return { type: "success", url: `${callback}?code=signup-code` };
+      },
+    },
+    "react-native": { Platform: { OS: "android" } },
+    "@/src/config/supabaseClient": {
+      supabase: {
+        auth: {
+          async signInWithOAuth(request) {
+            starts.push(request);
+            return { data: { url: authorization }, error: null };
+          },
+          async exchangeCodeForSession(code) {
+            const claims = Buffer.from(
+              JSON.stringify({ role: accessRole }),
+            ).toString("base64url");
+            exchanges.push(code);
+            return {
+              data: { session: { access_token: `header.${claims}.signature` } },
+              error: null,
+            };
+          },
+          async signOut(options) {
+            signOuts.push(options);
+          },
+        },
+      },
+    },
+  })("src/features/auth/socialOAuth.ts");
+
+  assert.equal(await openSocialOAuth("facebook"), true);
+  await completeSocialOAuth("signup-code");
+  assert.deepEqual(exchanges, ["signup-code"]);
+  assert.deepEqual(launches, [[authorization, callback]]);
+  assert.deepEqual(starts, [
+    {
+      provider: "facebook",
+      options: {
+        redirectTo: callback,
+        skipBrowserRedirect: true,
+        scopes: "email public_profile",
+      },
+    },
+  ]);
+
+  accessRole = "authenticated";
+  await assert.rejects(
+    () => completeSocialOAuth("unrestricted-code"),
+    /Couldn't finish signing in/,
+  );
+  assert.deepEqual(signOuts, [{ scope: "local" }]);
+});
+
+test("social registration prefills the form and sends a code on the same Auth account", async () => {
+  const socialSession = {
+    user: {
+      id: "social-user",
+      email: "ada@example.test",
+      user_metadata: { full_name: "Ada de los Reyes" },
+      identities: [{ provider: "facebook" }],
+    },
+  };
+  const harness = await createHarness("useCompleteProfile", {
+    auth: { session: socialSession, requiresPhoneVerification: true },
+  });
+
+  try {
+    assert.equal(harness.current.socialStep, 1);
+    assert.equal(harness.current.firstName, "Ada");
+    assert.equal(harness.current.lastName, "de los Reyes");
+    assert.equal(harness.current.email, "ada@example.test");
+    assert.equal(harness.current.emailLocked, true);
+    await harness.action("handleSave");
+    assert.deepEqual(harness.calls.profile, []);
+
+    await renderer.act(async () =>
+      harness.current.phoneVerification.setPhone("9171234567"),
+    );
+    await renderer.act(async () =>
+      harness.current.phoneVerification.handleSubmit(),
+    );
+    assert.deepEqual(harness.calls.phoneUpdates, [{ phone }]);
+    assert.equal(harness.calls.navigation[0][1].params.social, "register");
+    assert.deepEqual(harness.calls.otp, []);
+
+    await harness.action("setFirstName", "Adela");
+    await harness.updateAuth({
+      session: {
+        user: {
+          ...socialSession.user,
+          phone,
+          phone_confirmed_at: "2026-12-07",
+        },
+      },
+      requiresPhoneVerification: false,
+    });
+    assert.equal(harness.current.socialStep, 3);
+    assert.equal(harness.current.firstName, "Adela");
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("returning OAuth sends SMS to the stored number and rejects another account's response", async () => {
+  const harness = await createHarness("useVerifyNumber", {
+    auth: { session, requiresPhoneVerification: true },
+    params: { social: "login", phone: "+639180000002" },
+    verify: () => ({
+      data: { session: { user: { ...session.user, id: "different-account" } } },
+      error: null,
+    }),
+  });
+
+  try {
+    assert.equal(harness.current.canChangePhone, false);
+    assert.deepEqual(harness.calls.otp, [
+      { phone, options: { channel: "sms", shouldCreateUser: false } },
+    ]);
+    await harness.action("setCode", "123456");
+    await harness.action("handleVerify");
+    assert.deepEqual(harness.calls.verification, [
+      { phone, token: "123456", type: "sms" },
+    ]);
+    assert.deepEqual(harness.calls.signOut, [{ scope: "local" }]);
+    assert.deepEqual(harness.calls.navigation, []);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("social registration checks a phone-change OTP before returning to the profile form", async () => {
+  const harness = await createHarness("useVerifyNumber", {
+    auth: {
+      session: { user: { id: session.user.id } },
+      requiresPhoneVerification: true,
+    },
+    params: { social: "register", phone, callingCode: "+63" },
+  });
+
+  try {
+    await harness.action("setCode", "123456");
+    await harness.action("handleVerify");
+    await harness.updateAuth({ requiresPhoneVerification: false });
+    assert.deepEqual(harness.calls.verification, [
+      { phone, token: "123456", type: "phone_change" },
+    ]);
+    assert.deepEqual(harness.calls.navigation, [
+      ["dismissTo", "/(auth)/complete-profile"],
+    ]);
+  } finally {
+    await harness.unmount();
+  }
 });
 
 test("signup and login use SMS Auth, with new account creation allowed only by signup", async () => {

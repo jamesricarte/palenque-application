@@ -5,6 +5,11 @@ import {
   getVerifiedPhone,
   hasCompleteProfile,
 } from "@/src/features/auth/phoneAuth";
+import {
+  getSocialProfile,
+  hasSocialIdentity,
+} from "@/src/features/auth/socialAccount";
+import { useSocialPhoneRegistration } from "@/src/features/auth/useSocialPhoneRegistration";
 import { useAuth } from "@/src/hooks/useAuth";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
@@ -27,17 +32,32 @@ export function useCompleteProfile() {
   const verifiedPhone = getVerifiedPhone(session?.user);
   const profileComplete = hasCompleteProfile(auth.user);
   const profileSaved = Boolean(accountId && savedAccount === accountId);
+  const isSocial = Boolean(
+    auth.requiresPhoneVerification || hasSocialIdentity(session?.user),
+  );
+  const needsPhone = Boolean(auth.requiresPhoneVerification && !verifiedPhone);
+  const socialStep: 1 | 3 | undefined = isSocial
+    ? needsPhone
+      ? 1
+      : 3
+    : undefined;
+  const providerEmail = isSocial ? session?.user.email?.trim() : "";
+  const emailLocked = Boolean(providerEmail);
+  const phoneVerification = useSocialPhoneRegistration(needsPhone, accountId);
   const canAccess = Boolean(
     !auth.isLoading &&
-    verifiedPhone &&
-    (admittedAccount === accountId || (!auth.profileError && !profileComplete)),
+    (needsPhone ||
+      (!auth.requiresPhoneVerification &&
+        verifiedPhone &&
+        (admittedAccount === accountId ||
+          (!auth.profileError && !profileComplete)))),
   );
   const isComplete = Boolean(firstName.trim() && lastName.trim());
 
   useEffect(() => {
     if (
       !accountId ||
-      !verifiedPhone ||
+      (!verifiedPhone && !needsPhone) ||
       auth.isLoading ||
       auth.profileError ||
       profileComplete ||
@@ -45,24 +65,37 @@ export function useCompleteProfile() {
     )
       return;
 
+    const prefill = getSocialProfile(isSocial ? session?.user : undefined);
+
     setAdmittedAccount(accountId);
-    setFirstName(auth.user?.first_name ?? "");
-    setLastName(auth.user?.last_name ?? "");
-    setEmail(auth.user?.email ?? "");
+    setFirstName(auth.user?.first_name || prefill.firstName);
+    setLastName(auth.user?.last_name || prefill.lastName);
+    setEmail(prefill.email || auth.user?.email || "");
   }, [
     accountId,
     admittedAccount,
     auth.isLoading,
     auth.profileError,
     auth.user,
+    isSocial,
+    needsPhone,
     profileComplete,
+    session,
     verifiedPhone,
   ]);
 
   async function handleSave() {
-    if (!session || !canAccess || !isComplete || submitting.current) return;
+    if (
+      !session ||
+      !canAccess ||
+      !verifiedPhone ||
+      auth.requiresPhoneVerification ||
+      !isComplete ||
+      submitting.current
+    )
+      return;
 
-    const contactEmail = email.trim();
+    const contactEmail = providerEmail || email.trim();
 
     if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
       setError("Enter a valid email address or leave it blank.");
@@ -108,12 +141,23 @@ export function useCompleteProfile() {
     }
   }
 
+  async function handleCancelSocial() {
+    if (!needsPhone || phoneVerification.loading || submitting.current) return;
+
+    try {
+      await auth.logout();
+    } catch (failure: unknown) {
+      setError(getErrorMessage(failure, "Couldn't cancel sign-in. Try again."));
+    }
+  }
+
   return {
     firstName,
     setFirstName,
     lastName,
     setLastName,
     email,
+    emailLocked,
     setEmail,
     loading,
     error,
@@ -121,6 +165,10 @@ export function useCompleteProfile() {
     canAccess,
     profileSaved,
     isLoadingProfile: auth.isLoading,
+    isSocial,
+    socialStep,
+    phoneVerification,
+    handleCancelSocial,
     handleSave,
   };
 }

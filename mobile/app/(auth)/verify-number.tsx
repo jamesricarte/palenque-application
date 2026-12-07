@@ -9,7 +9,11 @@ import { useVerifyNumber } from "@/src/features/auth/useVerifyNumber";
 
 export default function VerifyNumberScreen() {
   const verifyNumber = useVerifyNumber();
-  const canResend = !verifyNumber.loading && verifyNumber.resendTimeout === 0;
+  const registrationStep = verifyNumber.isSocial ? 2 : 1;
+  const canResend =
+    !verifyNumber.loading &&
+    (verifyNumber.canRequestCode || verifyNumber.resendTimeout === 0);
+  const resendLabel = verifyNumber.canRequestCode ? "Send code" : "Resend code";
   const resendMinutes = String(
     Math.floor(verifyNumber.resendTimeout / 60),
   ).padStart(2, "0");
@@ -22,7 +26,8 @@ export default function VerifyNumberScreen() {
 
   return (
     <AuthStepLayout
-      step={verifyNumber.isRegistration ? 1 : undefined}
+      step={verifyNumber.isRegistration ? registrationStep : undefined}
+      totalSteps={verifyNumber.isSocial ? 3 : 2}
       footer={
         <>
           <AuthAction
@@ -31,7 +36,7 @@ export default function VerifyNumberScreen() {
             disabled={!verifyNumber.canVerify}
             loading={verifyNumber.loading && !verifyNumber.resending}
           />
-          {!verifyNumber.isVerified ? (
+          {verifyNumber.canChangePhone && !verifyNumber.isVerified ? (
             <Pressable
               accessibilityRole="button"
               onPress={verifyNumber.handleChangePhone}
@@ -43,25 +48,45 @@ export default function VerifyNumberScreen() {
               </Text>
             </Pressable>
           ) : null}
+          {verifyNumber.isSocial && !verifyNumber.isRegistration ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={verifyNumber.handleCancelSocial}
+              disabled={verifyNumber.loading}
+              className="mt-1 min-h-14 items-center justify-center disabled:opacity-60"
+            >
+              <Text className="text-center font-semibold text-base text-muted">
+                Cancel sign-in
+              </Text>
+            </Pressable>
+          ) : null}
         </>
       }
     >
       <AuthHeading
         title="Verify your number"
-        subtitle="Enter the 6-digit code sent to your mobile."
+        subtitle={
+          verifyNumber.canRequestCode
+            ? "Send a 6-digit code to your mobile."
+            : "Enter the 6-digit code sent to your mobile."
+        }
       />
 
       <View className="mt-8 gap-5">
         <Text className="font-sans text-base text-muted">
-          Code sent to{" "}
+          {verifyNumber.canRequestCode ? "Mobile number" : "Code sent to"}{" "}
           <Text className="font-semibold text-ink">{verifyNumber.phone}</Text>
         </Text>
         <OtpInput
           value={verifyNumber.code}
           onChangeText={verifyNumber.setCode}
           onSubmit={verifyNumber.handleVerify}
-          disabled={verifyNumber.loading || verifyNumber.isVerified}
-          invalid={Boolean(verifyNumber.error)}
+          disabled={
+            verifyNumber.loading ||
+            verifyNumber.isVerified ||
+            verifyNumber.canRequestCode
+          }
+          invalid={!verifyNumber.canRequestCode && Boolean(verifyNumber.error)}
         />
         <AuthError message={verifyNumber.error} />
       </View>
@@ -70,7 +95,7 @@ export default function VerifyNumberScreen() {
         <View className="mt-5 items-center">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Resend code"
+            accessibilityLabel={resendLabel}
             accessibilityState={{
               disabled: !canResend,
               busy: verifyNumber.resending,
@@ -80,13 +105,13 @@ export default function VerifyNumberScreen() {
             className="min-h-14 justify-center"
           >
             <Text className="text-center font-semibold text-base text-ink">
-              Didn’t receive a code?{" "}
+              {verifyNumber.canRequestCode ? null : "Didn’t receive a code? "}
               <Text
                 className={
                   canResend ? "text-primary-600" : "text-primary-600/60"
                 }
               >
-                {verifyNumber.resending ? "Sending…" : "Resend code"}
+                {verifyNumber.resending ? "Sending…" : resendLabel}
               </Text>
             </Text>
           </Pressable>

@@ -37,18 +37,23 @@ export default function RegisterScreen() {
           loadingCountries={register.isLoadingCountries}
           countryError={register.countryError}
           onRetryCountries={register.retryCountries}
-          disabled={register.loading}
+          disabled={register.loading || Boolean(register.socialLoading)}
         />
         <AuthError message={register.error} />
         <AuthAction
           label="Register"
           onPress={register.handleSubmit}
-          disabled={!register.canSubmit}
+          disabled={!register.canSubmit || Boolean(register.socialLoading)}
           loading={register.loading}
         />
       </View>
 
-      <SocialAuthOptions prompt="Or register with" />
+      <SocialAuthOptions
+        prompt="Or register with"
+        disabled={register.loading}
+        loading={register.socialLoading}
+        onContinue={register.handleSocial}
+      />
     </AuthEntryLayout>
   );
 }

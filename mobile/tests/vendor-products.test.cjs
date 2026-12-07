@@ -54,6 +54,8 @@ const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]).toString(
   "base64",
 );
 const originalPath = "product-images/vendor-10/original.png";
+const accessToken = (account, role = "authenticated") =>
+  `header.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.${account}`;
 const fields = {
   name: "Fresh tuna",
   category: 6,
@@ -124,8 +126,16 @@ const createBackend = () => {
   const admin = {
     auth: {
       async getUser(token) {
-        return ["owner", "foreign", "consumer", "inactive"].includes(token)
-          ? { data: { user: { id: token } }, error: null }
+        const account = ["owner", "foreign", "consumer", "inactive"].find(
+          (name) => accessToken(name) === token,
+        );
+        const userId =
+          token === accessToken("owner", "palenque_phone_pending")
+            ? "owner"
+            : account;
+
+        return userId
+          ? { data: { user: { id: userId } }, error: null }
           : { data: { user: null }, error: new Error("Invalid JWT") };
       },
     },
@@ -311,12 +321,20 @@ const createBackend = () => {
     },
   };
   const handler = createVendorProductsHandler(admin, "test-cleanup-secret");
-  const request = async (method = "GET", body, query = "", token = "owner") => {
+  const request = async (
+    method = "GET",
+    body,
+    query = "",
+    account = "owner",
+    role = "authenticated",
+  ) => {
     const response = await handler(
       new Request(`http://localhost/vendor-products${query}`, {
         method,
         headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(account
+            ? { Authorization: `Bearer ${accessToken(account, role)}` }
+            : {}),
           "Content-Type": "application/json",
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -335,6 +353,18 @@ test("vendor product endpoint authenticates account and derives ownership rather
   assert.equal((await backend.request("GET", undefined, "", null)).status, 401);
   assert.equal(
     (await backend.request("GET", undefined, "", "invalid")).status,
+    401,
+  );
+  assert.equal(
+    (
+      await backend.request(
+        "GET",
+        undefined,
+        "",
+        "owner",
+        "palenque_phone_pending",
+      )
+    ).status,
     401,
   );
   assert.equal(

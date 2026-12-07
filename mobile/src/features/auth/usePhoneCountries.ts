@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/src/config/supabaseClient";
+import { publicSupabase } from "@/src/config/supabaseClient";
 
 type CountryCallingCodeRow = {
   id: number;
@@ -15,7 +15,7 @@ export type PhoneCountry = {
   flagUrl: string;
 };
 
-export function usePhoneCountries() {
+export function usePhoneCountries(enabled = true) {
   const [countries, setCountries] = useState<PhoneCountry[]>([]);
   const [selectedId, setCountryId] = useState<number>();
   const [isLoadingCountries, setIsLoadingCountries] = useState(true);
@@ -34,11 +34,13 @@ export function usePhoneCountries() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
+
     let current = true;
 
     const loadCountries = async () => {
       try {
-        const { data, error } = await supabase
+        const { data, error } = await publicSupabase
           .from("country_calling_codes")
           .select("id, country_code, calling_code, flag_path")
           .order("country_code");
@@ -50,7 +52,7 @@ export function usePhoneCountries() {
           id: row.id,
           countryCode: row.country_code,
           callingCode: row.calling_code,
-          flagUrl: supabase.storage
+          flagUrl: publicSupabase.storage
             .from("country-flags")
             .getPublicUrl(row.flag_path).data.publicUrl,
         }));
@@ -70,7 +72,7 @@ export function usePhoneCountries() {
     return () => {
       current = false;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
 
   return {
     countries,

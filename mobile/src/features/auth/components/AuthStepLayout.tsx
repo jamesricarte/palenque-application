@@ -12,13 +12,15 @@ import { StatusBar } from "expo-status-bar";
 type AuthStepLayoutProps = {
   children: ReactNode;
   footer?: ReactNode;
-  step?: 1 | 2;
+  step?: 1 | 2 | 3;
+  totalSteps?: 2 | 3;
 };
 
 export function AuthStepLayout({
   children,
   footer,
   step,
+  totalSteps = 2,
 }: AuthStepLayoutProps) {
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -39,7 +41,7 @@ export function AuthStepLayout({
               <View className="h-10 items-end justify-center">
                 {step ? (
                   <Text className="font-sans text-base text-muted">
-                    Step {step} of 2
+                    Step {step} of {totalSteps}
                   </Text>
                 ) : null}
               </View>

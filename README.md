@@ -6,6 +6,7 @@ A brief description of what this project does and who it's for.
 
 - [Installation](#installation)
 - [Vendor application admin](#vendor-application-admin)
+- [Local mobile OAuth](#local-mobile-oauth)
 - [Usage](#usage)
 - [Contributing](#contributing)
 - [License](#license)
@@ -64,6 +65,24 @@ With the `+63` country code selected, enter `9171234567` and verify with `123456
 The country-code picker reads `public.country_calling_codes` and uses public objects from the `country-flags` bucket. The initial choice is Philippines (`PH`, `+63`). Run `npm run storage:restore` if the repository-backed flag needs to be restored locally.
 
 For a hosted release, configure a real SMS provider with phone signup and confirmation, apply the auth migrations, and upload the Philippine flag from `supabase/storage-assets/country-flags`. Keep the test OTP map and placeholder credentials in local development. Remove the legacy `generate-otp` and `verify-otp` functions from the hosted project when retiring the old app flow.
+
+## Local mobile OAuth
+
+Copy the environment templates and fill the root `.env` with the Google web client ID and secret, Facebook app ID and secret, and HTTPS Supabase callback URL. Register that same URL (ending in `/auth/v1/callback`) in Google and Facebook. For apps in development mode, use a Google test user or an account assigned a Facebook app role. The mobile environment uses only the reachable Supabase API URL and publishable key.
+
+```sh
+cp .env.example .env
+cp mobile/.env.example mobile/.env.local
+supabase stop
+supabase start
+supabase migration up --local
+```
+
+Run a native Expo build with `npx expo run:android` or `npx expo run:ios` from `mobile/` to register `palenque://auth/callback`. The callback is already allowed by local Supabase. The emulator can use `http://10.0.2.2:54321` for API calls while the provider callback uses the HTTPS tunnel.
+
+Social registration pre-fills the provider email and any available names. It verifies a mobile number before saving the profile. Returning social users receive an SMS code at the verified number for that account. An existing mobile-only account with a phone number already in use continues to sign in by phone.
+
+For a hosted rollout, apply the migrations and enable the Custom Access Token hook `public.require_social_phone_verification` in the Supabase dashboard. Deploy the updated `vendor-products` and `admin-vendor-applications` Edge Functions. Enable Google and Facebook with the hosted callback URL and allow `palenque://auth/callback` in Auth redirect settings. Allow the exact web callback URL ending in `/auth/callback` if deploying the Expo web build.
 
 ## Local schema and image storage migration
 

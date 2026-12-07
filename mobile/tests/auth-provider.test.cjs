@@ -130,6 +130,12 @@ async function createHarness(options = {}) {
       require(moduleName) {
         if (moduleName === "react") return React;
         if (moduleName === "@/src/config/supabaseClient") return { supabase };
+        if (moduleName === "@/src/features/auth/socialAccount") {
+          return {
+            needsSocialPhoneVerification: (session) =>
+              session?.access_token === "pending-phone",
+          };
+        }
         if (moduleName === "expo-router") {
           return {
             router: {
@@ -383,6 +389,28 @@ test("same-account token changes update the session without refetching or resett
     assert.equal(harness.current.session.access_token, "refreshed-token");
     assert.equal(harness.current.user.first_name, "Maria");
     assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("OAuth waits for phone verification before hydrating the same account", async () => {
+  const harness = await createHarness({
+    session: { ...makeSession(), access_token: "pending-phone" },
+  });
+
+  try {
+    assert.equal(harness.current.requiresPhoneVerification, true);
+    assert.equal(harness.current.isLoading, false);
+    assert.equal(harness.requests.length, 0);
+
+    await harness.emitSession(makeSession());
+    assert.equal(harness.current.requiresPhoneVerification, false);
+    assert.equal(harness.current.isLoading, true);
+    assert.equal(harness.requests.length, 1);
+
+    await harness.resolveRequest(0, makeProfile());
+    assert.equal(harness.current.user.first_name, "Maria");
   } finally {
     await harness.unmount();
   }
