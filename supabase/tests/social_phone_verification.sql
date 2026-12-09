@@ -3,21 +3,24 @@
 BEGIN;
 
 SELECT set_config('test.social_user', gen_random_uuid()::text, true);
-SELECT set_config('test.oauth_session', gen_random_uuid()::text, true);
-SELECT set_config('test.sms_session', gen_random_uuid()::text, true);
+SELECT set_config('test.phone_user', gen_random_uuid()::text, true);
 
-INSERT INTO auth.users (id, aud, role, raw_app_meta_data)
+INSERT INTO auth.users (id, aud, role, raw_app_meta_data, phone, phone_confirmed_at)
 VALUES (
     current_setting('test.social_user')::uuid,
     'authenticated',
     'authenticated',
-    '{"providers":["google","facebook"]}'
+    '{"providers":["google","facebook"]}',
+    NULL,
+    NULL
+), (
+    current_setting('test.phone_user')::uuid,
+    'authenticated',
+    'authenticated',
+    '{"providers":["phone"]}',
+    '639990009813',
+    now()
 );
-
-INSERT INTO auth.sessions (id, user_id)
-VALUES
-    (current_setting('test.oauth_session')::uuid, current_setting('test.social_user')::uuid),
-    (current_setting('test.sms_session')::uuid, current_setting('test.social_user')::uuid);
 
 DO $$
 BEGIN
@@ -37,56 +40,55 @@ DO $$
 DECLARE
     expected_pending_role text := 'palenque_phone_pending';
     account text := current_setting('test.social_user');
-    oauth_session text := current_setting('test.oauth_session');
-    sms_session text := current_setting('test.sms_session');
+    provider text;
     claims jsonb := jsonb_build_object(
-        'session_id', oauth_session,
+        'session_id', gen_random_uuid(),
         'role', 'authenticated',
-        'app_metadata', '{"providers":["google","facebook"]}'::jsonb,
-        'phone', ''
+        'app_metadata', '{"providers":["google"]}'::jsonb,
+        'phone', '639990009814',
+        'user_metadata', '{"phone_verified":true}'::jsonb
     );
     event jsonb := jsonb_build_object('claims', claims, 'user_id', account, 'authentication_method', 'oauth');
 BEGIN
     IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM expected_pending_role THEN
-        RAISE EXCEPTION 'An OAuth session has application access';
+        RAISE EXCEPTION 'Social signup treated provider metadata as a confirmed mobile';
+    END IF;
+
+    event := jsonb_set(event, '{authentication_method}', '"token_refresh"');
+    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM expected_pending_role THEN
+        RAISE EXCEPTION 'An unverified social account gained access on refresh';
     END IF;
 
     UPDATE auth.users
     SET phone_change = '639990009814', phone_change_sent_at = statement_timestamp()
     WHERE id = account::uuid;
 
+    event := jsonb_set(event, '{authentication_method}', '"otp"');
+    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM expected_pending_role THEN
+        RAISE EXCEPTION 'An OTP without Auth mobile confirmation granted application access';
+    END IF;
+
     UPDATE auth.users
     SET phone = phone_change, phone_change = '', phone_confirmed_at = statement_timestamp()
     WHERE id = account::uuid;
-
-    claims := jsonb_set(jsonb_set(claims, '{phone}', '"639990009814"'), '{session_id}', to_jsonb(sms_session));
-    event := jsonb_build_object('claims', claims, 'user_id', account, 'authentication_method', 'otp');
 
     IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM 'authenticated' THEN
         RAISE EXCEPTION 'An SMS-verified social session was denied';
     END IF;
 
-    PERFORM set_config('palenque.sms_verified_user', '', true);
+    FOREACH provider IN ARRAY ARRAY['google', 'facebook'] LOOP
+        claims := jsonb_set(claims, '{app_metadata}', jsonb_build_object('providers', jsonb_build_array(provider)));
+        claims := jsonb_set(claims, '{session_id}', to_jsonb(gen_random_uuid()));
+        event := jsonb_build_object('claims', claims, 'user_id', account, 'authentication_method', 'oauth');
+        IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM 'authenticated' THEN
+            RAISE EXCEPTION 'Returning % sign-in with a confirmed mobile was denied', provider;
+        END IF;
 
-    event := jsonb_set(event, '{authentication_method}', '"token_refresh"');
-    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM 'authenticated' THEN
-        RAISE EXCEPTION 'A verified session lost access on refresh';
-    END IF;
-
-    event := jsonb_set(event, '{claims,session_id}', to_jsonb(oauth_session));
-    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM expected_pending_role THEN
-        RAISE EXCEPTION 'An OAuth session inherited the separate SMS session verification';
-    END IF;
-
-    event := jsonb_set(event, '{authentication_method}', '"otp"');
-    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM expected_pending_role THEN
-        RAISE EXCEPTION 'An email OTP was accepted as mobile verification';
-    END IF;
-
-    event := jsonb_set(event, '{claims,app_metadata}', '{"providers":["phone"]}');
-    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM 'authenticated' THEN
-        RAISE EXCEPTION 'Existing phone-only authentication changed';
-    END IF;
+        event := jsonb_set(event, '{authentication_method}', '"token_refresh"');
+        IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM 'authenticated' THEN
+            RAISE EXCEPTION 'Returning % session with a confirmed mobile lost access on refresh', provider;
+        END IF;
+    END LOOP;
 
     BEGIN
         UPDATE auth.users
@@ -95,6 +97,20 @@ BEGIN
         RAISE EXCEPTION 'Auth permitted replacing a verified phone by starting a new challenge';
     EXCEPTION WHEN insufficient_privilege THEN
     END;
+
+    UPDATE auth.users SET phone_confirmed_at = NULL WHERE id = account::uuid;
+    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM expected_pending_role THEN
+        RAISE EXCEPTION 'A social account without current mobile confirmation retained access on refresh';
+    END IF;
+
+    event := jsonb_build_object(
+        'claims', jsonb_set(claims, '{app_metadata}', '{"providers":["phone"]}'),
+        'user_id', current_setting('test.phone_user'),
+        'authentication_method', 'otp'
+    );
+    IF public.require_social_phone_verification(event)#>>'{claims,role}' IS DISTINCT FROM 'authenticated' THEN
+        RAISE EXCEPTION 'Existing phone-only authentication changed';
+    END IF;
 END;
 $$;
 

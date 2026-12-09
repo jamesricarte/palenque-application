@@ -5,10 +5,7 @@ import {
   getVerifiedPhone,
   hasCompleteProfile,
 } from "@/src/features/auth/phoneAuth";
-import {
-  getSocialProfile,
-  hasSocialIdentity,
-} from "@/src/features/auth/socialAccount";
+import { hasSocialIdentity } from "@/src/features/auth/socialAccount";
 import { useSocialPhoneRegistration } from "@/src/features/auth/useSocialPhoneRegistration";
 import { useAuth } from "@/src/hooks/useAuth";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
@@ -65,22 +62,19 @@ export function useCompleteProfile() {
     )
       return;
 
-    const prefill = getSocialProfile(isSocial ? session?.user : undefined);
-
     setAdmittedAccount(accountId);
-    setFirstName(auth.user?.first_name || prefill.firstName);
-    setLastName(auth.user?.last_name || prefill.lastName);
-    setEmail(prefill.email || auth.user?.email || "");
+    setFirstName(auth.user?.first_name ?? "");
+    setLastName(auth.user?.last_name ?? "");
+    setEmail(providerEmail || auth.user?.email || "");
   }, [
     accountId,
     admittedAccount,
     auth.isLoading,
     auth.profileError,
     auth.user,
-    isSocial,
     needsPhone,
     profileComplete,
-    session,
+    providerEmail,
     verifiedPhone,
   ]);
 
@@ -167,6 +161,7 @@ export function useCompleteProfile() {
     isLoadingProfile: auth.isLoading,
     isSocial,
     socialStep,
+    verifiedPhone,
     phoneVerification,
     handleCancelSocial,
     handleSave,

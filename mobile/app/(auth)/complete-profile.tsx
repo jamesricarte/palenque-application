@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { Redirect } from "expo-router";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { themeColors } from "@/src/constants/theme";
@@ -126,9 +127,25 @@ export default function CompleteProfileScreen() {
           </>
         ) : null}
         {completeProfile.isSocial && !needsPhoneVerification ? (
-          <Text className="px-4 py-2 font-medium text-base text-success">
-            Mobile Number Verified
-          </Text>
+          <View className="gap-2">
+            <TextInput
+              accessibilityLabel="Mobile number"
+              editable={false}
+              className={`${inputClass} bg-surface`}
+              value={completeProfile.verifiedPhone ?? ""}
+            />
+            <View className="flex-row items-center gap-2 px-4 py-2">
+              <Ionicons
+                accessible={false}
+                name="checkmark-circle"
+                size={20}
+                color={themeColors.secondary}
+              />
+              <Text className="font-medium text-base text-success">
+                Mobile Number Verified
+              </Text>
+            </View>
+          </View>
         ) : null}
         <AuthError message={completeProfile.error} />
       </View>

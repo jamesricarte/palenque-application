@@ -1,8 +1,11 @@
 import type { Session, User } from "@supabase/supabase-js";
+import { getVerifiedPhone } from "@/src/features/auth/phoneAuth";
 
 export type SocialProvider = "google" | "facebook";
 
-function readSessionClaims(session: Session | null) {
+const pendingPhoneRole = "palenque_phone_pending";
+
+function readSessionRole(session: Session | null) {
   const payload = session?.access_token?.split(".")[1];
   if (!payload) return null;
 
@@ -10,29 +13,25 @@ function readSessionClaims(session: Session | null) {
     const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
 
-    return JSON.parse(atob(padded)) as {
-      role?: string;
-      amr?: { method?: string }[];
-    } | null;
+    const claims = JSON.parse(atob(padded)) as { role?: unknown } | null;
+
+    return typeof claims?.role === "string" ? claims.role : null;
   } catch {
     return null;
   }
 }
 
-export function hasPendingPhoneRole(session: Session | null) {
-  return readSessionClaims(session)?.role === "palenque_phone_pending";
+export function hasExpectedSocialRole(session: Session | null) {
+  const expectedRole = getVerifiedPhone(session?.user)
+    ? "authenticated"
+    : pendingPhoneRole;
+
+  return readSessionRole(session) === expectedRole;
 }
 
 export function needsSocialPhoneVerification(session: Session | null) {
-  if (!session?.access_token) return false;
-
-  const claims = readSessionClaims(session);
-
-  return (
-    !claims ||
-    claims.role === "palenque_phone_pending" ||
-    (Array.isArray(claims.amr) &&
-      claims.amr.some((reference) => reference?.method === "oauth"))
+  return Boolean(
+    session?.access_token && readSessionRole(session) !== "authenticated",
   );
 }
 
@@ -49,22 +48,4 @@ export function hasSocialIdentity(user: User | undefined) {
         (provider) => provider === "google" || provider === "facebook",
       )),
   );
-}
-
-export function getSocialProfile(user: User | undefined) {
-  const metadata = user?.user_metadata;
-  const clean = (value: unknown) =>
-    typeof value === "string" ? value.trim() : "";
-  const name = clean(metadata?.full_name) || clean(metadata?.name);
-  const [givenName = "", ...familyNames] = name.split(/\s+/);
-
-  return {
-    firstName:
-      clean(metadata?.given_name) || clean(metadata?.first_name) || givenName,
-    lastName:
-      clean(metadata?.family_name) ||
-      clean(metadata?.last_name) ||
-      familyNames.join(" "),
-    email: clean(user?.email),
-  };
 }

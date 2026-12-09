@@ -164,6 +164,8 @@ async function createHarness(hookName, options = {}) {
     },
     "@/src/features/auth/socialOAuth": {
       openSocialOAuth: options.socialOAuth ?? (async () => false),
+      consumeReturningSocialSignIn:
+        options.consumeReturningSocialSignIn ?? (() => false),
     },
     "@/src/hooks/useAuth": { useAuth: () => auth },
     "@/src/hooks/useSnackbar": {
@@ -256,7 +258,7 @@ test("both OAuth entry buttons use the existing app entry after authorization", 
   }
 });
 
-test("the OAuth browser callback exchanges its PKCE code once and requires the limited role", async () => {
+test("the OAuth callback accepts the role appropriate for the account's verified phone", async () => {
   const callback = "palenque://auth/callback";
   const authorization =
     "https://local.test/auth/v1/authorize?code_challenge_method=s256";
@@ -265,8 +267,10 @@ test("the OAuth browser callback exchanges its PKCE code once and requires the l
   const signOuts = [];
   const starts = [];
   let accessRole = "palenque_phone_pending";
+  let authUser = { id: "test-user" };
+  let accessToken;
 
-  const { openSocialOAuth, completeSocialOAuth } = createLoader({
+  const oauth = createLoader({
     "expo-linking": {
       createURL: (path, options) => `${options.scheme}://${path}`,
       parse: (url) => ({
@@ -289,11 +293,20 @@ test("the OAuth browser callback exchanges its PKCE code once and requires the l
           },
           async exchangeCodeForSession(code) {
             const claims = Buffer.from(
-              JSON.stringify({ role: accessRole }),
+              JSON.stringify({
+                role: accessRole,
+                amr: [{ method: "oauth" }],
+              }),
             ).toString("base64url");
+            accessToken = `header.${claims}.signature`;
             exchanges.push(code);
             return {
-              data: { session: { access_token: `header.${claims}.signature` } },
+              data: {
+                session: {
+                  access_token: accessToken,
+                  user: authUser,
+                },
+              },
               error: null,
             };
           },
@@ -305,8 +318,9 @@ test("the OAuth browser callback exchanges its PKCE code once and requires the l
     },
   })("src/features/auth/socialOAuth.ts");
 
-  assert.equal(await openSocialOAuth("facebook"), true);
-  await completeSocialOAuth("signup-code");
+  assert.equal(await oauth.openSocialOAuth("facebook"), true);
+  await oauth.completeSocialOAuth("signup-code");
+  assert.equal(oauth.consumeReturningSocialSignIn(accessToken), false);
   assert.deepEqual(exchanges, ["signup-code"]);
   assert.deepEqual(launches, [[authorization, callback]]);
   assert.deepEqual(starts, [
@@ -322,13 +336,20 @@ test("the OAuth browser callback exchanges its PKCE code once and requires the l
 
   accessRole = "authenticated";
   await assert.rejects(
-    () => completeSocialOAuth("unrestricted-code"),
+    () => oauth.completeSocialOAuth("unrestricted-code"),
     /Couldn't finish signing in/,
   );
   assert.deepEqual(signOuts, [{ scope: "local" }]);
+
+  authUser = session.user;
+  await oauth.completeSocialOAuth("returning-code");
+  assert.equal(oauth.consumeReturningSocialSignIn(accessToken), true);
+  await oauth.completeSocialOAuth("returning-code");
+  assert.equal(oauth.consumeReturningSocialSignIn(accessToken), false);
+  assert.deepEqual(signOuts, [{ scope: "local" }]);
 });
 
-test("social registration prefills the form and sends a code on the same Auth account", async () => {
+test("social registration preserves manual names and exposes the confirmed mobile number", async () => {
   const socialSession = {
     user: {
       id: "social-user",
@@ -343,10 +364,13 @@ test("social registration prefills the form and sends a code on the same Auth ac
 
   try {
     assert.equal(harness.current.socialStep, 1);
-    assert.equal(harness.current.firstName, "Ada");
-    assert.equal(harness.current.lastName, "de los Reyes");
+    assert.equal(harness.current.firstName, "");
+    assert.equal(harness.current.lastName, "");
     assert.equal(harness.current.email, "ada@example.test");
     assert.equal(harness.current.emailLocked, true);
+    assert.equal(harness.current.verifiedPhone, null);
+    await harness.action("setFirstName", "Adela");
+    await harness.action("setLastName", "Reyes");
     await harness.action("handleSave");
     assert.deepEqual(harness.calls.profile, []);
 
@@ -360,7 +384,6 @@ test("social registration prefills the form and sends a code on the same Auth ac
     assert.equal(harness.calls.navigation[0][1].params.social, "register");
     assert.deepEqual(harness.calls.otp, []);
 
-    await harness.action("setFirstName", "Adela");
     await harness.updateAuth({
       session: {
         user: {
@@ -373,15 +396,62 @@ test("social registration prefills the form and sends a code on the same Auth ac
     });
     assert.equal(harness.current.socialStep, 3);
     assert.equal(harness.current.firstName, "Adela");
+    assert.equal(harness.current.lastName, "Reyes");
+    assert.equal(harness.current.verifiedPhone, phone);
+  } finally {
+    await harness.unmount();
+  }
+
+  const resumed = await createHarness("useCompleteProfile", {
+    auth: {
+      session: {
+        user: {
+          ...session.user,
+          email: "ada@example.test",
+          user_metadata: { given_name: "Ada", family_name: "Reyes" },
+          identities: [{ provider: "google" }],
+        },
+      },
+      user: { first_name: "Adela", last_name: null, phone: "+639179999999" },
+    },
+  });
+
+  try {
+    assert.equal(resumed.current.socialStep, 3);
+    assert.equal(resumed.current.firstName, "Adela");
+    assert.equal(resumed.current.lastName, "");
+    assert.equal(resumed.current.email, "ada@example.test");
+    assert.equal(resumed.current.emailLocked, true);
+    assert.equal(resumed.current.verifiedPhone, phone);
+    assert.equal(resumed.current.isComplete, false);
+  } finally {
+    await resumed.unmount();
+  }
+});
+
+test("an obsolete OAuth login OTP route cannot send or verify a code", async () => {
+  const harness = await createHarness("useVerifyNumber", {
+    auth: { session, requiresPhoneVerification: false },
+    params: { social: "login", intent: "login", phone },
+  });
+
+  try {
+    assert.equal(harness.current.isValidChallenge, false);
+    await harness.action("handleResend");
+    await harness.action("setCode", "123456");
+    await harness.action("handleVerify");
+    assert.deepEqual(harness.calls.otp, []);
+    assert.deepEqual(harness.calls.verification, []);
+    assert.deepEqual(harness.calls.navigation, []);
   } finally {
     await harness.unmount();
   }
 });
 
-test("returning OAuth sends SMS to the stored number and rejects another account's response", async () => {
+test("social registration rejects an OTP response for another account", async () => {
   const harness = await createHarness("useVerifyNumber", {
     auth: { session, requiresPhoneVerification: true },
-    params: { social: "login", phone: "+639180000002" },
+    params: { social: "register", phone },
     verify: () => ({
       data: { session: { user: { ...session.user, id: "different-account" } } },
       error: null,
@@ -389,10 +459,8 @@ test("returning OAuth sends SMS to the stored number and rejects another account
   });
 
   try {
-    assert.equal(harness.current.canChangePhone, false);
-    assert.deepEqual(harness.calls.otp, [
-      { phone, options: { channel: "sms", shouldCreateUser: false } },
-    ]);
+    assert.equal(harness.current.isValidChallenge, true);
+    assert.deepEqual(harness.calls.otp, []);
     await harness.action("setCode", "123456");
     await harness.action("handleVerify");
     assert.deepEqual(harness.calls.verification, [
@@ -870,4 +938,291 @@ test("startup resumes incomplete phone registration and blocks recovery on a fai
   } finally {
     await harness.unmount();
   }
+});
+
+test("returning OAuth reaches Home after loading the completed profile", async () => {
+  const returningSession = {
+    user: {
+      ...session.user,
+      identities: [{ provider: "google" }],
+    },
+  };
+  const harness = await createHarness("useAuthEntry", {
+    auth: { session: returningSession, isLoading: true },
+  });
+
+  try {
+    assert.equal(harness.current.loading, true);
+    assert.deepEqual(harness.calls.navigation, []);
+
+    await harness.updateAuth({ user: completedProfile, isLoading: false });
+
+    assert.equal(harness.current.loading, false);
+    assert.equal(harness.current.destination, "/(app)/(consumer-tabs)/home");
+    assert.deepEqual(harness.calls.navigation, []);
+    assert.deepEqual(harness.calls.otp, []);
+    assert.deepEqual(harness.calls.snackbars, []);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a fresh OAuth login queues feedback once for a completed profile", async () => {
+  for (const user of [completedProfile, null]) {
+    const accessToken = "returning-oauth-token";
+    let pending = true;
+    const harness = await createHarness("useAuthEntry", {
+      auth: {
+        session: { ...session, access_token: accessToken },
+        isLoading: true,
+      },
+      consumeReturningSocialSignIn: (token) => {
+        if (!pending || token !== accessToken) return false;
+
+        pending = false;
+        return true;
+      },
+    });
+
+    try {
+      assert.deepEqual(harness.calls.snackbars, []);
+
+      await harness.updateAuth({ user, isLoading: false });
+      assert.equal(pending, false);
+
+      await harness.updateAuth({ user: { ...completedProfile } });
+
+      assert.deepEqual(
+        harness.calls.snackbars,
+        user ? ["You’re logged in! Let’s find something fresh."] : [],
+      );
+    } finally {
+      await harness.unmount();
+    }
+  }
+});
+
+test("new and unfinished OAuth accounts reset to Complete Profile", async () => {
+  for (const auth of [
+    {
+      session: { user: { id: session.user.id } },
+      requiresPhoneVerification: true,
+    },
+    {
+      session: {
+        user: {
+          ...session.user,
+          identities: [{ provider: "facebook" }],
+        },
+      },
+      requiresPhoneVerification: false,
+    },
+  ]) {
+    const rootState = {
+      key: "navigator:root",
+      routeKeySeq: 2,
+      routeNames: ["index", "(auth)/complete-profile"],
+      type: "stack",
+    };
+    const harness = await createHarness("useAuthEntry", {
+      auth,
+      containerState: { routes: [{ state: rootState }] },
+    });
+
+    try {
+      assert.equal(harness.current.destination, "/(auth)/complete-profile");
+      assert.deepEqual(harness.calls.navigation, [
+        [
+          "dispatch",
+          {
+            type: "RESET",
+            target: "navigator:root",
+            payload: {
+              ...rootState,
+              stale: false,
+              index: 0,
+              routes: [{ name: "(auth)/complete-profile" }],
+            },
+          },
+        ],
+      ]);
+      assert.deepEqual(harness.calls.otp, []);
+    } finally {
+      await harness.unmount();
+    }
+  }
+});
+
+test("OAuth callback parses provider failures in query and fragment without exposing raw details", () => {
+  const callback = createLoader({})("src/features/auth/socialOAuthCallback.ts");
+
+  assert.equal(
+    callback.getSocialOAuthCallbackCode("palenque://auth/callback?code=valid"),
+    "valid",
+  );
+  assert.throws(
+    () =>
+      callback.getSocialOAuthCallbackCode(
+        "palenque://auth/callback#error=access_denied&error_description=private-provider-detail",
+      ),
+    /cancelled or permission/,
+  );
+  assert.throws(
+    () =>
+      callback.getSocialOAuthCallbackCode(
+        "palenque://auth/callback?error_code=flow_state_expired&code=unused",
+      ),
+    /expired or was already used/,
+  );
+  assert.throws(
+    () => callback.getSocialOAuthCallbackCode("palenque://auth/callback"),
+    /incomplete/,
+  );
+  assert.match(
+    callback.getSocialOAuthFailureMessage("bad_code_verifier"),
+    /no longer matches this device/,
+  );
+});
+
+test("OAuth attempts share one browser launch and release the lock after cancellation or failure", async () => {
+  let releaseBrowser;
+  let launches = 0;
+  let authorizations = 0;
+  let fail = false;
+  const oauth = createLoader({
+    "react-native": { Platform: { OS: "android" } },
+    "expo-linking": {
+      createURL: (path, options) => `${options.scheme}://${path}`,
+    },
+    "expo-web-browser": {
+      openAuthSessionAsync: () => {
+        launches += 1;
+        return new Promise((resolve) => {
+          releaseBrowser = resolve;
+        });
+      },
+    },
+    "@/src/config/supabaseClient": {
+      supabase: {
+        auth: {
+          async signInWithOAuth() {
+            authorizations += 1;
+            if (fail) throw new Error("offline");
+            return {
+              data: {
+                url: "https://provider.test/?code_challenge_method=s256",
+              },
+              error: null,
+            };
+          },
+        },
+      },
+    },
+  })("src/features/auth/socialOAuth.ts");
+
+  const first = oauth.openSocialOAuth("google");
+  const duplicate = oauth.openSocialOAuth("facebook");
+  assert.equal(first, duplicate);
+  await Promise.resolve();
+  assert.equal(authorizations, 1);
+  assert.equal(launches, 1);
+  releaseBrowser({ type: "cancel" });
+  assert.equal(await first, false);
+  fail = true;
+  await assert.rejects(oauth.openSocialOAuth("google"), /offline/);
+  await assert.rejects(oauth.openSocialOAuth("facebook"), /offline/);
+  assert.equal(authorizations, 3);
+});
+
+test("callback hook clears a previous error when a fresh successful callback arrives", async () => {
+  let params = {};
+  let linkingUrl = "palenque://auth/callback#error=access_denied";
+  const exchanges = [];
+  let current;
+  let view;
+  const renderStates = [];
+  const callback = createLoader({
+    react: React,
+    "react-native": { Platform: { OS: "android" } },
+    "expo-router": { useLocalSearchParams: () => params },
+    "expo-linking": { useLinkingURL: () => linkingUrl },
+    "expo-web-browser": {},
+    "@/src/features/auth/socialOAuth": {
+      completeSocialOAuth: async (code) => {
+        exchanges.push(code);
+      },
+    },
+  })("src/features/auth/useSocialCallback.ts");
+
+  function Consumer() {
+    current = callback.useSocialCallback();
+    renderStates.push(current);
+    return null;
+  }
+
+  try {
+    await renderer.act(async () => {
+      view = renderer.create(React.createElement(Consumer));
+    });
+    assert.match(current.error, /cancelled or permission/);
+    assert.equal(current.complete, false);
+    params = { code: "fresh-code" };
+    linkingUrl = "palenque://auth/callback?code=fresh-code";
+    await renderer.act(async () => {
+      view.update(React.createElement(Consumer));
+    });
+    assert.equal(current.error, "");
+    assert.equal(current.complete, true);
+    assert.deepEqual(exchanges, ["fresh-code"]);
+    const previousRenderCount = renderStates.length;
+
+    params = { error: "access_denied" };
+    await renderer.act(async () => {
+      view.update(React.createElement(Consumer));
+    });
+    assert.equal(renderStates[previousRenderCount].complete, false);
+    assert.equal(current.complete, false);
+    assert.match(current.error, /cancelled or permission/);
+    assert.deepEqual(exchanges, ["fresh-code"]);
+  } finally {
+    await renderer.act(async () => view?.unmount());
+  }
+});
+
+test("a callback never replays a previous raw URL code when route params are missing or report failure", () => {
+  const callback = createLoader({})("src/features/auth/socialOAuthCallback.ts");
+  const previousUrl = "palenque://auth/callback?code=already-used";
+
+  assert.throws(
+    () => callback.getSocialOAuthRouteCode({}, previousUrl),
+    /incomplete/,
+  );
+  assert.throws(
+    () =>
+      callback.getSocialOAuthRouteCode({ error: "access_denied" }, previousUrl),
+    /cancelled or permission/,
+  );
+  assert.throws(
+    () =>
+      callback.getSocialOAuthCallbackCode(
+        "palenque://auth/callback?code=first&code=second",
+      ),
+    /incomplete/,
+  );
+  assert.throws(
+    () => callback.getSocialOAuthRouteCode({ code: ["first", "second"] }, null),
+    /incomplete/,
+  );
+  assert.doesNotMatch(
+    callback.getSocialOAuthFailureMessage("validation_failed"),
+    /expired/,
+  );
+  assert.throws(
+    () =>
+      callback.getSocialOAuthRouteCode(
+        { unrelated: "router-value" },
+        "palenque://auth/callback#error=access_denied",
+      ),
+    /cancelled or permission/,
+  );
 });

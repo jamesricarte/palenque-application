@@ -78,9 +78,9 @@ supabase start
 supabase migration up --local
 ```
 
-Run a native Expo build with `npx expo run:android` or `npx expo run:ios` from `mobile/` to register `palenque://auth/callback`. The callback is already allowed by local Supabase. The emulator can use `http://10.0.2.2:54321` for API calls while the provider callback uses the HTTPS tunnel.
+Run a native Expo build with `npx expo run:android` or `npx expo run:ios` from `mobile/` to register `palenque://auth/callback`. The app declares only the `palenque` custom scheme. Rebuild installed native apps after changing this setting; restarting Metro does not update their registered schemes. Start a fresh provider sign-in after a failed or expired attempt instead of reusing a browser callback link. The callback is already allowed by local Supabase. The emulator can use `http://10.0.2.2:54321` for API calls while the provider callback uses the HTTPS tunnel.
 
-Social registration pre-fills the provider email and any available names. It verifies a mobile number before saving the profile. Returning social users receive an SMS code at the verified number for that account. An existing mobile-only account with a phone number already in use continues to sign in by phone.
+Social registration pre-fills the provider email and collects first and last names manually. It verifies a mobile number before saving the profile. Returning social users with a verified mobile number sign in after Google or Facebook authorization. An existing mobile-only account with a phone number already in use continues to sign in by phone.
 
 For a hosted rollout, apply the migrations and enable the Custom Access Token hook `public.require_social_phone_verification` in the Supabase dashboard. Deploy the updated `vendor-products` and `admin-vendor-applications` Edge Functions. Enable Google and Facebook with the hosted callback URL and allow `palenque://auth/callback` in Auth redirect settings. Allow the exact web callback URL ending in `/auth/callback` if deploying the Expo web build.
 

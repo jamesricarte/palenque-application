@@ -1,25 +1,52 @@
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
+import {
+  getSocialOAuthCallbackCode,
+  getSocialOAuthFailureMessage,
+} from "@/src/features/auth/socialOAuthCallback";
 import { Platform } from "react-native";
 import { supabase } from "@/src/config/supabaseClient";
 import {
-  hasPendingPhoneRole,
+  hasExpectedSocialRole,
+  needsSocialPhoneVerification,
   type SocialProvider,
 } from "@/src/features/auth/socialAccount";
 
 const callbackPath = "auth/callback";
 
 let callbackExchange: { code: string; result: Promise<void> } | undefined;
+let returningSessionToken: string | undefined;
+let activeOAuthAttempt: Promise<boolean> | undefined;
+
+export function consumeReturningSocialSignIn(accessToken?: string) {
+  if (!accessToken || accessToken !== returningSessionToken) return false;
+
+  returningSessionToken = undefined;
+  return true;
+}
 
 export function completeSocialOAuth(code: string) {
   if (callbackExchange?.code === code) return callbackExchange.result;
 
   const result = (async () => {
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    returningSessionToken = undefined;
 
-    if (error || !hasPendingPhoneRole(data.session)) {
-      if (data.session) await supabase.auth.signOut({ scope: "local" });
-      throw new Error("Couldn't finish signing in. Try again.");
+    const {
+      data: { session },
+      error,
+    } = await supabase.auth.exchangeCodeForSession(code);
+
+    if (error || !session || !hasExpectedSocialRole(session)) {
+      if (session) await supabase.auth.signOut({ scope: "local" });
+      throw new Error(
+        error?.code
+          ? getSocialOAuthFailureMessage(error.code)
+          : "Couldn't finish signing in. Try again.",
+      );
+    }
+
+    if (!needsSocialPhoneVerification(session)) {
+      returningSessionToken = session.access_token;
     }
   })();
 
@@ -27,7 +54,22 @@ export function completeSocialOAuth(code: string) {
   return result;
 }
 
-export async function openSocialOAuth(provider: SocialProvider) {
+export function openSocialOAuth(provider: SocialProvider) {
+  if (activeOAuthAttempt) return activeOAuthAttempt;
+
+  const attempt = startSocialOAuth(provider);
+
+  activeOAuthAttempt = attempt;
+  void attempt
+    .finally(() => {
+      if (activeOAuthAttempt === attempt) activeOAuthAttempt = undefined;
+    })
+    .catch(() => {});
+
+  return attempt;
+}
+
+async function startSocialOAuth(provider: SocialProvider) {
   const redirectTo =
     Platform.OS === "web"
       ? Linking.createURL(callbackPath)
@@ -66,13 +108,6 @@ export async function openSocialOAuth(provider: SocialProvider) {
     throw new Error("Couldn't finish signing in. Try again.");
   }
 
-  const { queryParams } = Linking.parse(result.url);
-  const code = queryParams?.code;
-
-  if (typeof code !== "string" || !code) {
-    throw new Error("The provider couldn't complete sign-in. Try again.");
-  }
-
-  await completeSocialOAuth(code);
+  await completeSocialOAuth(getSocialOAuthCallbackCode(result.url));
   return true;
 }

@@ -28,7 +28,7 @@ export function useVerifyNumber() {
     phone?: string;
     callingCode?: string;
     intent?: "login" | "register";
-    social?: "login" | "register";
+    social?: string;
     resendAfter?: string;
   }>();
   const router = useRouter();
@@ -38,16 +38,13 @@ export function useVerifyNumber() {
   const snackbar = useSnackbar();
   const submitting = useRef(false);
   const didNavigate = useRef(false);
-  const didRequestInitialCode = useRef(false);
 
   const [code, setCodeValue] = useState("");
   const [verifiedAccount, setVerifiedAccount] = useState<string | null>(null);
-  const [request, setRequest] = useState<"verify" | "resend" | "cancel" | null>(
-    null,
-  );
+  const [request, setRequest] = useState<"verify" | "resend" | null>(null);
   const [error, setError] = useState("");
   const [resendAfter, setResendAfter] = useState(() => {
-    const deadline = params.social === "login" ? 0 : Number(params.resendAfter);
+    const deadline = Number(params.resendAfter);
 
     return Number.isFinite(deadline)
       ? Math.min(deadline, Date.now() + OTP_RESEND_DELAY)
@@ -56,20 +53,17 @@ export function useVerifyNumber() {
   const [now, setNow] = useState(Date.now);
 
   const isSocialRegistration = params.social === "register";
-  const isSocialLogin = params.social === "login";
-  const isSocial = isSocialRegistration || isSocialLogin;
   const isRegistration = isSocialRegistration || params.intent === "register";
   const isVerified = verifiedAccount !== null;
   const activeAccount = auth.session?.user.id;
-  const challengePhone = isSocialLogin
-    ? getVerifiedPhone(auth.session?.user)
-    : params.phone;
+  const challengePhone = params.phone;
   const isValidChallenge = Boolean(
     isE164Phone(challengePhone) &&
-    (isSocial
+    (isSocialRegistration
       ? activeAccount &&
         (auth.requiresPhoneVerification || isVerified || request === "verify")
-      : !auth.requiresPhoneVerification &&
+      : params.social === undefined &&
+        !auth.requiresPhoneVerification &&
         (params.intent === "login" || params.intent === "register")),
   );
   const profileComplete = hasCompleteProfile(auth.user);
@@ -82,12 +76,9 @@ export function useVerifyNumber() {
   const canVerify =
     !loading &&
     isValidChallenge &&
-    !(isSocialLogin && resendAfter === 0) &&
     (isVerified ? Boolean(profileError) : code.length === OTP_LENGTH);
   const resendTimeout = Math.max(0, Math.ceil((resendAfter - now) / 1000));
-  const canRequestCode = isSocialLogin && resendAfter === 0;
-  const callingCode =
-    params.callingCode ?? (challengePhone?.startsWith("+63") ? "+63" : null);
+  const callingCode = params.callingCode;
   const nationalNumber =
     callingCode && challengePhone?.startsWith(callingCode)
       ? challengePhone.slice(callingCode.length)
@@ -143,7 +134,7 @@ export function useVerifyNumber() {
       } else if (isSocialRegistration) {
         didNavigate.current = true;
         router.dismissTo("/(auth)/complete-profile");
-      } else if (resetAuthStack("(auth)/complete-profile")) {
+      } else if (resetAuthStack()) {
         didNavigate.current = true;
       }
     }, [
@@ -201,11 +192,11 @@ export function useVerifyNumber() {
       if (
         !data.session ||
         getVerifiedPhone(data.session.user) !== challengePhone ||
-        (isSocial &&
+        (isSocialRegistration &&
           (data.session.user.id !== activeAccount ||
             needsSocialPhoneVerification(data.session)))
       ) {
-        if (data.session && isSocial)
+        if (data.session && isSocialRegistration)
           await supabase.auth.signOut({ scope: "local" });
 
         throw new Error(
@@ -226,7 +217,7 @@ export function useVerifyNumber() {
     }
   }
 
-  const handleResend = useCallback(async () => {
+  async function handleResend() {
     if (
       !isValidChallenge ||
       !isE164Phone(challengePhone) ||
@@ -268,26 +259,7 @@ export function useVerifyNumber() {
       submitting.current = false;
       setRequest(null);
     }
-  }, [
-    activeAccount,
-    challengePhone,
-    isRegistration,
-    isSocialRegistration,
-    isValidChallenge,
-    isVerified,
-    navigation,
-    resendAfter,
-  ]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!canRequestCode || !isValidChallenge || didRequestInitialCode.current)
-        return;
-
-      didRequestInitialCode.current = true;
-      void handleResend();
-    }, [canRequestCode, handleResend, isValidChallenge]),
-  );
+  }
 
   function handleChangePhone() {
     if (submitting.current || isVerified) return;
@@ -301,28 +273,10 @@ export function useVerifyNumber() {
     );
   }
 
-  async function handleCancelSocial() {
-    if (!isSocialLogin || submitting.current) return;
-
-    submitting.current = true;
-    setRequest("cancel");
-
-    try {
-      await auth.logout();
-    } catch (failure: unknown) {
-      setError(getErrorMessage(failure, "Couldn't cancel sign-in. Try again."));
-    } finally {
-      submitting.current = false;
-      setRequest(null);
-    }
-  }
-
   return {
     phone,
     isRegistration,
-    isSocial,
-    canChangePhone: !isSocialLogin,
-    canRequestCode,
+    isSocialRegistration,
     isValidChallenge,
     isVerified,
     code,
@@ -335,6 +289,5 @@ export function useVerifyNumber() {
     handleVerify,
     handleResend,
     handleChangePhone,
-    handleCancelSocial,
   };
 }

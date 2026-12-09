@@ -8,6 +8,7 @@ import React, {
 import { supabase } from "@/src/config/supabaseClient";
 import { Session } from "@supabase/supabase-js";
 import { router } from "expo-router";
+import { getVerifiedPhone } from "@/src/features/auth/phoneAuth";
 import { needsSocialPhoneVerification } from "@/src/features/auth/socialAccount";
 
 type userType = {
@@ -67,13 +68,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const profileRequestVersion = useRef(0);
   const loggingOut = useRef(false);
   const requiresPhoneVerification = needsSocialPhoneVerification(session);
+  const canRefreshVerifiedSession = Boolean(
+    requiresPhoneVerification && getVerifiedPhone(session?.user),
+  );
 
   const fetchUserData = useCallback(async (nextSession: Session | null) => {
     if (!mounted.current) return null;
 
     if (
       !nextSession ||
-      needsSocialPhoneVerification(nextSession) ||
       loggingOut.current ||
       activeSession.current?.user.id !== nextSession.user.id
     ) {
@@ -82,6 +85,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const userId = nextSession.user.id;
     const requestVersion = ++profileRequestVersion.current;
+
+    if (needsSocialPhoneVerification(nextSession)) {
+      if (!getVerifiedPhone(nextSession.user)) {
+        throw new Error("Verify your mobile number to continue.");
+      }
+
+      try {
+        const { data, error } = await supabase.auth.refreshSession();
+
+        if (error) throw error;
+
+        if (
+          data.session?.user.id !== userId ||
+          needsSocialPhoneVerification(data.session)
+        ) {
+          throw new Error("Couldn't restore your account session.");
+        }
+
+        return null;
+      } catch (error) {
+        if (
+          mounted.current &&
+          requestVersion === profileRequestVersion.current &&
+          !loggingOut.current
+        ) {
+          setProfileError("Couldn't restore your account session. Try again.");
+        }
+
+        throw error;
+      }
+    }
+
     const { data, error } = await supabase
       .from("users")
       .select()
@@ -185,7 +220,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const nextSession = activeSession.current;
 
-    if (!nextSession || requiresPhoneVerification) {
+    if (
+      !nextSession ||
+      (requiresPhoneVerification && !canRefreshVerifiedSession)
+    ) {
       setIsLoading(false);
       return;
     }
@@ -200,7 +238,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (
           current &&
           mounted.current &&
-          activeSession.current?.user.id === nextSession.user.id
+          activeSession.current?.user.id === nextSession.user.id &&
+          needsSocialPhoneVerification(activeSession.current) ===
+            requiresPhoneVerification
         ) {
           setIsLoading(false);
         }
@@ -213,6 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     sessionUserId,
     sessionResolved,
     requiresPhoneVerification,
+    canRefreshVerifiedSession,
     fetchUserData,
   ]);
 
