@@ -24,12 +24,16 @@ export function buildPhoneNumber(value: string, callingCode: string) {
   return isE164Phone(phone) && phone.startsWith(callingCode) ? phone : null;
 }
 
-export function getVerifiedPhone(user: User | undefined) {
-  if (!user?.phone_confirmed_at || !user.phone) return null;
+export function getAccountPhone(user: User | undefined) {
+  if (!user?.phone) return null;
 
   const phone = user.phone.startsWith("+") ? user.phone : "+" + user.phone;
 
   return isE164Phone(phone) ? phone : null;
+}
+
+export function getVerifiedPhone(user: User | undefined) {
+  return user?.phone_confirmed_at ? getAccountPhone(user) : null;
 }
 
 export function hasCompleteProfile(
@@ -56,4 +60,36 @@ export async function requestPhoneOtp(phone: string, intent: PhoneAuthIntent) {
   }
 
   throw error;
+}
+
+export async function requestSocialRegistrationOtp(
+  phone: string,
+  accountId: string,
+) {
+  const { data, error: sessionError } = await supabase.auth.getSession();
+
+  if (
+    sessionError ||
+    data.session?.user.id !== accountId ||
+    getVerifiedPhone(data.session.user)
+  ) {
+    throw new Error(
+      "Your account changed. Sign in again to verify your number.",
+    );
+  }
+
+  if (getAccountPhone(data.session.user) === phone) {
+    await requestPhoneOtp(phone, "login");
+    return;
+  }
+
+  const { error } = await supabase.auth.updateUser({ phone });
+
+  if (["phone_exists", "user_already_exists"].includes(error?.code ?? "")) {
+    throw new Error(
+      "This number already has an account. Sign in with your mobile number.",
+    );
+  }
+
+  if (error) throw error;
 }

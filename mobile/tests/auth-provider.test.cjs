@@ -36,6 +36,7 @@ const makeProfile = (userId = "consumer-one", firstName = "Maria") => ({
 
 async function createHarness(options = {}) {
   const requests = [];
+  const sessionRefreshes = [];
   const logs = [];
   const navigation = [];
   const signOutResponse = deferred();
@@ -56,6 +57,12 @@ async function createHarness(options = {}) {
   const supabase = {
     auth: {
       getSession: () => sessionResponse,
+      refreshSession() {
+        const response = deferred();
+        sessionRefreshes.push(response);
+
+        return response.promise;
+      },
       onAuthStateChange(listener) {
         authListener = listener;
 
@@ -130,6 +137,18 @@ async function createHarness(options = {}) {
       require(moduleName) {
         if (moduleName === "react") return React;
         if (moduleName === "@/src/config/supabaseClient") return { supabase };
+        if (moduleName === "@/src/features/auth/phoneAuth") {
+          return {
+            getVerifiedPhone: (user) =>
+              user?.phone_confirmed_at ? user.phone : null,
+          };
+        }
+        if (moduleName === "@/src/features/auth/socialAccount") {
+          return {
+            needsSocialPhoneVerification: (session) =>
+              session?.access_token === "pending-phone",
+          };
+        }
         if (moduleName === "expo-router") {
           return {
             router: {
@@ -163,6 +182,7 @@ async function createHarness(options = {}) {
 
   return {
     requests,
+    sessionRefreshes,
     logs,
     navigation,
     get signOutCalls() {
@@ -195,6 +215,13 @@ async function createHarness(options = {}) {
     async resolveRequest(index, data, error = null) {
       await renderer.act(async () => {
         requests[index].response.resolve({ data, error });
+      });
+    },
+    async resolveSessionRefresh(index, session, error = null) {
+      await renderer.act(async () => {
+        if (!error) authListener("TOKEN_REFRESHED", session);
+
+        sessionRefreshes[index].resolve({ data: { session }, error });
       });
     },
     async beginRefresh(nextSession = current.session) {
@@ -382,6 +409,85 @@ test("same-account token changes update the session without refetching or resett
     assert.equal(harness.requests.length, 1);
     assert.equal(harness.current.session.access_token, "refreshed-token");
     assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("OAuth signup waits for phone verification before hydrating the same account", async () => {
+  const harness = await createHarness({
+    session: { ...makeSession(), access_token: "pending-phone" },
+  });
+
+  try {
+    assert.equal(harness.current.requiresPhoneVerification, true);
+    assert.equal(harness.current.isLoading, false);
+    assert.equal(harness.requests.length, 0);
+    assert.equal(harness.sessionRefreshes.length, 0);
+
+    await harness.emitSession(makeSession());
+    assert.equal(harness.current.requiresPhoneVerification, false);
+    assert.equal(harness.current.isLoading, true);
+    assert.equal(harness.requests.length, 1);
+
+    await harness.resolveRequest(0, makeProfile());
+    assert.equal(harness.current.user.first_name, "Maria");
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a returning OAuth session cached under the old gate refreshes before hydrating the profile", async () => {
+  const returningSession = makeSession();
+  returningSession.user.phone = "639123456789";
+  returningSession.user.phone_confirmed_at = "2026-12-07T12:30:00Z";
+  const harness = await createHarness({
+    session: { ...returningSession, access_token: "pending-phone" },
+  });
+
+  try {
+    assert.equal(harness.current.isLoading, true);
+    assert.equal(harness.requests.length, 0);
+    assert.equal(harness.sessionRefreshes.length, 1);
+
+    await harness.resolveSessionRefresh(0, returningSession);
+
+    assert.equal(harness.current.requiresPhoneVerification, false);
+    assert.equal(harness.current.isLoading, true);
+    assert.equal(harness.requests.length, 1);
+
+    await harness.resolveRequest(0, makeProfile());
+
+    assert.equal(harness.current.user.first_name, "Maria");
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a failed legacy session refresh can be retried without starting phone enrollment", async () => {
+  const returningSession = makeSession();
+  returningSession.user.phone = "639123456789";
+  returningSession.user.phone_confirmed_at = "2026-12-07T12:30:00Z";
+  const harness = await createHarness({
+    session: { ...returningSession, access_token: "pending-phone" },
+  });
+
+  try {
+    await harness.resolveSessionRefresh(0, null, { message: "Offline" });
+
+    assert.match(harness.current.profileError, /restore your account session/);
+    assert.equal(harness.current.isLoading, false);
+    assert.equal(harness.requests.length, 0);
+
+    const retry = await harness.beginRefresh();
+
+    await harness.resolveSessionRefresh(1, returningSession);
+    await harness.resolveRequest(0, makeProfile());
+
+    assert.equal((await retry.result).fulfilled, true);
+    assert.equal(harness.current.profileError, "");
     assert.equal(harness.current.isLoading, false);
   } finally {
     await harness.unmount();

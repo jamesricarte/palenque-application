@@ -7,6 +7,8 @@ import {
   type PhoneAuthIntent,
 } from "@/src/features/auth/phoneAuth";
 import { usePhoneCountries } from "@/src/features/auth/usePhoneCountries";
+import type { SocialProvider } from "@/src/features/auth/socialAccount";
+import { openSocialOAuth } from "@/src/features/auth/socialOAuth";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 export function usePhoneOtpRequest(intent: PhoneAuthIntent) {
@@ -17,11 +19,16 @@ export function usePhoneOtpRequest(intent: PhoneAuthIntent) {
 
   const [phone, setPhoneValue] = useState("");
   const [loading, setLoading] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<SocialProvider | null>(
+    null,
+  );
   const [error, setError] = useState("");
 
   const countryCallingCode = countrySelection.country?.callingCode ?? "";
   const fullPhone = buildPhoneNumber(phone, countryCallingCode);
-  const canSubmit = Boolean(fullPhone && countryCallingCode && !loading);
+  const canSubmit = Boolean(
+    fullPhone && countryCallingCode && !loading && !socialLoading,
+  );
 
   function setPhone(value: string) {
     setPhoneValue(value);
@@ -63,6 +70,27 @@ export function usePhoneOtpRequest(intent: PhoneAuthIntent) {
     }
   }
 
+  async function handleSocial(provider: SocialProvider) {
+    if (submitting.current) return;
+
+    submitting.current = true;
+    setSocialLoading(provider);
+    setError("");
+
+    try {
+      if ((await openSocialOAuth(provider)) && navigation.isFocused()) {
+        router.replace("/");
+      }
+    } catch (failure: unknown) {
+      if (navigation.isFocused()) {
+        setError(getErrorMessage(failure, "Couldn't sign in. Try again."));
+      }
+    } finally {
+      submitting.current = false;
+      setSocialLoading(null);
+    }
+  }
+
   return {
     ...countrySelection,
     phone,
@@ -70,8 +98,10 @@ export function usePhoneOtpRequest(intent: PhoneAuthIntent) {
     countryCallingCode,
     setCountryId,
     loading,
+    socialLoading,
     canSubmit,
     error,
     handleSubmit,
+    handleSocial,
   };
 }

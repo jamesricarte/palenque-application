@@ -7,6 +7,7 @@ import {
 } from "./validation.ts";
 import { signCleanupToken, verifyCleanupToken } from "./cleanupToken.ts";
 import { createProduct } from "./createProduct.ts";
+import { hasAuthenticatedRole } from "../_shared/sessionClaims.ts";
 
 const responseHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -121,7 +122,11 @@ export const createVendorProductsHandler = (
 
       const authResult = await admin.auth.getUser(bearerToken);
 
-      if (authResult.error || !authResult.data?.user)
+      if (
+        authResult.error ||
+        !authResult.data?.user ||
+        !hasAuthenticatedRole(bearerToken)
+      )
         throw new ProductRequestError(
           401,
           "Please sign in again to manage your products.",

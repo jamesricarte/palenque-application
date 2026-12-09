@@ -37,18 +37,23 @@ export default function LoginScreen() {
           loadingCountries={login.isLoadingCountries}
           countryError={login.countryError}
           onRetryCountries={login.retryCountries}
-          disabled={login.loading}
+          disabled={login.loading || Boolean(login.socialLoading)}
         />
         <AuthError message={login.error} />
         <AuthAction
           label="Login"
           onPress={login.handleSubmit}
-          disabled={!login.canSubmit}
+          disabled={!login.canSubmit || Boolean(login.socialLoading)}
           loading={login.loading}
         />
       </View>
 
-      <SocialAuthOptions prompt="Or log in with" />
+      <SocialAuthOptions
+        prompt="Or log in with"
+        disabled={login.loading}
+        loading={login.socialLoading}
+        onContinue={login.handleSocial}
+      />
     </AuthEntryLayout>
   );
 }

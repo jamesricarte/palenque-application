@@ -9,6 +9,7 @@ import { useVerifyNumber } from "@/src/features/auth/useVerifyNumber";
 
 export default function VerifyNumberScreen() {
   const verifyNumber = useVerifyNumber();
+  const registrationStep = verifyNumber.isSocialRegistration ? 2 : 1;
   const canResend = !verifyNumber.loading && verifyNumber.resendTimeout === 0;
   const resendMinutes = String(
     Math.floor(verifyNumber.resendTimeout / 60),
@@ -22,7 +23,8 @@ export default function VerifyNumberScreen() {
 
   return (
     <AuthStepLayout
-      step={verifyNumber.isRegistration ? 1 : undefined}
+      step={verifyNumber.isRegistration ? registrationStep : undefined}
+      totalSteps={verifyNumber.isSocialRegistration ? 3 : 2}
       footer={
         <>
           <AuthAction

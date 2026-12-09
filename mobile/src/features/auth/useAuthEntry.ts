@@ -1,24 +1,61 @@
-import { useState } from "react";
-import type { Href } from "expo-router";
+import { useCallback, useLayoutEffect, useState } from "react";
+import { useFocusEffect, type Href } from "expo-router";
 import {
   CONSUMER_HOME_ROUTE,
   getVerifiedPhone,
   hasCompleteProfile,
 } from "@/src/features/auth/phoneAuth";
+import { hasSocialIdentity } from "@/src/features/auth/socialAccount";
+import { consumeReturningSocialSignIn } from "@/src/features/auth/socialOAuth";
+import { useResetAuthStack } from "@/src/features/auth/useResetAuthStack";
 import { useAuth } from "@/src/hooks/useAuth";
+import { useSnackbar } from "@/src/hooks/useSnackbar";
 
 export function useAuthEntry() {
   const auth = useAuth();
+  const resetAuthStack = useResetAuthStack();
+  const snackbar = useSnackbar();
 
   const [retrying, setRetrying] = useState(false);
 
   const needsProfile = Boolean(auth.session && !hasCompleteProfile(auth.user));
   const profileError = needsProfile ? auth.profileError : "";
+  const verifiedPhone = getVerifiedPhone(auth.session?.user);
+  const accessToken = auth.session?.access_token;
+  const requiresPhoneEnrollment =
+    auth.requiresPhoneVerification && !verifiedPhone;
+  const resetToCompleteProfile = Boolean(
+    needsProfile &&
+    !profileError &&
+    (requiresPhoneEnrollment ||
+      (verifiedPhone && hasSocialIdentity(auth.session?.user))),
+  );
   const destination: Href = !needsProfile
     ? CONSUMER_HOME_ROUTE
-    : getVerifiedPhone(auth.session?.user)
+    : verifiedPhone || requiresPhoneEnrollment
       ? "/(auth)/complete-profile"
       : "/(auth)/login";
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!auth.isLoading && resetToCompleteProfile) resetAuthStack();
+    }, [auth.isLoading, resetAuthStack, resetToCompleteProfile]),
+  );
+
+  useLayoutEffect(() => {
+    if (
+      auth.isLoading ||
+      profileError ||
+      !consumeReturningSocialSignIn(accessToken)
+    )
+      return;
+
+    if (!needsProfile) {
+      snackbar.showSnackbarOnConsumerEntry(
+        "You’re logged in! Let’s find something fresh.",
+      );
+    }
+  }, [accessToken, auth.isLoading, needsProfile, profileError, snackbar]);
 
   async function retry() {
     if (retrying) return;
@@ -32,7 +69,7 @@ export function useAuthEntry() {
   return {
     destination,
     profileError,
-    loading: retrying || auth.isLoading,
+    loading: retrying || auth.isLoading || resetToCompleteProfile,
     retry,
     logout: auth.logout,
   };

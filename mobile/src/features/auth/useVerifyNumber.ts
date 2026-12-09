@@ -8,13 +8,17 @@ import {
 import { supabase } from "@/src/config/supabaseClient";
 import {
   CONSUMER_HOME_ROUTE,
+  getAccountPhone,
   getVerifiedPhone,
   hasCompleteProfile,
   isE164Phone,
   OTP_LENGTH,
   OTP_RESEND_DELAY,
   requestPhoneOtp,
+  requestSocialRegistrationOtp,
 } from "@/src/features/auth/phoneAuth";
+import { needsSocialPhoneVerification } from "@/src/features/auth/socialAccount";
+import { useResetAuthStack } from "@/src/features/auth/useResetAuthStack";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { useAuth } from "@/src/hooks/useAuth";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
@@ -24,10 +28,12 @@ export function useVerifyNumber() {
     phone?: string;
     callingCode?: string;
     intent?: "login" | "register";
+    social?: string;
     resendAfter?: string;
   }>();
   const router = useRouter();
   const navigation = useNavigation();
+  const resetAuthStack = useResetAuthStack();
   const auth = useAuth();
   const snackbar = useSnackbar();
   const submitting = useRef(false);
@@ -46,17 +52,26 @@ export function useVerifyNumber() {
   });
   const [now, setNow] = useState(Date.now);
 
-  const isValidChallenge = Boolean(
-    isE164Phone(params.phone) &&
-    (params.intent === "login" || params.intent === "register"),
-  );
-  const isRegistration = params.intent === "register";
+  const isSocialRegistration = params.social === "register";
+  const isRegistration = isSocialRegistration || params.intent === "register";
   const isVerified = verifiedAccount !== null;
   const activeAccount = auth.session?.user.id;
+  const challengePhone = params.phone;
+  const isValidChallenge = Boolean(
+    isE164Phone(challengePhone) &&
+    (isSocialRegistration
+      ? activeAccount &&
+        (auth.requiresPhoneVerification || isVerified || request === "verify")
+      : params.social === undefined &&
+        !auth.requiresPhoneVerification &&
+        (params.intent === "login" || params.intent === "register")),
+  );
   const profileComplete = hasCompleteProfile(auth.user);
   const profileError = isVerified ? auth.profileError : "";
   const loading = Boolean(
-    request || (isVerified && (!activeAccount || auth.isLoading)),
+    request ||
+    (isVerified &&
+      (!activeAccount || auth.isLoading || auth.requiresPhoneVerification)),
   );
   const canVerify =
     !loading &&
@@ -65,14 +80,14 @@ export function useVerifyNumber() {
   const resendTimeout = Math.max(0, Math.ceil((resendAfter - now) / 1000));
   const callingCode = params.callingCode;
   const nationalNumber =
-    callingCode && params.phone?.startsWith(callingCode)
-      ? params.phone.slice(callingCode.length)
+    callingCode && challengePhone?.startsWith(callingCode)
+      ? challengePhone.slice(callingCode.length)
       : null;
   const phone =
     nationalNumber && /^\+[1-9]\d{0,2}$/.test(callingCode ?? "")
       ? `${callingCode} ${nationalNumber[0]}XX XXX ${nationalNumber.slice(-4)}`
-      : params.phone
-        ? `••• ${params.phone.slice(-4)}`
+      : challengePhone
+        ? `••• ${challengePhone.slice(-4)}`
         : "";
 
   useEffect(() => {
@@ -100,6 +115,7 @@ export function useVerifyNumber() {
         !verifiedAccount ||
         verifiedAccount !== activeAccount ||
         auth.isLoading ||
+        auth.requiresPhoneVerification ||
         profileError ||
         didNavigate.current
       ) {
@@ -115,36 +131,23 @@ export function useVerifyNumber() {
         }
         if (router.canDismiss()) router.dismissAll();
         router.replace(CONSUMER_HOME_ROUTE);
-      } else {
-        const rootState = navigation.getState();
-
-        if (!rootState) return;
-
+      } else if (isSocialRegistration) {
         didNavigate.current = true;
-
-        navigation.dispatch({
-          type: "RESET",
-          target: rootState.key,
-          payload: {
-            key: rootState.key,
-            routeKeySeq: rootState.routeKeySeq,
-            routeNames: rootState.routeNames,
-            type: rootState.type,
-            stale: false,
-            index: 0,
-            routes: [{ name: "(auth)/complete-profile" }],
-          },
-        });
+        router.dismissTo("/(auth)/complete-profile");
+      } else if (resetAuthStack()) {
+        didNavigate.current = true;
       }
     }, [
       activeAccount,
+      isSocialRegistration,
       isRegistration,
       snackbar,
       auth.isLoading,
+      auth.requiresPhoneVerification,
       profileComplete,
       profileError,
       router,
-      navigation,
+      resetAuthStack,
       verifiedAccount,
     ]),
   );
@@ -155,7 +158,8 @@ export function useVerifyNumber() {
   }
 
   async function handleVerify() {
-    if (!canVerify || !isE164Phone(params.phone) || submitting.current) return;
+    if (!canVerify || !isE164Phone(challengePhone) || submitting.current)
+      return;
 
     submitting.current = true;
     setRequest("verify");
@@ -168,9 +172,13 @@ export function useVerifyNumber() {
       }
 
       const { data, error } = await supabase.auth.verifyOtp({
-        phone: params.phone,
+        phone: challengePhone,
         token: code,
-        type: "sms",
+        type:
+          isSocialRegistration &&
+          getAccountPhone(auth.session?.user) !== challengePhone
+            ? "phone_change"
+            : "sms",
       });
 
       if (error?.code === "otp_expired") {
@@ -183,8 +191,14 @@ export function useVerifyNumber() {
 
       if (
         !data.session ||
-        getVerifiedPhone(data.session.user) !== params.phone
+        getVerifiedPhone(data.session.user) !== challengePhone ||
+        (isSocialRegistration &&
+          (data.session.user.id !== activeAccount ||
+            needsSocialPhoneVerification(data.session)))
       ) {
+        if (data.session && isSocialRegistration)
+          await supabase.auth.signOut({ scope: "local" });
+
         throw new Error(
           "Couldn't verify this mobile number. Please try again.",
         );
@@ -206,7 +220,7 @@ export function useVerifyNumber() {
   async function handleResend() {
     if (
       !isValidChallenge ||
-      !isE164Phone(params.phone) ||
+      !isE164Phone(challengePhone) ||
       isVerified ||
       Date.now() < resendAfter ||
       submitting.current
@@ -219,17 +233,21 @@ export function useVerifyNumber() {
     setError("");
 
     try {
-      await requestPhoneOtp(
-        params.phone,
-        isRegistration ? "register" : "login",
-      );
-
-      if (!navigation.isFocused()) return;
+      if (isSocialRegistration && activeAccount) {
+        await requestSocialRegistrationOtp(challengePhone, activeAccount);
+      } else {
+        await requestPhoneOtp(
+          challengePhone,
+          isRegistration ? "register" : "login",
+        );
+      }
 
       const timestamp = Date.now();
+      const deadline = timestamp + OTP_RESEND_DELAY;
 
+      if (!navigation.isFocused()) return;
       setNow(timestamp);
-      setResendAfter(timestamp + OTP_RESEND_DELAY);
+      setResendAfter(deadline);
       setCodeValue("");
     } catch (error: unknown) {
       if (navigation.isFocused()) {
@@ -246,12 +264,19 @@ export function useVerifyNumber() {
   function handleChangePhone() {
     if (submitting.current || isVerified) return;
 
-    router.dismissTo(isRegistration ? "/(auth)/register" : "/(auth)/login");
+    router.dismissTo(
+      isSocialRegistration
+        ? "/(auth)/complete-profile"
+        : isRegistration
+          ? "/(auth)/register"
+          : "/(auth)/login",
+    );
   }
 
   return {
     phone,
     isRegistration,
+    isSocialRegistration,
     isValidChallenge,
     isVerified,
     code,
