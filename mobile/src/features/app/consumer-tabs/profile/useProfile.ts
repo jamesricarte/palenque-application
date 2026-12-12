@@ -93,7 +93,7 @@ export const useProfile = () => {
   };
 
   const onPressMyAddress = () => {
-    // Navigate to address screen later
+    if (!loggingOut.current) router.push("/(app)/addresses");
   };
 
   const onPressBecomeVendor = () => {

@@ -1,419 +1,275 @@
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Keyboard } from "react-native";
+
 import { supabase } from "@/src/config/supabaseClient";
+import { addCartItem } from "@/src/features/app/ordering/api";
+import {
+  getBaseWeightGrams,
+  getPortionPrice,
+  roundMoney,
+} from "@/src/features/app/ordering/pricing";
+import type {
+  PortionChoice,
+  ProductDetailsRow,
+} from "@/src/features/app/products/types";
 import { useAuth } from "@/src/hooks/useAuth";
+import { useCartCount } from "@/src/hooks/useCartCount";
+import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { getInitials } from "@/src/utils/getInitials";
-import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert } from "react-native";
 
-type ProductDetails = {
-    id: string;
-    name: string;
-    category: string;
-    price: string;
-    priceValue: number;
-    stock: number;
-    unit: string;
-    image: string;
-    vendorId: string | null;
-    vendorName: string;
-    vendorImage: string | null;
-    vendorInitials: string;
-};
+const maximumQuantity = 2147483647;
 
-type ModalAction = "cart" | "buy" | null;
+export const useProductDetails = () => {
+  const params = useLocalSearchParams<{ productId: string }>();
+  const auth = useAuth();
+  const cart = useCartCount();
+  const snackbar = useSnackbar();
+  const productId = Number(params.productId);
+  const mutationLock = useRef(false);
+  const initializedProductId = useRef<number | null>(null);
+  const requestedProductId = useRef<number | null>(null);
 
-export const useProductDetails = (fetchCartCount: () => void) => {
-    const { productId } = useLocalSearchParams<{ productId: string }>();
-    const { session } = useAuth();
+  const [product, setProduct] = useState<ProductDetailsRow | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  const [portionChoice, setPortionChoice] = useState<PortionChoice>(500);
+  const [customGrams, setCustomGrams] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [isAdding, setIsAdding] = useState(false);
+  const [addError, setAddError] = useState("");
 
-    const [product, setProduct] = useState<ProductDetails | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [quantity, setQuantity] = useState(1);
-    const [isQuantityModalVisible, setIsQuantityModalVisible] = useState(false);
-    const [modalAction, setModalAction] = useState<ModalAction>(null);
-    const [isConfirming, setIsConfirming] = useState<boolean>(false);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
 
-    const handleBack = useCallback(() => {
-        router.back();
-    }, []);
+      const fetchProduct = async () => {
+        setLoadError(false);
 
-    const fetchProductDetails = useCallback(async () => {
+        if (!Object.is(requestedProductId.current, productId)) {
+          requestedProductId.current = productId;
+          setProduct(null);
+          setIsLoading(true);
+          setAddError("");
+          setQuantity(1);
+        }
+
         try {
-            setLoading(true);
-
-            if (!productId) throw new Error("Product id is required.");
-
-            const { data: productData, error: productError } = await supabase
-                .from("products")
-                .select("*, categories(name), units(name)")
-                .eq("id", productId)
-                .eq("status", "active")
-                .maybeSingle();
-
-            if (productError) throw new Error(productError.message);
-
-            if (!productData) throw new Error("Product does not exist.");
-
-            const { data: vendorData, error: vendorError } = await supabase
-                .from("vendors")
-                .select("id, user_id")
-                .eq("id", productData.vendor_id)
-                .maybeSingle();
-
-            if (vendorError) throw new Error(vendorError.message);
-
-            let vendorInfo: {
-                id: string | null;
-                firstName: string;
-                lastName: string;
-                vendorImagePath: string | null;
-            } = {
-                id: vendorData?.id || null,
-                firstName: "Unknown",
-                lastName: "Vendor",
-                vendorImagePath: null,
-            };
-
-            if (vendorData?.user_id) {
-                const { data: userData, error: userError } = await supabase
-                    .from("users")
-                    .select("first_name, last_name, profile_image_path")
-                    .eq("user_id", vendorData.user_id)
-                    .maybeSingle();
-
-                if (userError) throw new Error(userError.message);
-
-                if (userData?.first_name || userData?.last_name) {
-                    vendorInfo = {
-                        id: vendorData.id || null,
-                        firstName: userData.first_name,
-                        lastName: userData.last_name,
-                        vendorImagePath: userData.profile_image_path,
-                    };
-                }
-            }
-
-            const { data: imageData } = supabase.storage
-                .from("products")
-                .getPublicUrl(productData.image_path);
-
-            const vendorImage = vendorInfo.vendorImagePath
-                ? supabase
-                    .storage
-                    .from("users")
-                    .getPublicUrl(vendorInfo.vendorImagePath).data.publicUrl
-                : null;
-
-            setProduct({
-                id: String(productData.id),
-                name: productData.name,
-                category: productData.categories?.name ?? "Others",
-                price: `₱ ${productData.price}/${productData.units?.name ?? "unit"}`,
-                priceValue: Number(productData.price),
-                stock: Number(productData.stock ?? 0),
-                unit: productData.units?.name ?? "unit",
-                image: imageData.publicUrl,
-                vendorId: vendorInfo.id,
-                vendorName: `${vendorInfo.firstName} ${vendorInfo.lastName}`,
-                vendorImage,
-                vendorInitials: getInitials(
-                    vendorInfo.firstName,
-                    vendorInfo.lastName,
-                ),
-            });
-        } catch (error) {
-            console.error("Error fetching product details:", error);
+          if (!Number.isSafeInteger(productId) || productId < 1) {
             setProduct(null);
-        } finally {
-            setLoading(false);
-        }
-    }, [productId]);
+            return;
+          }
 
-    useEffect(() => {
-        fetchProductDetails();
-    }, [fetchProductDetails]);
+          const result = await supabase
+            .from("products")
+            .select(
+              `
+              id, name, description, price, stock, allows_portions, image_path,
+              units(name),
+              vendors(id, description, vendor_status, markets(name), users(first_name, last_name, profile_image_path))
+            `,
+            )
+            .eq("id", productId)
+            .eq("status", "active")
+            .maybeSingle()
+            .overrideTypes<ProductDetailsRow, { merge: false }>();
 
-    const openQuantityModal = useCallback(
-        (action: Exclude<ModalAction, null>) => {
-            if (!session) {
-                Alert.alert(
-                    "Login Required",
-                    action === "buy"
-                        ? "Please log in to continue with your purchase."
-                        : "Please log in to add items to your cart and continue shopping.",
-                    [
-                        { text: "Cancel", style: "cancel" },
-                        {
-                            text: "Login",
-                            onPress: () => {
-                                router.push("/(auth)/login");
-                            },
-                        },
-                    ],
-                );
-                return;
-            }
+          if (!active) return;
+          if (result.error) throw result.error;
 
-            setModalAction(action);
-            setQuantity(1);
-            setIsQuantityModalVisible(true);
-        },
-        [session],
-    );
+          const nextProduct = result.data;
 
-    const closeQuantityModal = useCallback(() => {
-        setIsQuantityModalVisible(false);
-        setModalAction(null);
-    }, []);
-
-    const increaseQuantity = useCallback(() => {
-        setQuantity((prev) => prev + 1);
-    }, []);
-
-    const decreaseQuantity = useCallback(() => {
-        setQuantity((prev) => {
-            if (prev <= 1) return 1;
-
-            return prev - 1;
-        });
-    }, []);
-
-    const subtotal = useMemo(() => {
-        const priceValue = product?.priceValue ?? 0;
-
-        return `₱ ${(priceValue * quantity).toFixed(2)}`;
-    }, [product, quantity]);
-
-    const getCurrentProductStock = useCallback(async () => {
-        if (!product) throw new Error("Product details are required.");
-
-        const { data: currentProduct, error: currentProductError } =
-            await supabase
-                .from("products")
-                .select("stock")
-                .eq("id", Number(product.id))
-                .eq("status", "active")
-                .maybeSingle();
-
-        if (currentProductError) {
-            throw new Error(currentProductError.message);
-        }
-
-        if (!currentProduct) {
-            throw new Error("Product does not exist.");
-        }
-
-        return Number(currentProduct.stock ?? 0);
-    }, [product]);
-
-    const handleAddToCart = useCallback(async () => {
-        const userId = session?.user.id;
-
-        try {
-            setIsConfirming(true);
-
-            if (!product) throw new Error("Product details are required.");
-
-            if (!userId) {
-                throw new Error("You must be logged in to add to cart.");
-            }
-
-            const { data: existingCart, error: existingCartError } =
-                await supabase
-                    .from("carts")
-                    .select("id")
-                    .eq("user_id", userId)
-                    .maybeSingle();
-
-            if (existingCartError) throw new Error(existingCartError.message);
-
-            let cartId = existingCart?.id;
-
-            if (!cartId) {
-                const { data: newCart, error: createCartError } = await supabase
-                    .from("carts")
-                    .insert({
-                        user_id: userId,
-                    })
-                    .select("id")
-                    .maybeSingle();
-
-                if (createCartError) throw new Error(createCartError.message);
-
-                if (!newCart) throw new Error("Failed to create cart.");
-
-                cartId = newCart.id;
-            }
-
-            const { data: existingCartItem, error: existingCartItemError } =
-                await supabase
-                    .from("cart_items")
-                    .select("id, quantity")
-                    .eq("cart_id", cartId)
-                    .eq("product_id", Number(product.id))
-                    .maybeSingle();
-
-            if (existingCartItemError) {
-                throw new Error(existingCartItemError.message);
-            }
-
-            const currentStock = await getCurrentProductStock();
-            const existingQuantity = Number(existingCartItem?.quantity ?? 0);
-            const nextQuantity = existingQuantity + quantity;
-
-            if (nextQuantity > currentStock) {
-                Alert.alert(
-                    "Insufficient Stock",
-                    existingQuantity > 0
-                        ? `Only ${currentStock} item(s) are available. You already have ${existingQuantity} in your cart.`
-                        : `Only ${currentStock} item(s) are available right now.`,
-                );
-                return;
-            }
-
-            if (existingCartItem) {
-                const { error: updateCartItemError } = await supabase
-                    .from("cart_items")
-                    .update({
-                        quantity: nextQuantity,
-                        unit_price: product.priceValue,
-                    })
-                    .eq("id", existingCartItem.id);
-
-                if (updateCartItemError) {
-                    throw new Error(updateCartItemError.message);
-                }
-            } else {
-                const { error: insertCartItemError } = await supabase
-                    .from("cart_items")
-                    .insert({
-                        cart_id: cartId,
-                        product_id: Number(product.id),
-                        quantity,
-                        unit_price: product.priceValue,
-                    });
-
-                if (insertCartItemError) {
-                    throw new Error(insertCartItemError.message);
-                }
-            }
-
-            fetchCartCount();
-            closeQuantityModal();
-            Alert.alert("Success", "Product added to cart.");
-        } catch (error) {
-            console.error("Error adding product to cart:", error);
-            Alert.alert("Error", "Failed to add product to cart.");
-        } finally {
-            setIsConfirming(false);
-        }
-    }, [
-        closeQuantityModal,
-        getCurrentProductStock,
-        product,
-        quantity,
-        session?.user.id,
-    ]);
-
-    const handleConfirmQuantityAction = useCallback(async () => {
-        if (!session) {
-            closeQuantityModal();
-            Alert.alert(
-                "Login Required",
-                modalAction === "buy"
-                    ? "You should be logged in to be able to buy this product now."
-                    : "You should be logged in to be able to add this product to your cart.",
-                [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                        text: "Login",
-                        onPress: () => {
-                            router.push("/(auth)/login");
-                        },
-                    },
-                ],
+          if (nextProduct && initializedProductId.current !== productId) {
+            const unitGrams = getBaseWeightGrams(nextProduct.units?.name ?? "");
+            const availableGrams = Math.floor(
+              nextProduct.stock * (unitGrams ?? 0) + 1e-7,
             );
-            return;
+            const initialPortion =
+              availableGrams >= 500
+                ? 500
+                : availableGrams >= 250
+                  ? 250
+                  : "custom";
+
+            setPortionChoice(initialPortion);
+            setCustomGrams(
+              availableGrams > 0 && availableGrams < 250
+                ? String(availableGrams)
+                : "",
+            );
+          }
+
+          initializedProductId.current = productId;
+          setProduct(nextProduct);
+        } catch {
+          if (active) setLoadError(true);
+        } finally {
+          if (active) setIsLoading(false);
         }
+      };
 
-        if (modalAction === "buy") {
-            try {
-                setIsConfirming(true);
+      void fetchProduct();
 
-                if (!product) return;
+      return () => {
+        active = false;
+      };
+    }, [productId, retryKey]),
+  );
 
-                const currentStock = await getCurrentProductStock();
+  const unit = product?.units?.name ?? "unit";
+  const baseGrams = getBaseWeightGrams(unit);
+  const stock = Number(product?.stock ?? 0);
+  const allowsPortions = Boolean(product?.allows_portions && baseGrams);
+  const stockGrams = baseGrams ? Math.floor(stock * baseGrams + 1e-7) : 0;
+  const portionGrams = allowsPortions
+    ? portionChoice === "custom"
+      ? Number(customGrams)
+      : portionChoice
+    : 0;
+  const validPortion =
+    !allowsPortions ||
+    (Number.isSafeInteger(portionGrams) &&
+      portionGrams > 0 &&
+      portionGrams <= maximumQuantity);
+  const stockQuantity = allowsPortions
+    ? validPortion
+      ? Math.floor(stockGrams / portionGrams)
+      : 0
+    : Math.floor(stock);
+  const quantityLimit = Math.min(stockQuantity, maximumQuantity);
+  const portionPrice =
+    product && validPortion
+      ? getPortionPrice(Number(product.price), unit, portionGrams)
+      : 0;
+  const vendor = product?.vendors ?? null;
+  const vendorUser = vendor?.users;
+  const sellerApproved = vendor?.vendor_status === "approved";
+  const isAvailable =
+    sellerApproved && (allowsPortions ? stockGrams > 0 : stock >= 1);
+  const canPurchase = Boolean(
+    product &&
+    isAvailable &&
+    validPortion &&
+    quantity <= quantityLimit &&
+    portionPrice > 0,
+  );
+  const portionError =
+    isAvailable && allowsPortions && validPortion
+      ? stockQuantity === 0
+        ? "This portion is larger than the weight available."
+        : portionPrice <= 0
+          ? "Choose a larger portion."
+          : ""
+      : "";
+  const quantityError =
+    validPortion && quantityLimit > 0 && quantity > quantityLimit
+      ? "Reduce the quantity to fit the stock available."
+      : "";
 
-                if (quantity > currentStock) {
-                    Alert.alert(
-                        "Insufficient Stock",
-                        `Only ${currentStock} item(s) are available right now.`,
-                    );
-                    return;
-                }
+  const selectPortion = (value: PortionChoice) => {
+    setPortionChoice(value);
+    setQuantity(1);
+    setAddError("");
+  };
 
-                const checkoutItem = [
-                    {
-                        productId: product.id,
-                        vendorId: product.vendorId,
-                        vendorName: product.vendorName,
-                        vendorImage: product.vendorImage,
-                        vendorInitials: product.vendorInitials,
-                        productName: product.name,
-                        quantity,
-                        unit: product.unit,
-                        unitPrice: product.priceValue,
-                        category: product.category,
-                        subtotal: product.priceValue * quantity,
-                        image: product.image,
-                    },
-                ];
+  const changeCustomGrams = (value: string) => {
+    if (!/^\d*$/.test(value)) return;
 
-                closeQuantityModal();
+    setCustomGrams(value);
+    setQuantity(1);
+    setAddError("");
+  };
 
-                router.push({
-                    pathname: "/(app)/checkout",
-                    params: {
-                        selectedItems: JSON.stringify(checkoutItem),
-                    },
-                });
+  const changeQuantity = (change: number) => {
+    setQuantity((current) =>
+      Math.max(1, Math.min(current + change, quantityLimit)),
+    );
+    setAddError("");
+  };
 
-                return;
-            } catch (error) {
-                console.error("Error preparing buy now checkout:", error);
-                Alert.alert("Error", "Failed to continue to checkout.");
-            } finally {
-                setIsConfirming(false);
-            }
-        }
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(app)/(consumer-tabs)/home");
+  };
 
-        if (modalAction === "cart") {
-            await handleAddToCart();
-            return;
-        }
-    }, [
-        closeQuantityModal,
-        getCurrentProductStock,
-        handleAddToCart,
-        modalAction,
-        product,
-        quantity,
-        session,
-    ]);
+  const handleAddToCart = async () => {
+    if (!product || !canPurchase || mutationLock.current) return;
+    if (!auth.session) {
+      router.push("/(auth)/login");
+      return;
+    }
 
-    return {
-        product,
-        loading,
-        quantity,
-        subtotal,
-        isQuantityModalVisible,
-        modalAction,
-        handleBack,
-        openQuantityModal,
-        closeQuantityModal,
-        increaseQuantity,
-        decreaseQuantity,
-        handleConfirmQuantityAction,
-        isConfirming,
-    };
+    mutationLock.current = true;
+    setIsAdding(true);
+    setAddError("");
+    Keyboard.dismiss();
+
+    try {
+      await addCartItem(product.id, quantity, portionGrams);
+      void cart.fetchCartCount();
+      snackbar.showSnackbar("Added to your cart");
+    } catch (error) {
+      setAddError(
+        error instanceof Error
+          ? error.message
+          : "Could not add this item. Try again.",
+      );
+    } finally {
+      mutationLock.current = false;
+      setIsAdding(false);
+    }
+  };
+
+  return {
+    product,
+    isLoading,
+    loadError,
+    portionChoice,
+    customGrams,
+    quantity,
+    quantityError,
+    quantityLimit,
+    portionPrice,
+    portionError,
+    basePrice: Number(product?.price ?? 0),
+    priceUnit: baseGrams === 1000 ? "kg" : unit,
+    subtotal: roundMoney(portionPrice * quantity),
+    allowsPortions,
+    isAvailable,
+    isAdding,
+    canPurchase,
+    addError,
+    cartCount: cart.cartCount,
+    productImage: product?.image_path
+      ? supabase.storage.from("products").getPublicUrl(product.image_path).data
+          .publicUrl
+      : null,
+    vendorName: vendorUser
+      ? `${vendorUser.first_name} ${vendorUser.last_name}`.trim()
+      : "Market vendor",
+    vendorInitials: vendorUser
+      ? getInitials(vendorUser.first_name, vendorUser.last_name)
+      : "MV",
+    vendorImage: vendorUser?.profile_image_path
+      ? supabase.storage
+          .from("users")
+          .getPublicUrl(vendorUser.profile_image_path).data.publicUrl
+      : null,
+    vendorMarket: vendor?.markets?.name
+      ? `${vendor.markets.name} Public Market`
+      : null,
+    vendorDescription: vendor?.description?.trim() || null,
+    canViewVendor: Boolean(vendor && sellerApproved),
+    changeCustomGrams,
+    selectPortion,
+    changeQuantity,
+    handleBack,
+    handleRetry: () => setRetryKey((current) => current + 1),
+    handleOpenCart: () => router.push("/(app)/cart"),
+    handleOpenVendor: () => {
+      if (vendor) router.push(`/(app)/vendors/${vendor.id}`);
+    },
+    handleAddToCart,
+  };
 };

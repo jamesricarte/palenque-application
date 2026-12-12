@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
 import { useAddProduct } from "@/src/features/app/products/useAddProduct";
+import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
 
 const AddProductScreen = () => {
   const addProduct = useAddProduct();
@@ -79,6 +80,19 @@ const AddProductScreen = () => {
           placeholder="Product Name"
           placeholderTextColor={themeColors.muted}
           className="font-sans p-4 mb-4 text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
+        />
+
+        <TextInput
+          editable={!addProduct.isSaving}
+          accessibilityLabel="Product description (optional)"
+          maxLength={1000}
+          multiline
+          textAlignVertical="top"
+          value={addProduct.description}
+          onChangeText={addProduct.setDescription}
+          placeholder="Product description (optional)"
+          placeholderTextColor={themeColors.muted}
+          className="mb-4 min-h-24 rounded-lg border border-white-600 bg-white p-4 font-sans text-lg text-brandBlack-500"
         />
 
         {addProduct.loadingOptions ? (
@@ -164,9 +178,25 @@ const AddProductScreen = () => {
           accessibilityLabel="Current stock"
           placeholder="Current stock"
           placeholderTextColor={themeColors.muted}
-          keyboardType="number-pad"
-          className="p-4 mb-6 font-sans text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
+          keyboardType={
+            addProduct.canOfferPortions ? "decimal-pad" : "number-pad"
+          }
+          className="p-4 mb-4 font-sans text-lg text-brandBlack-500 bg-white border rounded-lg border-white-600"
         />
+
+        {addProduct.canOfferPortions && (
+          <View className="mb-6 gap-4">
+            <Text className="font-sans text-sm text-muted">
+              Enter stock in {addProduct.unit} units, with up to three decimal
+              places.
+            </Text>
+            <ProductPortionToggle
+              value={addProduct.allowsPortions}
+              onValueChange={addProduct.setAllowsPortions}
+              disabled={addProduct.isSaving}
+            />
+          </View>
+        )}
 
         {/* Save Button */}
         <Pressable

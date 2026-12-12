@@ -1,4 +1,13 @@
 import { supabase } from "@/src/config/supabaseClient";
+import type { AddressFields } from "@/src/features/app/checkout/address";
+import {
+  formatMoney,
+  type Fulfillment,
+} from "@/src/features/app/ordering/pricing";
+import {
+  formatOrderPayment,
+  formatOrderUnit,
+} from "@/src/features/app/orders/orderPresentation";
 import { useAuth } from "@/src/hooks/useAuth";
 import { getInitials } from "@/src/utils/getInitials";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -42,7 +51,10 @@ export type OrderDetailsData = {
   createdAtLabel: string;
   status: VendorOrderStatus;
   statusMessage: string;
-  deliveryAddress: DeliveryAddress;
+  fulfillment: Fulfillment;
+  pickupMarketName: string | null;
+  vendorNameSnapshot: string | null;
+  deliveryAddress: DeliveryAddress | null;
   vendorGroups: OrderDetailsVendorGroup[];
   subtotalLabel: string;
   deliveryFeeLabel: string;
@@ -65,8 +77,6 @@ const getSingleRelation = <T>(value: T | T[] | null | undefined): T | null => {
   return Array.isArray(value) ? value[0] ?? null : value;
 };
 
-const formatCurrency = (value: number) => `₱ ${value.toFixed(2)}`;
-
 const formatDateTime = (value: string | null | undefined) => {
   if (!value) return "Unknown date";
 
@@ -86,13 +96,6 @@ const formatDateTime = (value: string | null | undefined) => {
   });
 
   return `${dateLabel}, ${timeLabel}`;
-};
-
-const formatPaymentMethod = (value: string | null | undefined) => {
-  if (value === "cash_on_delivery") return "Cash on Delivery";
-  if (value === "e_payment") return "E-Payment";
-
-  return "Unknown";
 };
 
 const getSlowestStatus = (
@@ -125,13 +128,20 @@ const getSlowestStatus = (
   );
 };
 
-const getStatusMessage = (status: VendorOrderStatus) => {
+const getStatusMessage = (
+  status: VendorOrderStatus,
+  fulfillment: Fulfillment,
+) => {
   if (status === "pending") return "Vendor is waiting to confirm your order.";
   if (status === "confirmed") return "Vendor has confirmed your order.";
   if (status === "preparing") {
     return "Vendor is currently preparing your order.";
   }
-  if (status === "ready") return "Your order is on the way.";
+  if (status === "ready") {
+    return fulfillment === "pickup"
+      ? "Your order is ready for pickup."
+      : "Your order is ready for delivery.";
+  }
   if (status === "completed") return "Your order has been completed.";
 
   return "This order has been cancelled.";
@@ -145,7 +155,7 @@ const getOrderIdParam = (value?: string | string[]) => {
 
 export const useOrderDetails = () => {
   const { orderId } = useLocalSearchParams<{ orderId?: string | string[] }>();
-  const { session, user } = useAuth();
+  const { session, user, isLoading: authLoading } = useAuth();
 
   const [orderDetails, setOrderDetails] = useState<OrderDetailsData | null>(
     null,
@@ -167,8 +177,9 @@ export const useOrderDetails = () => {
   const fetchOrderDetails = useCallback(async () => {
     const userId = session?.user.id;
 
+    if (authLoading) return;
+
     try {
-      setLoading(true);
       setErrorMessage("");
 
       if (!userId || !normalizedOrderId) {
@@ -187,6 +198,11 @@ export const useOrderDetails = () => {
             payment_method,
             created_at,
             shipping_address_id,
+            fulfillment,
+            pickup_market_name,
+            vendor_name_snapshot,
+            delivery_address_snapshot,
+            delivery_fee,
             vendor_orders (
               id,
               status,
@@ -207,6 +223,7 @@ export const useOrderDetails = () => {
                 product_name,
                 unit,
                 unit_price,
+                portion_grams,
                 products (
                   id,
                   image_path
@@ -227,18 +244,21 @@ export const useOrderDetails = () => {
         return;
       }
 
-      let addressData: any = null;
+      const fulfillment: Fulfillment =
+        order.fulfillment === "pickup" ? "pickup" : "delivery";
 
-      if (order.shipping_address_id) {
+      let addressData = order.delivery_address_snapshot as Partial<AddressFields> | null;
+
+      if (
+        fulfillment === "delivery" && !addressData && order.shipping_address_id
+      ) {
         const { data: address, error: addressError } = await supabase
           .from("addresses")
           .select("street_address, barangay, city, province, postal_code")
           .eq("id", order.shipping_address_id)
           .maybeSingle();
 
-        if (addressError) throw new Error(addressError.message);
-
-        addressData = address;
+        if (!addressError) addressData = address;
       }
 
       const vendorOrders = Array.isArray(order.vendor_orders)
@@ -253,7 +273,7 @@ export const useOrderDetails = () => {
           const lastName = vendorUser?.last_name ?? "Vendor";
           const vendorName = `${firstName} ${lastName}`.trim() || "Vendor";
           const vendorImagePath =
-            vendorOrder.vendors.users.profile_image_path ?? "";
+            vendorUser?.profile_image_path ?? "";
           const vendorImage = vendorImagePath
             ? supabase.storage.from("users").getPublicUrl(
               vendorImagePath,
@@ -279,8 +299,8 @@ export const useOrderDetails = () => {
                 return {
                   id: String(item.id),
                   name: item.product_name ?? "Unknown Product",
-                  unitLabel: `Per ${item.unit ?? ""}`.trim(),
-                  priceLabel: formatCurrency(Number(item.unit_price ?? 0)),
+                  unitLabel: formatOrderUnit(item.unit, Number(item.portion_grams ?? 0)),
+                  priceLabel: formatMoney(Number(item.unit_price ?? 0)),
                   quantity: Number(item.quantity ?? 0),
                   image: imageUrl,
                 };
@@ -295,7 +315,8 @@ export const useOrderDetails = () => {
         0,
       );
       const totalValue = Number(order.total_amount ?? 0);
-      const deliveryFeeValue = Math.max(totalValue - subtotalValue, 0);
+      const deliveryFeeValue =
+        order.delivery_fee ?? Math.max(totalValue - subtotalValue, 0);
       const status = getSlowestStatus(
         vendorOrders.map((item: any) =>
           item?.status
@@ -316,18 +337,23 @@ export const useOrderDetails = () => {
         orderNumber: order.order_number ?? `ORD-${order.id}`,
         createdAtLabel: formatDateTime(order.created_at),
         status,
-        statusMessage: getStatusMessage(status),
-        deliveryAddress: {
-          fullName,
-          streetAddress: addressData?.street_address ?? "No address found",
-          locality: localityParts.join(", "),
-          phone: user?.phone ?? "No phone number",
-        },
+        statusMessage: getStatusMessage(status, fulfillment),
+        fulfillment,
+        pickupMarketName: order.pickup_market_name ?? null,
+        vendorNameSnapshot: order.vendor_name_snapshot ?? null,
+        deliveryAddress: fulfillment === "delivery" && addressData
+          ? {
+            fullName,
+            streetAddress: addressData.street_address ?? "",
+            locality: localityParts.join(", "),
+            phone: user?.phone ?? "No phone number",
+          }
+          : null,
         vendorGroups,
-        subtotalLabel: formatCurrency(subtotalValue),
-        deliveryFeeLabel: formatCurrency(deliveryFeeValue),
-        totalAmountLabel: formatCurrency(totalValue),
-        paymentMethodLabel: formatPaymentMethod(order.payment_method),
+        subtotalLabel: formatMoney(subtotalValue),
+        deliveryFeeLabel: formatMoney(deliveryFeeValue),
+        totalAmountLabel: formatMoney(totalValue),
+        paymentMethodLabel: formatOrderPayment(order.payment_method),
       });
     } catch (fetchError: any) {
       console.error("Error fetching order details:", fetchError);
@@ -338,6 +364,7 @@ export const useOrderDetails = () => {
     }
   }, [
     normalizedOrderId,
+    authLoading,
     session?.user.id,
     user?.first_name,
     user?.last_name,
@@ -353,7 +380,7 @@ export const useOrderDetails = () => {
   return {
     orderId: normalizedOrderId,
     orderDetails,
-    loading,
+    loading: loading || authLoading,
     errorMessage,
     handleBack,
     refetchOrderDetails: fetchOrderDetails,

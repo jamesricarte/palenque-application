@@ -456,7 +456,11 @@ test("invalid edits and forged fields never mutate products or storage", async (
     { price: -1 },
     { price: 1.234 },
     { stock: -1 },
-    { stock: 1.5 },
+    { stock: 1.0001 },
+    { unit: 2, stock: 1.5 },
+    { unit: 2, allowsPortions: true },
+    { allowsPortions: "true" },
+    { description: "x".repeat(1001) },
     { status: "deleted" },
     { vendor_id: 11 },
     { image_path: "another-file" },
@@ -729,6 +733,59 @@ test("status-only availability preserves current stock, price, details, and imag
   );
 });
 
+test("portion listings persist descriptions and keep concurrent stock decrements", async () => {
+  const backend = createBackend();
+  const current = backend.state.tables.products[0];
+  current.stock = 7.75;
+
+  const enabled = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    expectedStock: 8,
+    description: " Fresh tuna, cleaned this morning. ",
+    allowsPortions: true,
+  });
+
+  assert.equal(enabled.status, 200);
+  assert.equal(enabled.data.product.stock, 7.75);
+  assert.equal(enabled.data.product.allows_portions, true);
+  assert.equal(enabled.data.product.description, "Fresh tuna, cleaned this morning.");
+
+  const stale = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    stock: 10,
+    expectedStock: 8,
+  });
+
+  assert.equal(stale.status, 409);
+  assert.equal(current.stock, 7.75);
+
+  const legacy = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    stock: 7.75,
+  });
+
+  assert.equal(legacy.status, 200);
+  assert.equal(legacy.data.product.allows_portions, true);
+  assert.equal(legacy.data.product.description, enabled.data.product.description);
+
+  const disabled = await backend.request("PATCH", {
+    productId: 1,
+    ...fields,
+    stock: 7.75,
+    expectedStock: 7.75,
+    description: " ",
+    allowsPortions: false,
+  });
+
+  assert.equal(disabled.status, 200);
+  assert.equal(disabled.data.product.stock, 7.75);
+  assert.equal(disabled.data.product.allows_portions, false);
+  assert.equal(disabled.data.product.description, null);
+});
+
 test("numeric category and unit references stay stable when display names change", async () => {
   const backend = createBackend();
 
@@ -778,15 +835,24 @@ test("creation derives the vendor, preserves explicit stock, and stores unique v
   assert.equal(result.status, 201);
   assert.equal(result.data.product.vendor_id, 10);
   assert.equal(result.data.product.stock, 0);
+  assert.equal(result.data.product.description, null);
+  assert.equal(result.data.product.allows_portions, false);
   assert.equal(result.data.product.status, "active");
   assert.equal(result.data.product.category_name, "Seafood");
   assert.match(
     result.data.product.image_path,
     /^product-images\/vendor-10\/[a-f0-9-]+\.png$/,
   );
-  const second = await backend.request("POST", { ...input, stock: 17 });
+  const second = await backend.request("POST", {
+    ...input,
+    stock: 17.25,
+    description: "  Fresh daily.  ",
+    allowsPortions: true,
+  });
 
-  assert.equal(second.data.product.stock, 17);
+  assert.equal(second.data.product.stock, 17.25);
+  assert.equal(second.data.product.description, "Fresh daily.");
+  assert.equal(second.data.product.allows_portions, true);
   assert.notEqual(
     result.data.product.image_path,
     second.data.product.image_path,
@@ -816,7 +882,9 @@ test("creation rejects unauthorized accounts, foreign ownership and invalid fiel
     { productId: 2 },
     { status: "disabled" },
     { stock: -1 },
-    { stock: 1.5 },
+    { stock: 1.0001 },
+    { unit: 2, stock: 1.5 },
+    { unit: 2, allowsPortions: true },
     { category: 99 },
     { price: Infinity },
     { image: undefined },

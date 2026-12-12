@@ -1,65 +1,59 @@
-import React from "react";
 import { View } from "react-native";
+
 import Skeleton from "@/src/components/ui/skeleton/Skeleton";
 
-const CartLoadingSkeleton = () => {
+const CartLoadingSkeleton = ({
+  showSummary = false,
+}: {
+  showSummary?: boolean;
+}) => {
   return (
-    <View className="justify-between flex-1">
-      <View className="px-4 pt-5 pb-6">
-        <View className="gap-4">
-          {Array.from({ length: 1 }).map((_, groupIndex) => (
-            <View
-              key={groupIndex}
-              className="p-4 bg-white border rounded-lg border-white-600"
-            >
-              <View className="flex-row items-center mb-4">
-                <Skeleton width={20} height={20} borderRadius={4} />
-                <View className="ml-3">
-                  <Skeleton width={28} height={28} borderRadius={999} />
-                </View>
-                <View className="ml-2">
-                  <Skeleton width={112} height={16} borderRadius={999} />
-                </View>
-              </View>
+    <View className="flex-1">
+      <View className="gap-4 px-4 pt-5">
+        <View className="overflow-hidden rounded-lg border border-border">
+          <View className="flex-row items-center gap-3 border-b border-border bg-surface px-3 py-2">
+            <Skeleton width={36} height={36} borderRadius={8} />
+            <View className="gap-1">
+              <Skeleton width={104} height={16} borderRadius={8} />
+              <Skeleton width={140} height={12} borderRadius={8} />
+            </View>
+          </View>
 
-              <View className="gap-4">
-                {Array.from({ length: 1 }).map((_, itemIndex) => (
-                  <View key={itemIndex} className="flex-row">
-                    <Skeleton width={20} height={20} borderRadius={4} />
-
-                    <View className="ml-3">
-                      <Skeleton width={70} height={70} borderRadius={8} />
-                    </View>
-
-                    <View className="flex-1 ml-3">
-                      <Skeleton width="72%" height={18} borderRadius={999} />
-
-                      <View className="mt-2">
-                        <Skeleton width={88} height={10} borderRadius={999} />
-                      </View>
-
-                      <View className="flex-row items-center justify-between mt-3">
-                        <Skeleton width={64} height={16} borderRadius={999} />
-                        <Skeleton width={84} height={24} borderRadius={999} />
-                      </View>
-                    </View>
-                  </View>
-                ))}
+          <View className="gap-3 p-3">
+            <View className="flex-row gap-3">
+              <Skeleton width={70} height={70} borderRadius={8} />
+              <View className="gap-2">
+                <Skeleton width={128} height={24} borderRadius={8} />
+                <Skeleton width={96} height={12} borderRadius={8} />
+                <Skeleton width={76} height={12} borderRadius={8} />
               </View>
             </View>
-          ))}
+            <View className="flex-row items-center justify-between border-t border-surface pt-2">
+              <Skeleton width={64} height={16} borderRadius={8} />
+              <Skeleton width={116} height={44} borderRadius={8} />
+            </View>
+          </View>
         </View>
+
+        {showSummary ? (
+          <>
+            <View className="gap-2">
+              <Skeleton width={96} height={20} borderRadius={8} />
+              <Skeleton width="100%" height={48} borderRadius={8} />
+            </View>
+            <View className="gap-2">
+              <Skeleton width={122} height={20} borderRadius={8} />
+              <Skeleton width="100%" height={78} borderRadius={8} />
+            </View>
+          </>
+        ) : null}
       </View>
 
-      {/* Bottom Buttons */}
-      {/* <View className="px-5 pt-5 pb-5 bg-primary-500">
-        <View className="flex-row items-center justify-between mb-4">
-          <Skeleton width={88} height={18} borderRadius={999} />
-          <Skeleton width={96} height={18} borderRadius={999} />
+      {showSummary ? (
+        <View className="mt-auto border-t border-border px-4 py-5">
+          <Skeleton width="100%" height={56} borderRadius={8} />
         </View>
-
-        <Skeleton width="100%" height={56} borderRadius={8} />
-      </View> */}
+      ) : null}
     </View>
   );
 };

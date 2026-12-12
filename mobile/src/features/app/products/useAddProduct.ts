@@ -7,7 +7,11 @@ import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
 import type { ProductOption } from "@/src/features/app/vendor-products/types";
 import { createVendorProduct } from "@/src/features/app/vendor-products/api";
-import type { ProductImage } from "@/src/features/app/vendor-products/formHelpers";
+import {
+  isPortionUnit,
+  validateProductStock,
+  type ProductImage,
+} from "@/src/features/app/vendor-products/formHelpers";
 import {
   getProductImageByteLength,
   getProductImageContentType,
@@ -20,6 +24,8 @@ export const useAddProduct = () => {
   const savingLock = useRef(false);
 
   const [productName, setProductName] = useState("");
+  const [description, setDescription] = useState("");
+  const [allowsPortions, setAllowsPortions] = useState(false);
   const [category, setCategory] = useState<ProductOption | null>(null);
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("");
@@ -33,6 +39,8 @@ export const useAddProduct = () => {
   const [unitOptions, setUnitOptions] = useState<ProductOption[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [optionsError, setOptionsError] = useState("");
+
+  const canOfferPortions = isPortionUnit(unit?.name);
 
   const fetchOptions = useCallback(async () => {
     setOptionsError("");
@@ -150,6 +158,7 @@ export const useAddProduct = () => {
       return;
 
     setUnit(option);
+    if (!isPortionUnit(option.name)) setAllowsPortions(false);
     setUnitOpen(false);
   };
 
@@ -174,6 +183,14 @@ export const useAddProduct = () => {
 
       if (!productName.trim()) {
         Alert.alert("Product name required", "Please enter the product name.");
+        return;
+      }
+
+      if (description.trim().length > 1000) {
+        Alert.alert(
+          "Invalid description",
+          "Keep the description within 1,000 characters.",
+        );
         return;
       }
 
@@ -210,15 +227,10 @@ export const useAddProduct = () => {
         return;
       }
 
-      if (
-        !/^\d+$/.test(stock.trim()) ||
-        !Number.isSafeInteger(Number(stock)) ||
-        Number(stock) > 2147483647
-      ) {
-        Alert.alert(
-          "Invalid stock",
-          "Enter stock as a whole number from 0 to 2,147,483,647.",
-        );
+      const stockError = validateProductStock(stock, canOfferPortions);
+
+      if (stockError) {
+        Alert.alert("Invalid stock", stockError);
         return;
       }
 
@@ -229,6 +241,8 @@ export const useAddProduct = () => {
 
       await createVendorProduct({
         name: productName.trim(),
+        description: description.trim() || null,
+        allowsPortions: canOfferPortions && allowsPortions,
         category: category.id,
         price: numericPrice,
         unit: unit.id,
@@ -242,6 +256,8 @@ export const useAddProduct = () => {
       Alert.alert("Product saved", "Your product has been saved successfully.");
 
       setProductName("");
+      setDescription("");
+      setAllowsPortions(false);
       setCategory(null);
       setPrice("");
       setStock("");
@@ -267,6 +283,9 @@ export const useAddProduct = () => {
 
   return {
     productName,
+    description,
+    allowsPortions,
+    canOfferPortions,
     category: category?.name ?? "",
     price,
     stock,
@@ -284,6 +303,8 @@ export const useAddProduct = () => {
     fetchOptions,
     handleBack,
     setProductName,
+    setDescription,
+    setAllowsPortions,
     setPrice,
     setStock,
     openCategory,

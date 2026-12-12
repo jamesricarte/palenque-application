@@ -26,7 +26,8 @@ export const parseProductId = (value: unknown) => {
 export const validateProductUpdate = (
   input: Record<string, unknown>,
   categories: number[],
-  units: number[],
+  units: { id: number; name: string }[],
+  currentAllowsPortions = false,
 ) => {
   if (
     Object.keys(input).some(
@@ -34,10 +35,13 @@ export const validateProductUpdate = (
         ![
           "productId",
           "name",
+          "description",
+          "allowsPortions",
           "category",
           "price",
           "unit",
           "stock",
+          "expectedStock",
           "status",
           "image",
         ].includes(key),
@@ -50,6 +54,7 @@ export const validateProductUpdate = (
   }
 
   const name = typeof input.name === "string" ? input.name.trim() : "";
+  const unit = units.find((option) => option.id === input.unit);
 
   if (!name || name.length > 120)
     throw new ProductRequestError(
@@ -63,13 +68,39 @@ export const validateProductUpdate = (
     !categories.includes(input.category)
   )
     throw new ProductRequestError(400, "Choose an available product category.");
-  if (
-    typeof input.unit !== "number" ||
-    !Number.isSafeInteger(input.unit) ||
-    input.unit <= 0 ||
-    !units.includes(input.unit)
-  )
+  if (!unit)
     throw new ProductRequestError(400, "Choose an available product unit.");
+
+  const isWeightUnit = /^(?:1?kg|500g)$/.test(
+    unit.name.toLowerCase().replace(/\s/g, ""),
+  );
+
+  if (
+    input.description !== undefined &&
+    input.description !== null &&
+    (typeof input.description !== "string" ||
+      input.description.trim().length > 1000)
+  ) {
+    throw new ProductRequestError(
+      400,
+      "Keep the description within 1,000 characters.",
+    );
+  }
+  if (
+    input.allowsPortions !== undefined &&
+    typeof input.allowsPortions !== "boolean"
+  ) {
+    throw new ProductRequestError(
+      400,
+      "Choose whether to allow portion sizes.",
+    );
+  }
+  if (input.allowsPortions === true && !isWeightUnit) {
+    throw new ProductRequestError(
+      400,
+      "Choose a weight unit to allow portion sizes.",
+    );
+  }
   if (
     typeof input.price !== "number" ||
     !Number.isFinite(input.price) ||
@@ -84,14 +115,30 @@ export const validateProductUpdate = (
   }
   if (
     typeof input.stock !== "number" ||
-    !Number.isSafeInteger(input.stock) ||
+    !Number.isFinite(input.stock) ||
     input.stock < 0 ||
-    input.stock > 2147483647
+    input.stock > 2147483647 ||
+    (isWeightUnit
+      ? Number(input.stock.toFixed(3)) !== input.stock
+      : !Number.isInteger(input.stock))
   )
     throw new ProductRequestError(
       400,
-      "Enter a whole stock quantity from 0 to 2,147,483,647.",
+      isWeightUnit
+        ? "Enter stock from 0 to 2,147,483,647 with up to three decimal places."
+        : "Enter a whole stock quantity from 0 to 2,147,483,647.",
     );
+  if (
+    input.expectedStock !== undefined &&
+    (typeof input.expectedStock !== "number" ||
+      !Number.isFinite(input.expectedStock) ||
+      input.expectedStock < 0)
+  ) {
+    throw new ProductRequestError(
+      400,
+      "Reload the product before editing stock.",
+    );
+  }
   if (input.status !== "active" && input.status !== "disabled")
     throw new ProductRequestError(
       400,
@@ -100,9 +147,17 @@ export const validateProductUpdate = (
 
   return {
     name,
+    ...(input.description !== undefined
+      ? { description: (input.description as string | null)?.trim() || null }
+      : {}),
+    ...(input.allowsPortions !== undefined
+      ? { allows_portions: input.allowsPortions }
+      : !isWeightUnit && currentAllowsPortions
+        ? { allows_portions: false }
+        : {}),
     category: input.category,
     price: input.price,
-    unit: input.unit,
+    unit: unit.id,
     stock: input.stock,
     status: input.status,
   };
@@ -131,7 +186,7 @@ export const decodeProductImage = (value: unknown) => {
     );
   }
 
-  let bytes: Uint8Array;
+  let bytes: Uint8Array<ArrayBuffer>;
 
   try {
     bytes = Uint8Array.from(atob(image.base64), (character) =>

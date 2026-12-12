@@ -123,6 +123,7 @@ export type Database = {
           added_at: string
           cart_id: number
           id: number
+          portion_grams: number
           product_id: number
           quantity: number
           unit_price: number
@@ -132,6 +133,7 @@ export type Database = {
           added_at?: string
           cart_id: number
           id?: number
+          portion_grams?: number
           product_id: number
           quantity?: number
           unit_price: number
@@ -141,6 +143,7 @@ export type Database = {
           added_at?: string
           cart_id?: number
           id?: number
+          portion_grams?: number
           product_id?: number
           quantity?: number
           unit_price?: number
@@ -189,7 +192,7 @@ export type Database = {
           {
             foreignKeyName: "carts_user_id_fkey"
             columns: ["user_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "users"
             referencedColumns: ["user_id"]
           },
@@ -269,6 +272,7 @@ export type Database = {
           category: string
           created_at: string
           id: number
+          portion_grams: number
           product_id: number
           product_name: string
           quantity: number
@@ -280,6 +284,7 @@ export type Database = {
           category?: string
           created_at?: string
           id?: number
+          portion_grams?: number
           product_id: number
           product_name: string
           quantity?: number
@@ -291,6 +296,7 @@ export type Database = {
           category?: string
           created_at?: string
           id?: number
+          portion_grams?: number
           product_id?: number
           product_name?: string
           quantity?: number
@@ -317,37 +323,55 @@ export type Database = {
       }
       orders: {
         Row: {
+          checkout_key: string | null
           created_at: string
+          delivery_address_snapshot: Json | null
+          delivery_fee: number
+          fulfillment: string
           id: number
           order_number: string
           payment_method: Database["public"]["Enums"]["payment_method_enum"]
           payment_status: Database["public"]["Enums"]["payment_status_enum"]
-          shipping_address_id: number
+          pickup_market_name: string | null
+          shipping_address_id: number | null
           status: Database["public"]["Enums"]["orders_status_enum"]
           total_amount: number
           user_id: string
+          vendor_name_snapshot: string | null
         }
         Insert: {
+          checkout_key?: string | null
           created_at?: string
+          delivery_address_snapshot?: Json | null
+          delivery_fee?: number
+          fulfillment?: string
           id?: number
           order_number: string
           payment_method: Database["public"]["Enums"]["payment_method_enum"]
           payment_status: Database["public"]["Enums"]["payment_status_enum"]
-          shipping_address_id: number
+          pickup_market_name?: string | null
+          shipping_address_id?: number | null
           status: Database["public"]["Enums"]["orders_status_enum"]
           total_amount: number
           user_id: string
+          vendor_name_snapshot?: string | null
         }
         Update: {
+          checkout_key?: string | null
           created_at?: string
+          delivery_address_snapshot?: Json | null
+          delivery_fee?: number
+          fulfillment?: string
           id?: number
           order_number?: string
           payment_method?: Database["public"]["Enums"]["payment_method_enum"]
           payment_status?: Database["public"]["Enums"]["payment_status_enum"]
-          shipping_address_id?: number
+          pickup_market_name?: string | null
+          shipping_address_id?: number | null
           status?: Database["public"]["Enums"]["orders_status_enum"]
           total_amount?: number
           user_id?: string
+          vendor_name_snapshot?: string | null
         }
         Relationships: [
           {
@@ -392,8 +416,10 @@ export type Database = {
       }
       products: {
         Row: {
+          allows_portions: boolean
           category: number
           created_at: string
+          description: string | null
           id: number
           image_path: string | null
           name: string
@@ -404,8 +430,10 @@ export type Database = {
           vendor_id: number
         }
         Insert: {
+          allows_portions?: boolean
           category: number
           created_at?: string
+          description?: string | null
           id?: number
           image_path?: string | null
           name: string
@@ -416,8 +444,10 @@ export type Database = {
           vendor_id: number
         }
         Update: {
+          allows_portions?: boolean
           category?: number
           created_at?: string
+          description?: string | null
           id?: number
           image_path?: string | null
           name?: string
@@ -710,6 +740,16 @@ export type Database = {
         Returns: Json
       }
       can_review_vendor_applications: { Args: never; Returns: boolean }
+      change_consumer_cart: {
+        Args: {
+          requested_cart_item_id?: number
+          requested_grams?: number
+          requested_product_id?: number
+          requested_quantity: number
+          shopper_id: string
+        }
+        Returns: Json
+      }
       complete_phone_profile: {
         Args: {
           email_input?: string
@@ -772,6 +812,43 @@ export type Database = {
         }[]
       }
       increment: { Args: { order_id: string }; Returns: undefined }
+      place_consumer_order: {
+        Args: {
+          direct_grams?: number
+          direct_product_id?: number
+          direct_quantity?: number
+          expected_quote_key: string
+          requested_address_id: number
+          requested_checkout_key: string
+          requested_fulfillment: string
+          requested_vendor_id: number
+          shopper_id: string
+        }
+        Returns: Json
+      }
+      quote_consumer_order: {
+        Args: {
+          direct_grams?: number
+          direct_product_id?: number
+          direct_quantity?: number
+          requested_fulfillment: string
+          requested_vendor_id: number
+          shopper_id: string
+        }
+        Returns: Json
+      }
+      require_social_phone_verification: {
+        Args: { event: Json }
+        Returns: Json
+      }
+      save_consumer_address: {
+        Args: {
+          address_data: Json
+          confirmed_default_address_id?: number
+          requested_address_id?: number
+        }
+        Returns: Json
+      }
       search_product_suggestions: {
         Args: { search_query: string; suggestion_limit?: number }
         Returns: {
@@ -802,7 +879,7 @@ export type Database = {
       market_status_enum: "open" | "closed"
       orders_status_enum: "pending_payment" | "paid" | "cancelled" | "completed"
       owner_type_enum: "user" | "vendor"
-      payment_method_enum: "cash_on_delivery" | "e_payment"
+      payment_method_enum: "cash_on_delivery" | "e_payment" | "cash_on_pickup"
       payment_status_enum: "pending" | "paid" | "failed" | "refunded"
       product_status_enum: "active" | "disabled" | "suspended" | "deleted"
       status_enum: "active" | "suspended" | "deleted"
@@ -948,7 +1025,7 @@ export const Constants = {
       market_status_enum: ["open", "closed"],
       orders_status_enum: ["pending_payment", "paid", "cancelled", "completed"],
       owner_type_enum: ["user", "vendor"],
-      payment_method_enum: ["cash_on_delivery", "e_payment"],
+      payment_method_enum: ["cash_on_delivery", "e_payment", "cash_on_pickup"],
       payment_status_enum: ["pending", "paid", "failed", "refunded"],
       product_status_enum: ["active", "disabled", "suspended", "deleted"],
       status_enum: ["active", "suspended", "deleted"],

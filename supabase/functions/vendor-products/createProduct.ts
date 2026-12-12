@@ -4,19 +4,32 @@ import {
   validateProductUpdate,
 } from "./validation.ts";
 import { signCleanupToken } from "./cleanupToken.ts";
+import { productColumns } from "./constants.ts";
 
 export const createProduct = async (
   admin: any,
   vendorId: number,
   input: Record<string, unknown>,
-  options: { categories: { id: number }[]; units: { id: number }[] },
+  options: {
+    categories: { id: number }[];
+    units: { id: number; name: string }[];
+  },
   removeImage: (imagePath: string, vendorId: number) => Promise<void>,
   cleanupSecret: string,
 ) => {
   if (
     Object.keys(input).some(
       (key) =>
-        !["name", "category", "price", "unit", "stock", "image"].includes(key),
+        ![
+          "name",
+          "description",
+          "allowsPortions",
+          "category",
+          "price",
+          "unit",
+          "stock",
+          "image",
+        ].includes(key),
     )
   )
     throw new ProductRequestError(
@@ -27,7 +40,7 @@ export const createProduct = async (
   const fields = validateProductUpdate(
     { ...input, status: "active" },
     options.categories.map((category) => category.id),
-    options.units.map((unit) => unit.id),
+    options.units,
   );
   const image = decodeProductImage(input.image);
   const imagePath = `product-images/vendor-${vendorId}/${crypto.randomUUID()}.${image.extension}`;
@@ -53,9 +66,7 @@ export const createProduct = async (
         vendor_id: vendorId,
         image_path: imagePath,
       })
-      .select(
-        "id, vendor_id, name, category, categories(name), price, unit, units(name), stock, status, image_path, created_at",
-      )
+      .select(productColumns)
       .maybeSingle();
 
     if (result.error || !result.data)

@@ -11,6 +11,7 @@ import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-pro
 import {
   getProductForm,
   hasProductChanges,
+  isPortionUnit,
   validateProductForm,
   type ProductForm,
   type ProductImage,
@@ -24,6 +25,8 @@ import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 const emptyForm: ProductForm = {
   name: "",
+  description: "",
+  allowsPortions: false,
   category: null,
   price: "",
   unit: null,
@@ -54,6 +57,8 @@ export const useEditVendorProduct = () => {
 
   const canManage =
     product?.status === "active" || product?.status === "disabled";
+  const selectedUnit = units.find((unit) => unit.id === form.unit) ?? null;
+  const canOfferPortions = isPortionUnit(selectedUnit?.name);
   const hasChanges =
     !!product && hasProductChanges(form, product, !!approvedImage);
   const validationError = validateProductForm(form, categories, units);
@@ -187,10 +192,13 @@ export const useEditVendorProduct = () => {
       const response = await updateVendorProduct({
         productId: product.id,
         name: form.name.trim(),
+        description: form.description.trim() || null,
+        allowsPortions: form.allowsPortions,
         category: form.category!,
         price: Number(form.price),
         unit: form.unit!,
         stock: Number(form.stock),
+        expectedStock: Number(product.stock),
         status: form.status,
         ...(approvedImage
           ? {
@@ -227,7 +235,8 @@ export const useEditVendorProduct = () => {
     categories,
     units,
     selectedCategory: categories.find((category) => category.id === form.category) ?? null,
-    selectedUnit: units.find((unit) => unit.id === form.unit) ?? null,
+    selectedUnit,
+    canOfferPortions,
     loading,
     saving,
     loadError,
@@ -247,6 +256,10 @@ export const useEditVendorProduct = () => {
     handlePickImage,
     handleSave,
     handleNameChange: (value: string) => updateField("name", value),
+    handleDescriptionChange: (value: string) =>
+      updateField("description", value),
+    handlePortionsChange: (value: boolean) =>
+      updateField("allowsPortions", value),
     handlePriceChange: (value: string) => updateField("price", value),
     handleStockChange: (value: string) => updateField("stock", value),
     handleStatusChange: (value: boolean) =>
@@ -264,7 +277,12 @@ export const useEditVendorProduct = () => {
       setCategoryOpen(false);
     },
     handleSelectUnit: (value: ProductOption) => {
-      updateField("unit", value.id);
+      setForm((current) => ({
+        ...current,
+        unit: value.id,
+        allowsPortions: isPortionUnit(value.name) && current.allowsPortions,
+      }));
+      setError("");
       setUnitOpen(false);
     },
     handleApproveImage: () => {

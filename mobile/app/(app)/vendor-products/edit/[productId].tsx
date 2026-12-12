@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
+import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
 import { useEditVendorProduct } from "@/src/features/app/vendor-products/edit/useEditVendorProduct";
 import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
 
@@ -164,6 +165,23 @@ const EditVendorProductScreen = () => {
                   className="rounded-lg border border-border px-4 py-3 font-sans text-base text-ink"
                 />
               </View>
+              <View>
+                <Text className="mb-2 text-sm font-medium text-ink">
+                  Product description (optional)
+                </Text>
+                <TextInput
+                  accessibilityLabel="Product description (optional)"
+                  value={edit.form.description}
+                  onChangeText={edit.handleDescriptionChange}
+                  editable={!edit.saving}
+                  maxLength={1000}
+                  multiline
+                  textAlignVertical="top"
+                  placeholder="Describe what you’re selling"
+                  placeholderTextColor={themeColors.muted}
+                  className="min-h-24 rounded-lg border border-border px-4 py-3 font-sans text-base text-ink"
+                />
+              </View>
               <View className="z-30">
                 <Text className="mb-2 text-sm font-medium text-ink">
                   Category
@@ -224,16 +242,27 @@ const EditVendorProductScreen = () => {
                   value={edit.form.stock}
                   onChangeText={edit.handleStockChange}
                   editable={!edit.saving}
-                  keyboardType="number-pad"
+                  keyboardType={
+                    edit.canOfferPortions ? "decimal-pad" : "number-pad"
+                  }
                   placeholder="0"
                   placeholderTextColor={themeColors.muted}
                   className="rounded-lg border border-border px-4 py-3 font-sans text-base text-ink"
                 />
                 <Text className="mt-2 font-sans text-xs leading-5 text-muted">
-                  Use 0 when the product is out of stock.
+                  {edit.canOfferPortions
+                    ? `Enter stock in ${edit.selectedUnit?.name} units, with up to three decimal places.`
+                    : "Use 0 when the product is out of stock."}
                 </Text>
               </View>
             </View>
+            {edit.canOfferPortions && (
+              <ProductPortionToggle
+                value={edit.form.allowsPortions}
+                onValueChange={edit.handlePortionsChange}
+                disabled={edit.saving}
+              />
+            )}
             <View className="flex-row items-center gap-4 rounded-lg border border-border bg-white p-4">
               <View className="flex-1">
                 <Text className="text-base font-semibold text-ink">

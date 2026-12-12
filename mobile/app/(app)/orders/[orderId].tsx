@@ -19,7 +19,7 @@ const OrderDetailsScreen = () => {
   const { orderDetails, loading, errorMessage, handleBack } = useOrderDetails();
 
   const renderPaymentIcon = () => {
-    if (orderDetails?.paymentMethodLabel === "Cash on Delivery") {
+    if (orderDetails?.paymentMethodLabel.startsWith("Cash")) {
       return (
         <Image
           source={CashIcon}
@@ -93,24 +93,38 @@ const OrderDetailsScreen = () => {
 
           <View className="mb-4 p-4 rounded-lg bg-white border border-white-600">
             <Text className="mb-3 text-xl font-semibold text-brandBlack-500">
-              Delivery Address
+              {orderDetails.fulfillment === "pickup"
+                ? "Pickup location"
+                : "Delivery address"}
             </Text>
 
-            <Text className="font-sans text-lg text-brandBlack-500">
-              {orderDetails.deliveryAddress.fullName}
-            </Text>
-
-            <Text className="font-sans text-lg text-brandBlack-500">
-              {orderDetails.deliveryAddress.streetAddress}
-            </Text>
-
-            <Text className="font-sans text-lg text-brandBlack-500">
-              {orderDetails.deliveryAddress.locality}
-            </Text>
-
-            <Text className="font-sans text-lg text-brandBlack-500">
-              {orderDetails.deliveryAddress.phone}
-            </Text>
+            {orderDetails.fulfillment === "pickup" ? (
+              <Text className="font-sans text-lg text-brandBlack-500">
+                {orderDetails.pickupMarketName ??
+                  orderDetails.vendorNameSnapshot ??
+                  orderDetails.vendorGroups[0]?.vendorName ??
+                  "Vendor stall"}
+              </Text>
+            ) : orderDetails.deliveryAddress ? (
+              <>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  {orderDetails.deliveryAddress.fullName}
+                </Text>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  {orderDetails.deliveryAddress.streetAddress}
+                </Text>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  {orderDetails.deliveryAddress.locality}
+                </Text>
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  {orderDetails.deliveryAddress.phone}
+                </Text>
+              </>
+            ) : (
+              <Text className="font-sans text-lg text-white-700">
+                Delivery address unavailable
+              </Text>
+            )}
           </View>
 
           <View>
@@ -189,14 +203,16 @@ const OrderDetailsScreen = () => {
               </Text>
             </View>
 
-            <View className="flex-row justify-between">
-              <Text className="font-sans text-lg text-brandBlack-500">
-                Delivery Fee:
-              </Text>
-              <Text className="font-sans text-lg text-primary-500">
-                {orderDetails.deliveryFeeLabel}
-              </Text>
-            </View>
+            {orderDetails.fulfillment === "delivery" ? (
+              <View className="flex-row justify-between">
+                <Text className="font-sans text-lg text-brandBlack-500">
+                  Delivery Fee:
+                </Text>
+                <Text className="font-sans text-lg text-primary-500">
+                  {orderDetails.deliveryFeeLabel}
+                </Text>
+              </View>
+            ) : null}
 
             <View className="h-[1px] bg-surface" />
 

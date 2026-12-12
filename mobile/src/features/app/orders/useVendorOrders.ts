@@ -1,3 +1,11 @@
+import {
+    formatMoney,
+    type Fulfillment,
+} from "@/src/features/app/ordering/pricing";
+import {
+    formatOrderPayment,
+    formatOrderUnit,
+} from "@/src/features/app/orders/orderPresentation";
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
 import { router, useFocusEffect } from "expo-router";
@@ -31,6 +39,7 @@ type VendorOrderCard = {
     totalAmount: string;
     createdAt: string;
     paymentMethod: string;
+    fulfillment: Fulfillment;
     orderItems: VendorOrderItem[];
 };
 
@@ -38,15 +47,6 @@ const getSingleRelation = <T>(value: T | T[] | null | undefined): T | null => {
     if (!value) return null;
 
     return Array.isArray(value) ? value[0] ?? null : value;
-};
-
-const formatCurrency = (value: number) => `₱ ${value.toFixed(2)}`;
-
-const formatPaymentMethod = (value: string | null | undefined) => {
-    if (value === "cash_on_delivery") return "Cash on Delivery";
-    if (value === "e_payment") return "E-Payment";
-
-    return "Unknown";
 };
 
 const formatCreatedAt = (value: string | null | undefined) => {
@@ -106,6 +106,7 @@ export const useVendorOrders = () => {
                         order_number,
                         total_amount,
                         payment_method,
+                        fulfillment,
                         created_at,
                         users (
                             first_name,
@@ -118,6 +119,7 @@ export const useVendorOrders = () => {
                         product_name,
                         unit,
                         unit_price,
+                            portion_grams,
                         products (
                             id,
                             image_path
@@ -129,7 +131,7 @@ export const useVendorOrders = () => {
 
             if (error) throw new Error(error.message);
 
-            const mappedOrders = (data ?? []).map((vendorOrder: any) => {
+            const mappedOrders = (data ?? []).map<VendorOrderCard>((vendorOrder: any) => {
                 const order = getSingleRelation(vendorOrder?.orders);
                 const customer = getSingleRelation(order?.users);
                 const firstName = customer?.first_name ?? "Unknown";
@@ -150,10 +152,13 @@ export const useVendorOrders = () => {
                     return {
                         id: String(item.id),
                         name: item.product_name ?? "Unknown Product",
-                        priceLabel: formatCurrency(
+                        priceLabel: formatMoney(
                             Number(item.unit_price ?? 0),
                         ),
-                        unit: `Per ${item.unit ?? ""}`.trim(),
+                        unit: formatOrderUnit(
+                            item.unit,
+                            Number(item.portion_grams ?? 0),
+                        ),
                         quantity: Number(item.quantity ?? 0),
                         image: imageUrl,
                     };
@@ -165,11 +170,14 @@ export const useVendorOrders = () => {
                         `ORD-${vendorOrder.order_id}`,
                     customerName: customerName || "Unknown Customer",
                     status: (vendorOrder?.status ?? "pending") as VendorOrderStatus,
-                    totalAmount: formatCurrency(
+                    totalAmount: formatMoney(
                         Number(vendorOrder?.subtotal ?? order?.total_amount ?? 0),
                     ),
                     createdAt: formatCreatedAt(order?.created_at),
-                    paymentMethod: formatPaymentMethod(order?.payment_method),
+                    paymentMethod: formatOrderPayment(order?.payment_method),
+                    fulfillment: order?.fulfillment === "pickup"
+                        ? "pickup"
+                        : "delivery",
                     orderItems,
                 };
             });

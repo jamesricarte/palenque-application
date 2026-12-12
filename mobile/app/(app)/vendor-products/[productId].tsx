@@ -84,6 +84,11 @@ const VendorProductDetailsScreen = () => {
               <Text className="mt-2 text-xl font-semibold text-primary-500">
                 {details.priceLabel}
               </Text>
+              {details.product.description ? (
+                <Text className="mt-4 font-sans text-base leading-6 text-muted">
+                  {details.product.description}
+                </Text>
+              ) : null}
             </View>
             <View className="m-4 rounded-lg border border-border bg-white p-4">
               <Text className="mb-4 text-base font-semibold text-ink">
@@ -114,6 +119,16 @@ const VendorProductDetailsScreen = () => {
                     {details.product.stock} {details.product.unit_name}
                   </Text>
                 </View>
+                {details.product.allows_portions ? (
+                  <View className="flex-row justify-between gap-4">
+                    <Text className="font-sans text-sm text-muted">
+                      Portion sizes
+                    </Text>
+                    <Text className="flex-1 text-right font-medium text-sm text-ink">
+                      Allowed
+                    </Text>
+                  </View>
+                ) : null}
                 <View className="flex-row justify-between gap-4">
                   <Text className="font-sans text-sm text-muted">
                     Listing status

@@ -1,5 +1,13 @@
-import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    formatMoney,
+    type Fulfillment,
+} from "@/src/features/app/ordering/pricing";
+import {
+    formatOrderPayment,
+    formatOrderUnit,
+} from "@/src/features/app/orders/orderPresentation";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
 import { getInitials } from "@/src/utils/getInitials";
@@ -8,7 +16,7 @@ const orderTabs = [
     "All",
     "Pending",
     "Preparing",
-    "On the Way",
+    "Ready",
     "Completed",
     "Cancelled",
 ];
@@ -46,6 +54,7 @@ type OrderCard = {
     totalItems: number;
     createdAt: string;
     paymentMethod: string;
+    fulfillment: Fulfillment;
     vendorOrders: VendorOrder[];
 };
 
@@ -62,15 +71,6 @@ const statusPriority: Record<OrderStatus, number> = {
     ready: 4,
     completed: 5,
     cancelled: 6,
-};
-
-const formatCurrency = (value: number) => `₱ ${value.toFixed(2)}`;
-
-const formatPaymentMethod = (value: string | null | undefined) => {
-    if (value === "cash_on_delivery") return "Cash on Delivery";
-    if (value === "e_payment") return "E-Payment";
-
-    return "Unknown";
 };
 
 const formatCreatedAt = (value: string | null | undefined) => {
@@ -127,7 +127,7 @@ const getSlowestStatus = (
 };
 
 export const useOrders = () => {
-    const { session } = useAuth();
+    const { session, isLoading: authLoading } = useAuth();
 
     const [activeTab, setActiveTab] = useState("All");
     const [orders, setOrders] = useState<OrderCard[]>([]);
@@ -139,6 +139,8 @@ export const useOrders = () => {
 
     const fetchOrders = useCallback(async () => {
         const userId = session?.user.id;
+
+        if (authLoading) return;
 
         try {
             if (!userId) {
@@ -153,6 +155,7 @@ export const useOrders = () => {
                     order_number,
                     total_amount,
                     payment_method,
+                    fulfillment,
                     created_at,
                     vendor_orders (
                         id,
@@ -173,6 +176,7 @@ export const useOrders = () => {
                             product_name,
                             unit,
                             unit_price,
+                            portion_grams,
                             products (
                                 id,
                                 image_path
@@ -185,7 +189,7 @@ export const useOrders = () => {
 
             if (error) throw new Error(error.message);
 
-            const mappedOrders = (data ?? []).map((order: any) => {
+            const mappedOrders = (data ?? []).map<OrderCard>((order: any) => {
                 const vendorOrders = (Array.isArray(order.vendor_orders)
                     ? order.vendor_orders
                     : []).map((vendorOrder: any) => {
@@ -195,7 +199,7 @@ export const useOrders = () => {
                         const lastName = vendorUser?.last_name ?? "Vendor";
                         const vendorName = `${firstName} ${lastName}`.trim();
                         const vendorImagePath =
-                            vendorOrder.vendors.users.profile_image_path ?? "";
+                            vendorUser?.profile_image_path ?? "";
                         const vendorImage = vendorImagePath
                             ? supabase.storage.from("users").getPublicUrl(
                                 vendorImagePath,
@@ -225,10 +229,13 @@ export const useOrders = () => {
                                         id: String(item.id),
                                         name: item.product_name ??
                                             "Unknown Product",
-                                        priceLabel: formatCurrency(
+                                        priceLabel: formatMoney(
                                             Number(item.unit_price ?? 0),
                                         ),
-                                        unit: `Per ${item.unit ?? ""}`.trim(),
+                                        unit: formatOrderUnit(
+                                            item.unit,
+                                            Number(item.portion_grams ?? 0),
+                                        ),
                                         quantity: Number(item.quantity ?? 0),
                                         image: imageUrl,
                                     };
@@ -257,12 +264,15 @@ export const useOrders = () => {
                                 vendorOrder?.status
                             ),
                     ),
-                    totalAmount: formatCurrency(
+                    totalAmount: formatMoney(
                         Number(order.total_amount ?? 0),
                     ),
                     totalItems,
                     createdAt: formatCreatedAt(order.created_at),
-                    paymentMethod: formatPaymentMethod(order.payment_method),
+                    paymentMethod: formatOrderPayment(order.payment_method),
+                    fulfillment: order.fulfillment === "pickup"
+                        ? "pickup"
+                        : "delivery",
                     vendorOrders,
                 };
             });
@@ -272,15 +282,15 @@ export const useOrders = () => {
             console.error("Error fetching orders:", error);
             setOrders([]);
         } finally {
-            setTimeout(() => {
-                setLoading(false);
-            }, 1000);
+            setLoading(false);
         }
-    }, [session?.user.id]);
+    }, [authLoading, session?.user.id]);
 
-    useEffect(() => {
-        fetchOrders();
-    }, []);
+    useFocusEffect(
+        useCallback(() => {
+            void fetchOrders();
+        }, [fetchOrders]),
+    );
 
     const filteredOrders = useMemo(() => {
         if (activeTab === "All") return orders;
@@ -289,10 +299,6 @@ export const useOrders = () => {
                 order.status === "pending" || order.status === "confirmed"
             );
         }
-        if (activeTab === "On the Way") {
-            return orders.filter((order) => order.status === "ready");
-        }
-
         return orders.filter((order) =>
             order.status.toLowerCase() === activeTab.toLowerCase()
         );

@@ -16,6 +16,27 @@
 - Use `public.user_roles` as the single source of truth for role assignments, joined to `public.roles`. Verify administrator access on the backend and in database functions. Role assignments and role definitions can only be changed through trusted database administration or server operations.
 - Use Supabase Realtime Postgres Changes for vendor application updates in the admin dashboard. Keep manual Refresh and preserve the current filters and pagination during live updates.
 - Use selectable modal bottom sheets for vendor product category/unit fields and the vendor application Public Market field. Keep the shared fading backdrop, sliding panel, drag handle, safe-area padding, selected indicator, backdrop dismissal, and downward drag dismissal; closed public markets remain visible and cannot be selected.
-- Collect product stock explicitly as a nonnegative whole number and keep the Philippine peso symbol visible beside the product price input. Create vendor products through the authenticated `vendor-products` Edge Function so image storage and product ownership checks remain on the server.
+- Collect stock in the selected selling unit. Allow up to three decimal places for kilogram and 500 g stock, and collect whole numbers for other units. Keep the Philippine peso symbol visible beside the product price input. Create vendor products through the authenticated `vendor-products` Edge Function so image storage and product ownership checks remain on the server.
 
 - Keep `palenque` as the sole configured mobile custom URL scheme and use `palenque://auth/callback` for native OAuth. Match the OAuth callback to the shared authentication layout, typography, color tokens, and primary actions.
+
+- Let vendors enable portions on kilogram and 500 g listings. Price each portion by weight, rounded to centavos. All portions of a listing share its available stock.
+- Check out one vendor per order. Use cash at pickup or on delivery and charge the existing ₱50 delivery fee on delivery orders only. Delivery requires a saved address owned by the buyer.
+
+- Keep all ordering and vendor product screens at the original mobile UI scale and use the established brand orange primary-500. Product Screen.svg and Cart Screen.svg guide layout. The additional cart inspiration image does not define the app’s colors, typography, or control sizing.
+
+- Match Product Screen.svg explicitly for product details and cart control styling, including outlined circular quantity buttons. Keep the authored content in reference blank areas. Product details offers Add to Cart only. Show an address-required warning above Place order whenever Delivery has no selected address.
+
+- Preserve the current product/cart UI composition and outlined quantity-button style while matching the original screen scaling from Git. Use the original text, image, spacing, and button sizes.
+
+- Keep fulfillment, Order Summary, and Checkout on the selected vendor’s separate cart-review screen. Main cart retains vendor groups, selection circles, and View links. Opening a group selects it and opens its review.
+
+- In the main cart, tapping a vendor selection circle opens Review order immediately, using the same action as the vendor group header.
+
+- Manage consumer delivery addresses through Profile’s My Address screen. Checkout Add address opens that screen and reloads owned addresses on return.
+- Use Google Maps on web, Android, and iOS, with debounced Places (New) search and explicit suggestion selection before recentering. Keep server geocoding credentials out of client bundles. Google Geocoding is primary, with Places Details and LocationIQ available when that service fails.
+
+- Let consumers set or clear the default delivery address in Add and Edit address. Replacing an existing default requires a custom confirmation that identifies the previous default; cancellation preserves the unsaved form. Apply the replacement atomically on the server and confirm again if another address became the default before saving.
+- Checkout initially selects the default delivery address, or the only saved address even when it is not default. Multiple addresses without a default require a choice. Preserve a valid consumer selection during refresh and recalculate the fallback when that address is removed.
+
+- Sort cart vendor groups by their most recently added cart item first, with cart item ID breaking timestamp ties. Preserve product order within each vendor group.

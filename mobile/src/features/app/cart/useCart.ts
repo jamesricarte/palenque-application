@@ -1,583 +1,215 @@
-import { supabase } from "@/src/config/supabaseClient";
-import { useAuth } from "@/src/hooks/useAuth";
 import { router, useFocusEffect } from "expo-router";
-import { Alert } from "react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getInitials } from "@/src/utils/getInitials";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-type CartItem = {
-    id: string;
-    productId: string;
-    name: string;
-    category: string;
-    quantity: number;
-    stock: number;
-    price: string;
-    priceValue: number;
-    subtotal: string;
-    subtotalValue: number;
-    image: string;
-    unit: string;
-    unitLabel: string;
-    isSelected: boolean;
+import { groupCartItems } from "@/src/features/app/cart/groupCartItems";
+import { readCart } from "@/src/features/app/cart/readCart";
+import type { CartItem, CartItemRow } from "@/src/features/app/cart/types";
+import { updateCartItem } from "@/src/features/app/ordering/api";
+import {
+  getDeliveryFee,
+  roundMoney,
+  type Fulfillment,
+} from "@/src/features/app/ordering/pricing";
+import { useAuth } from "@/src/hooks/useAuth";
+
+type CartSnapshot = {
+  userId: string | null;
+  rows: CartItemRow[];
 };
 
-type CartGroup = {
-    vendorId: string;
-    vendorName: string;
-    vendorImage: string | null;
-    vendorInitials: string;
-    totalItems: number;
-    subtotal: string;
-    subtotalValue: number;
-    isAllSelected: boolean;
-    items: CartItem[];
-};
+export const useCart = (scopedVendorId?: number) => {
+  const auth = useAuth();
+  const userId = auth.session?.user.id ?? null;
+  const requestVersion = useRef(0);
+  const currentUserId = useRef(userId);
+  const mutationLock = useRef(false);
+  const navigationLock = useRef(false);
 
-const getSingleRelation = <T>(value: T | T[] | null | undefined): T | null => {
-    if (!value) return null;
+  currentUserId.current = userId;
 
-    return Array.isArray(value) ? value[0] ?? null : value;
-};
+  const [snapshot, setSnapshot] = useState<CartSnapshot | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [selectedVendorId, setSelectedVendorId] = useState<number | null>(null);
+  const [fulfillment, setFulfillment] = useState<Fulfillment>("pickup");
+  const [pendingItemId, setPendingItemId] = useState<number | null>(null);
+  const [removalTarget, setRemovalTarget] = useState<CartItem | null>(null);
+  const [mutationError, setMutationError] = useState("");
 
-export const useCart = () => {
-    const { session } = useAuth();
-    const isLoggedIn = !!session;
+  const fetchCart = useCallback(async () => {
+    const requestId = ++requestVersion.current;
+    const isCurrent = () =>
+      requestId === requestVersion.current && currentUserId.current === userId;
 
-    const [loading, setLoading] = useState(true);
-    const [cartGroups, setCartGroups] = useState<CartGroup[]>([]);
-    const [isProceedingToCheckout, setIsProceedingToCheckout] = useState(false);
-    const selectedItemIds = useRef<Set<string>>(new Set());
+    setLoadError(false);
 
-    // FETCH CART DATA
-    const fetchCart = useCallback(async () => {
-        const userId = session?.user.id;
+    try {
+      const rows = userId ? await readCart(userId, isCurrent) : [];
 
-        try {
-            if (!userId) {
-                setCartGroups([]);
-                return;
-            }
+      if (isCurrent()) setSnapshot({ userId, rows });
+    } catch {
+      if (!isCurrent()) return;
 
-            const { data: cartData, error: cartError } = await supabase
-                .from("carts")
-                .select("id")
-                .eq("user_id", userId)
-                .order("id", { ascending: false })
-                .limit(1)
-                .maybeSingle();
+      setLoadError(true);
+      setSnapshot((current) =>
+        current?.userId === userId ? current : { userId, rows: [] },
+      );
+    }
+  }, [userId]);
 
-            if (cartError) throw new Error(cartError.message);
+  useFocusEffect(
+    useCallback(() => {
+      navigationLock.current = false;
 
-            if (!cartData) {
-                setCartGroups([]);
-                return;
-            }
+      if (!auth.isLoading) void fetchCart();
 
-            const { data: cartItemsData, error: cartItemsError } =
-                await supabase
-                    .from("cart_items")
-                    .select(`
-                        id,
-                        quantity,
-                        unit_price,
-                        product_id,
-                        products (
-                            id,
-                            name,
-                            categories(name),
-                            stock,
-                            units(name),
-                            image_path,
-                            vendor_id,
-                            vendors (
-                                id,
-                                user_id,
-                                users (
-                                    first_name,
-                                    last_name,
-                                    profile_image_path
-                                )
-                            )
-                        )
-                    `)
-                    .eq("cart_id", cartData.id)
-                    .order("added_at", { ascending: true });
+      return () => {
+        requestVersion.current += 1;
+      };
+    }, [auth.isLoading, fetchCart]),
+  );
 
-            if (cartItemsError) throw new Error(cartItemsError.message);
+  const cartGroups = useMemo(
+    () =>
+      snapshot && snapshot.userId === userId
+        ? groupCartItems(snapshot.rows)
+        : [],
+    [snapshot, userId],
+  );
+  const purchasableGroups = cartGroups.filter((group) => group.vendorAvailable);
+  const selectedGroup =
+    scopedVendorId !== undefined
+      ? cartGroups.find((group) => group.vendorId === scopedVendorId)
+      : (purchasableGroups.find(
+          (group) => group.vendorId === selectedVendorId,
+        ) ??
+        (purchasableGroups.length === 1 ? purchasableGroups[0] : undefined));
+  const subtotal = selectedGroup?.subtotal ?? 0;
+  const deliveryFee = getDeliveryFee(fulfillment);
+  const canCheckout = Boolean(
+    selectedGroup?.vendorAvailable &&
+    !selectedGroup.items.some((item) => item.unavailableReason) &&
+    pendingItemId === null &&
+    !loadError,
+  );
 
-            if (!cartItemsData || cartItemsData.length === 0) {
-                setCartGroups([]);
-                return;
-            }
+  const updateQuantity = async (item: CartItem, quantity: number) => {
+    if (mutationLock.current || !userId) return;
 
-            const groupedCart = cartItemsData.reduce<Record<string, CartGroup>>(
-                (acc, item: any) => {
-                    const product = getSingleRelation(item.products);
+    mutationLock.current = true;
+    setPendingItemId(item.id);
+    setMutationError("");
 
-                    if (!product) return acc;
+    try {
+      await updateCartItem(item.id, quantity);
 
-                    const vendor = getSingleRelation(product.vendors);
-                    const vendorUser = getSingleRelation(vendor?.users);
+      setSnapshot((current) => {
+        if (current?.userId !== userId) return current;
 
-                    const vendorId = String(product.vendor_id);
-                    const firstName = vendorUser?.first_name ?? "Unknown";
-                    const lastName = vendorUser?.last_name ?? "Vendor";
-                    const vendorName = `${firstName} ${lastName}`.trim();
-                    const vendorImagePath =
-                        product.vendors.users.profile_image_path ?? "";
-                    const vendorImageUrl = vendorImagePath
-                        ? supabase.storage.from("users").getPublicUrl(
-                            vendorImagePath,
-                        ).data.publicUrl
-                        : "";
+        const rows =
+          quantity === 0
+            ? current.rows.filter((row) => row.id !== item.id)
+            : current.rows.map((row) =>
+                row.id === item.id ? { ...row, quantity } : row,
+              );
 
-                    const imagePath = product.image_path ?? "";
-                    const productImageUrl = imagePath
-                        ? supabase.storage.from("products").getPublicUrl(
-                            imagePath,
-                        ).data.publicUrl
-                        : "";
-
-                    const quantity = Number(item.quantity);
-                    const stock = Number(product.stock ?? 0);
-                    const unitPrice = Number(item.unit_price);
-                    const subtotalValue = quantity * unitPrice;
-
-                    if (!acc[vendorId]) {
-                        acc[vendorId] = {
-                            vendorId,
-                            vendorName,
-                            vendorImage: vendorImageUrl,
-                            vendorInitials: getInitials(firstName, lastName),
-                            totalItems: 0,
-                            subtotal: "₱ 0.00",
-                            subtotalValue: 0,
-                            isAllSelected: false,
-                            items: [],
-                        };
-                    }
-
-                    acc[vendorId].items.push({
-                        id: String(item.id),
-                        productId: String(product.id ?? item.product_id),
-                        name: product.name,
-                        category: getSingleRelation(product.categories)?.name ?? "Others",
-                        quantity,
-                        stock,
-                        price: `₱ ${unitPrice.toFixed(2)}`,
-                        priceValue: unitPrice,
-                        subtotal: `₱ ${subtotalValue.toFixed(2)}`,
-                        subtotalValue,
-                        image: productImageUrl,
-                        unit: getSingleRelation(product.units)?.name ?? "unit",
-                        unitLabel: `Per ${getSingleRelation(product.units)?.name ?? "unit"}`,
-                        isSelected: selectedItemIds.current.has(
-                            String(item.id),
-                        ),
-                    });
-
-                    acc[vendorId].totalItems += 1;
-                    acc[vendorId].subtotalValue += subtotalValue;
-                    acc[vendorId].subtotal = `₱ ${
-                        acc[vendorId].subtotalValue.toFixed(2)
-                    }`;
-
-                    return acc;
-                },
-                {},
-            );
-
-            setCartGroups(
-                Object.values(groupedCart).map((group) => ({
-                    ...group,
-                    isAllSelected: group.items.length > 0 &&
-                        group.items.every((item) => item.isSelected),
-                })),
-            );
-        } catch (error) {
-            console.error("Error fetching cart:", error);
-            setCartGroups([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [session?.user.id]);
-
-    useFocusEffect(useCallback(() => {
-        fetchCart();
-    }, [fetchCart]));
-
-    useEffect(() => {
-        selectedItemIds.current = new Set(
-            cartGroups.flatMap((group) =>
-                group.items
-                    .filter((item) => item.isSelected)
-                    .map((item) => item.id)
-            ),
+        return { userId, rows };
+      });
+    } catch (error) {
+      if (currentUserId.current === userId) {
+        setMutationError(
+          error instanceof Error
+            ? error.message
+            : "Couldn’t update your cart. Try again.",
         );
-    }, [cartGroups]);
+      }
+    } finally {
+      if (currentUserId.current === userId) await fetchCart();
 
-    const syncItemQuantity = useCallback(
-        async (itemId: string, quantity: number) => {
-            const { error } = await supabase
-                .from("cart_items")
-                .update({
-                    quantity,
-                    updated_at: new Date().toISOString(),
-                })
-                .eq("id", itemId);
+      mutationLock.current = false;
+      setPendingItemId(null);
+    }
+  };
 
-            if (error) throw new Error(error.message);
-        },
-        [],
-    );
+  const handleOpenVendorCart = (vendorId: number) => {
+    if (navigationLock.current || pendingItemId !== null) return;
+    if (
+      !cartGroups.some(
+        (group) => group.vendorId === vendorId && group.vendorAvailable,
+      )
+    )
+      return;
 
-    const toggleVendorSelection = useCallback((vendorId: string) => {
-        setCartGroups((prev) =>
-            prev.map((group) => {
-                if (group.vendorId !== vendorId) return group;
+    setSelectedVendorId(vendorId);
+    navigationLock.current = true;
+    router.push({
+      pathname: "/(app)/cart/[vendorId]",
+      params: { vendorId: String(vendorId) },
+    });
+  };
 
-                const nextSelectedState = !group.items.every((item) =>
-                    item.isSelected
-                );
+  const handleCheckout = () => {
+    if (!canCheckout || !selectedGroup?.vendorId || navigationLock.current)
+      return;
 
-                const updatedItems = group.items.map((item) => ({
-                    ...item,
-                    isSelected: nextSelectedState,
-                }));
+    navigationLock.current = true;
+    router.push({
+      pathname: "/(app)/checkout",
+      params: { vendorId: String(selectedGroup.vendorId), fulfillment },
+    });
+  };
 
-                return {
-                    ...group,
-                    isAllSelected: nextSelectedState,
-                    items: updatedItems,
-                };
-            })
-        );
-    }, []);
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(app)/(consumer-tabs)/home");
+  };
 
-    const toggleItemSelection = useCallback(
-        (vendorId: string, itemId: string) => {
-            setCartGroups((prev) =>
-                prev.map((group) => {
-                    if (group.vendorId !== vendorId) return group;
+  return {
+    isLoggedIn: Boolean(userId),
+    loading: auth.isLoading || !snapshot || snapshot.userId !== userId,
+    loadError,
+    mutationError,
+    fetchCart,
+    cartGroups,
+    cartCount: cartGroups.reduce(
+      (count, group) => count + group.items.length,
+      0,
+    ),
+    numSelectableVendors: purchasableGroups.length,
+    selectedGroup,
+    selectVendor: setSelectedVendorId,
+    fulfillment,
+    setFulfillment,
+    subtotal,
+    deliveryFee,
+    total: roundMoney(subtotal + deliveryFee),
+    canCheckout,
+    pendingItemId,
+    removalTarget,
+    handleBack,
+    handleBrowseProducts: () => {
+      if (userId) router.navigate("/(app)/(consumer-tabs)/home");
+      else router.push("/(auth)/login");
+    },
+    handleViewVendor: (vendorId: number) =>
+      router.push(`/(app)/vendors/${vendorId}`),
+    handleViewItem: (productId: number) =>
+      router.push(`/(app)/products/${productId}`),
+    handleCheckout,
+    handleOpenVendorCart,
+    changeQuantity: (item: CartItem, change: number) => {
+      const quantity = item.quantity + change;
 
-                    const updatedItems = group.items.map((item) =>
-                        item.id === itemId
-                            ? { ...item, isSelected: !item.isSelected }
-                            : item
-                    );
+      if (quantity >= 1 && (change < 0 || item.canIncrease)) {
+        void updateQuantity(item, quantity);
+      }
+    },
+    requestRemoval: setRemovalTarget,
+    cancelRemoval: () => setRemovalTarget(null),
+    confirmRemoval: () => {
+      if (!removalTarget) return;
 
-                    return {
-                        ...group,
-                        isAllSelected: updatedItems.every((item) =>
-                            item.isSelected
-                        ),
-                        items: updatedItems,
-                    };
-                })
-            );
-        },
-        [],
-    );
-
-    const decreaseQuantity = useCallback(async (itemId: string) => {
-        const currentItem = cartGroups
-            .flatMap((group) => group.items)
-            .find((item) => item.id === itemId);
-
-        if (!currentItem || currentItem.quantity <= 1) return;
-
-        const nextQuantity = currentItem.quantity - 1;
-
-        try {
-            setCartGroups((prev) =>
-                prev.map((group) => {
-                    const updatedItems = group.items.map((item) => {
-                        if (item.id !== itemId) return item;
-
-                        const nextSubtotalValue = nextQuantity *
-                            item.priceValue;
-
-                        return {
-                            ...item,
-                            quantity: nextQuantity,
-                            subtotalValue: nextSubtotalValue,
-                            subtotal: `₱ ${nextSubtotalValue.toFixed(2)}`,
-                        };
-                    });
-
-                    const nextGroupSubtotalValue = updatedItems.reduce(
-                        (total, item) => total + item.subtotalValue,
-                        0,
-                    );
-
-                    return {
-                        ...group,
-                        subtotalValue: nextGroupSubtotalValue,
-                        subtotal: `₱ ${nextGroupSubtotalValue.toFixed(2)}`,
-                        items: updatedItems,
-                    };
-                })
-            );
-
-            await syncItemQuantity(itemId, nextQuantity);
-        } catch (error) {
-            console.error("Error decreasing quantity:", error);
-            Alert.alert("Error", "Failed to update quantity.");
-        }
-    }, [cartGroups, syncItemQuantity]);
-
-    const increaseQuantity = useCallback(async (itemId: string) => {
-        const currentItem = cartGroups
-            .flatMap((group) => group.items)
-            .find((item) => item.id === itemId);
-
-        if (!currentItem) return;
-
-        const nextQuantity = currentItem.quantity + 1;
-
-        try {
-            setCartGroups((prev) =>
-                prev.map((group) => {
-                    const updatedItems = group.items.map((item) => {
-                        if (item.id !== itemId) return item;
-
-                        const nextSubtotalValue = nextQuantity *
-                            item.priceValue;
-
-                        return {
-                            ...item,
-                            quantity: nextQuantity,
-                            subtotalValue: nextSubtotalValue,
-                            subtotal: `₱ ${nextSubtotalValue.toFixed(2)}`,
-                        };
-                    });
-
-                    const nextGroupSubtotalValue = updatedItems.reduce(
-                        (total, item) => total + item.subtotalValue,
-                        0,
-                    );
-
-                    return {
-                        ...group,
-                        subtotalValue: nextGroupSubtotalValue,
-                        subtotal: `₱ ${nextGroupSubtotalValue.toFixed(2)}`,
-                        items: updatedItems,
-                    };
-                })
-            );
-
-            await syncItemQuantity(itemId, nextQuantity);
-        } catch (error) {
-            console.error("Error increasing quantity:", error);
-            Alert.alert("Error", "Failed to update quantity.");
-        }
-    }, [cartGroups, syncItemQuantity]);
-
-    const deleteCartItem = useCallback(
-        async (vendorId: string, itemId: string) => {
-            try {
-                const { error } = await supabase
-                    .from("cart_items")
-                    .delete()
-                    .eq("id", itemId);
-
-                if (error) throw new Error(error.message);
-
-                setCartGroups((prev) =>
-                    prev
-                        .map((group) => {
-                            if (group.vendorId !== vendorId) return group;
-
-                            const updatedItems = group.items.filter((item) =>
-                                item.id !== itemId
-                            );
-
-                            const nextGroupSubtotalValue = updatedItems.reduce(
-                                (total, item) => total + item.subtotalValue,
-                                0,
-                            );
-
-                            return {
-                                ...group,
-                                totalItems: updatedItems.length,
-                                subtotalValue: nextGroupSubtotalValue,
-                                subtotal: `₱ ${
-                                    nextGroupSubtotalValue.toFixed(2)
-                                }`,
-                                isAllSelected: updatedItems.length > 0 &&
-                                    updatedItems.every((item) =>
-                                        item.isSelected
-                                    ),
-                                items: updatedItems,
-                            };
-                        })
-                        .filter((group) => group.items.length > 0)
-                );
-            } catch (error) {
-                console.error("Error deleting cart item:", error);
-                Alert.alert("Error", "Failed to delete item.");
-            }
-        },
-        [],
-    );
-
-    const cartCount = useMemo(() => {
-        return cartGroups.reduce(
-            (total, group) => total + group.items.length,
-            0,
-        );
-    }, [cartGroups]);
-
-    const selectedSubtotal = useMemo(() => {
-        const subtotalValue = cartGroups.reduce((total, group) => {
-            const groupSelectedSubtotal = group.items.reduce(
-                (itemTotal, item) => {
-                    if (!item.isSelected) return itemTotal;
-
-                    return itemTotal + item.subtotalValue;
-                },
-                0,
-            );
-
-            return total + groupSelectedSubtotal;
-        }, 0);
-
-        return `₱ ${subtotalValue.toFixed(2)}`;
-    }, [cartGroups]);
-
-    const selectedCheckoutItems = useMemo(() => {
-        return cartGroups.flatMap((group) =>
-            group.items
-                .filter((item) => item.isSelected)
-                .map((item) => ({
-                    cartItemId: item.id,
-                    productId: item.productId,
-                    vendorId: group.vendorId,
-                    vendorName: group.vendorName,
-                    vendorImage: group.vendorImage,
-                    vendorInitials: group.vendorInitials,
-                    productName: item.name,
-                    quantity: item.quantity,
-                    unit: item.unit,
-                    unitPrice: item.priceValue,
-                    category: item.category,
-                    subtotal: item.subtotalValue,
-                    image: item.image,
-                }))
-        );
-    }, [cartGroups]);
-
-    const handleProceedToCheckout = useCallback(async () => {
-        if (selectedCheckoutItems.length === 0) {
-            Alert.alert(
-                "No selected items",
-                "Please select at least one item.",
-            );
-            return;
-        }
-
-        try {
-            setIsProceedingToCheckout(true);
-
-            const productIds = selectedCheckoutItems.map((item) =>
-                Number(item.productId)
-            );
-
-            const { data: latestProducts, error: latestProductsError } =
-                await supabase
-                    .from("products")
-                    .select("id, stock")
-                    .eq("status", "active")
-                    .in("id", productIds);
-
-            if (latestProductsError) {
-                throw new Error(latestProductsError.message);
-            }
-
-            const latestStockByProductId = new Map(
-                (latestProducts ?? []).map((product) => [
-                    String(product.id),
-                    Number(product.stock ?? 0),
-                ]),
-            );
-
-            const hasInsufficientStock = selectedCheckoutItems.some((item) => {
-                const currentStock = latestStockByProductId.get(item.productId);
-
-                return currentStock === undefined ||
-                    item.quantity > currentStock;
-            });
-
-            if (hasInsufficientStock) {
-                Alert.alert(
-                    "Insufficient Stock",
-                    "One or more selected items no longer have enough stock for the quantity in your cart.",
-                );
-                await fetchCart();
-                return;
-            }
-
-            router.push({
-                pathname: "/checkout",
-                params: {
-                    selectedItems: JSON.stringify(selectedCheckoutItems),
-                },
-            });
-        } catch (error) {
-            console.error("Error proceeding to checkout:", error);
-            Alert.alert("Error", "Failed to proceed to checkout.");
-        } finally {
-            setIsProceedingToCheckout(false);
-        }
-    }, [fetchCart, selectedCheckoutItems]);
-
-    const handleBack = useCallback(() => {
-        router.back();
-    }, []);
-
-    const handleBrowseProducts = useCallback(() => {
-        if (!isLoggedIn) {
-            router.push("/(auth)/login");
-            return;
-        }
-
-        router.back();
-    }, [isLoggedIn]);
-
-    const handleDeleteCartItem = useCallback(
-        (vendorId: string, itemId: string, itemName: string) => {
-            Alert.alert(
-                "Confirm Delete",
-                `Are you sure you want to delete item ${itemName}?`,
-                [
-                    { text: "Cancel" },
-                    {
-                        text: "Ok",
-                        onPress: () => {
-                            deleteCartItem(vendorId, itemId);
-                        },
-                    },
-                ],
-            );
-        },
-        [],
-    );
-
-    return {
-        isLoggedIn,
-        loading,
-        cartGroups,
-        cartCount,
-        selectedSubtotal,
-        isProceedingToCheckout,
-        handleBack,
-        handleBrowseProducts,
-        toggleVendorSelection,
-        toggleItemSelection,
-        decreaseQuantity,
-        increaseQuantity,
-        handleDeleteCartItem,
-        handleProceedToCheckout,
-    };
+      void updateQuantity(removalTarget, 0);
+      setRemovalTarget(null);
+    },
+  };
 };

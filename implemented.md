@@ -89,3 +89,39 @@
 - Verified the redesigned callback on Android with a real provider-error deep link, readable error text and an unobstructed primary action; Back to login opens the existing login screen. Captured the final emulator UI for review. All 26 focused auth regressions, mobile TypeScript, scoped formatting/whitespace checks, and Android/iOS/web Expo exports with 74 static routes pass. Restarted the existing `palenque` tmux Expo session with Node 22 and a fresh cache, leaving one server and the app running.
 
 - Social Complete Profile keeps the verified Auth mobile number visible in a shaded locked field with a green checked verification label. Provider names no longer prefill registration, and manually entered names stay in the form through phone verification.
+
+## Consumer ordering
+
+- Rebuilt Product Details and My Cart from the supplied references. Vendors can describe products and opt kilogram or 500 g listings into portion pricing. Consumers can choose 250 g, 500 g, 1 kg, or enter a custom weight, and see the prorated price before adding it to the cart.
+- Grouped cart lines by vendor and limited each checkout to one vendor, preserving the other vendors' items. Rebuilt checkout, delivery address entry, and order confirmation. Pickup is free and requires no address. Delivery adds the existing ₱50 fee and requires an owned saved address. Buy Now supports both fulfillment methods.
+- Added the `consumer-ordering` Edge Function and Supabase migrations for portion inventory, private cart and order access, immutable delivery address snapshots, and atomic checkout. The server rechecks the quote and stock, and repeated placement requests return the same order. Marketplace rankings still use aggregate sales. Applied both migrations locally and regenerated database types. Hosted deployment requires both migrations and deployments of `consumer-ordering` and `vendor-products`.
+- Verified delivery from product selection through the persisted receipt in mobile-width Chromium, and verified pickup, delivery, address ownership, partial stock, retries, and concurrent checkout against local Supabase. Mobile TypeScript, server build, Android/iOS/web Expo export, and database regressions passed. The full suite passes 139 of 140 tests. The existing login snackbar timing regression still fails.
+- Realigned every screen changed during the ordering redesign with Palenque's existing primary orange, Poppins typography, 8px corners, and original UI scale. Restored 20px page titles, 18px actions with 16px vertical padding, the 250px product image, and the original confirmation icon size. Retained the Product and Cart SVG composition with the existing marketplace styling.
+
+- Matched product/cart controls to the supplied SVG, removed the Product Details Buy Now entry and handler, and added an accessible address-required warning in the sticky checkout footer for delivery orders without a selected address.
+
+- Restored original product/cart UI scaling while retaining the current layout, outlined circular quantity controls, and Add to Cart flow.
+
+- Moved fulfillment, Order Summary, and Checkout into a separate vendor-cart review route. Main cart retains vendor selection and View links, and opening a group carries its selection through review to the existing checkout.
+
+- Both the vendor selection circle and group header in the main cart now select the vendor and open Review order.
+
+## Consumer delivery addresses
+
+- Added My Address under consumer Profile with paginated owned addresses, database-backed address types, dedicated add/edit routes, unchanged-save detection, and confirmed deletion.
+- Added Google Maps renderers for web and native devices, debounced Places (New) search, map pin selection, reverse geocoding, and current-location selection. Google Geocoding falls back to Places Details and LocationIQ when unavailable.
+- Checkout Add address now opens My Address. Returning refreshes addresses and preserves valid selections. Deleting the selected address disables delivery placement until an address is available.
+- Configured the supplied Google client and server keys in ignored environment files. Added the authenticated address-location Edge Function and native map configuration. Hosted deployments require the new function and server secrets. No database schema changes were required.
+- Verified the full address flow in Chromium, including Profile navigation, search selection, map/GPS selection, address types, add/edit/delete, disabled unchanged edits, and checkout refresh. Verified real Google Maps web rendering and live provider plus local database operations with disposable accounts. All 13 focused mobile address/checkout tests and seven Edge tests pass. The full suite passes 147 of 148 tests, with the existing snackbar timing failure.
+- Mobile TypeScript, formatting, Android/iOS/web exports with 82 routes, and the Android debug build pass. Installed the rebuilt Android app while preserving app data and restarted the shared mobile session with a fresh cache. Google Geocoding currently requires project billing, so its configured fallback handles lookups. The supplied client key is rejected by Maps SDK for Android; the native app shows its map-unavailable placeholder until SDK authorization is configured. iOS native rendering remains unverified.
+
+## Default delivery addresses
+
+- Added the default-address switch to Add and Edit address, including unchanged-preference detection and a custom replacement confirmation. The prompt identifies the current default, keeps the form unsaved on cancellation, blocks repeated submissions, and asks again if a concurrent save changed the default.
+- Address saves use an authenticated database function that verifies ownership and replaces defaults in one transaction. A per-consumer lock serializes saves, and a partial unique index limits each consumer to one default delivery address.
+- Checkout selects the default initially, automatically selects a sole address without a default, and requires selection when multiple addresses have no default. Returning from address management preserves a valid selection or applies the fallback after deletion.
+- Applied migration `20261212000000_consumer_default_addresses.sql` locally. Hosted environments need the same migration; no new Edge Function deployment is required.
+- Verified all 26 focused address-form, address-management, checkout, and address API tests with Node 24, covering replacement cancellation, confirmation retries, concurrent default changes, unchanged editing, initial checkout selection, and deleted-address handling. Atomic SQL regressions and live authenticated REST and concurrent-save checks pass; temporary fixtures were removed.
+- Mobile TypeScript, the server build, and Android/iOS/web Expo exports pass. Verified the default-address switch renders and toggles on and off on the native Android emulator without saving. The broader suite retains the existing login-snackbar timing failure.
+
+- Cart vendor groups now appear newest first based on each vendor’s latest cart-item addition, including additions fetched on later pages. Product order within a group and existing cart selection, quantity, and checkout behavior remain unchanged. All 19 focused cart-ordering and vendor UI tests, mobile TypeScript, formatting/whitespace checks, and the Android Expo export pass.

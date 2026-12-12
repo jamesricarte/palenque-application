@@ -452,3 +452,9 @@ verify_jwt = false
 
 [functions.admin-vendor-applications]
 verify_jwt = false
+
+[functions.consumer-ordering]
+verify_jwt = false
+
+[functions.address-location]
+verify_jwt = false

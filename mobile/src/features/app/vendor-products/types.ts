@@ -5,6 +5,8 @@ export type VendorProduct = {
   id: number;
   vendor_id: number;
   name: string;
+  description: string | null;
+  allows_portions: boolean;
   category: number;
   category_name: string;
   price: number;
@@ -20,10 +22,13 @@ export type VendorProduct = {
 export type UpdateVendorProductInput = {
   productId: number;
   name: string;
+  description?: string | null;
+  allowsPortions?: boolean;
   category: number;
   price: number;
   unit: number;
   stock: number;
+  expectedStock?: number;
   status: "active" | "disabled";
   image?: {
     base64: string;
@@ -52,7 +57,7 @@ export type VendorProductListOptions = {
 
 export type CreateVendorProductInput = Omit<
   UpdateVendorProductInput,
-  "productId" | "status" | "image"
+  "productId" | "status" | "image" | "expectedStock"
 > & {
   image: NonNullable<UpdateVendorProductInput["image"]>;
 };

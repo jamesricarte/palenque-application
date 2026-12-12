@@ -120,7 +120,8 @@ const VendorOrdersScreen = () => {
                         Order #{order.orderNumber}
                       </Text>
                       <Text className="font-sans mt-1 text-lg text-white-700">
-                        Customer: {order.customerName}
+                        {order.customerName} ·{" "}
+                        {order.fulfillment === "pickup" ? "Pickup" : "Delivery"}
                       </Text>
                     </View>
 

@@ -62,3 +62,21 @@ Vendor product category and unit fields, including editing, and the vendor appli
 Fade the dark backdrop independently while the panel slides from the bottom. Reserve bottom safe-area padding, constrain long option lists to 70% of the screen, and allow scrolling. Dismiss through the backdrop, close icon, system Back, or downward header drag; paused drags below half the sheet height return without bouncing. Dismiss the keyboard when opening.
 
 Add Products displays a persistent Philippine peso symbol at the left of the price input and a separate Current stock field below the price/unit row. Keep the existing Poppins typography, palette, input corners, and orange Save Product action.
+
+## Consumer ordering
+
+Product Details follows the product screen reference with a wide product photo, an availability pill alongside the name and unit price, and the vendor's product description. The vendor card shows the market and a short vendor profile description when available. Portion-enabled products show a segmented 250 g, 500 g, 1 kg, and Custom selector. Show the per-portion price and quantity near the selector, with the subtotal and primary Add to Cart action in a fixed white footer.
+
+The cart stacks products beneath their vendor and market heading. Use an orange border and a selection indicator for the vendor going to checkout. Each item has its own quantity control and removal action. The main cart lists vendor groups with selection circles and View links. Opening a group displays a separate vendor-cart review screen with that same group at the top, followed by the pickup and delivery segmented control and Order Summary. Its fixed Checkout action opens the existing checkout. Checkout and confirmation reuse the cart's visual hierarchy, with a location card and readable prices. Confirmation uses the green status color to mark the placed order.
+
+Product Details and Cart retain the current SVG-based composition and outlined circular quantity controls, scaled to the original application UI. Use centered 20px titles, a 250px product image, 18px prices and action labels, 16px body/control text, 14px metadata, and 16px vertical primary-action padding. Checkout and confirmation retain their existing application scale. Keep 16px gutters, modest corners, Poppins, and the established primary orange.
+
+- Product Details and Cart follow the explicit Product Screen.svg control styling, with outlined circular plus/minus visuals sized for the original application scale and at least 44px touch targets. Product details exposes Add to Cart. The checkout footer displays a red address-required message whenever delivery has no selected address.
+
+## Delivery address management
+
+My Address uses the established pale workspace, white 8px bordered cards, 20px header, and 16px address text. Each card shows its database-backed address type, optional default indicator, and Edit and Delete actions. Add address stays in a white bottom action tray.
+
+Add and Edit address use a white screen with a search field, suggestions, current-location action, and a 260px map. The selected location appears beneath the map, followed by editable address details and address-type choices. Use the brand orange for selection and Save address, and reserve red for validation or deletion. Keep the loading, missing-location, and map-unavailable messages readable at the same scale as checkout.
+
+Place Set as default address beneath the address-type choices in a white bordered card with an orange native switch, 16px semibold label, and muted supporting text. Replacing another default opens a centered white confirmation modal over the fading dark backdrop. Show the current default address on a pale surface, use a bordered Cancel action and orange Continue action, and allow dismissal through Cancel, the backdrop, or system Back before saving. Keep 8px corners, Poppins text, and 56px action targets. Errors and saving feedback remain inside the modal.

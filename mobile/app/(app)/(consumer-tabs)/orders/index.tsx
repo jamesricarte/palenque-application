@@ -42,15 +42,14 @@ const emptyStateCopyMap = {
     description:
       "Your fresh picks are not being packed just yet. Check again after your next order is confirmed.",
   },
-  "On the Way": {
-    title: "No orders on the way",
-    description:
-      "There are no wet market orders currently out for delivery to your doorstep.",
+  Ready: {
+    title: "No orders ready yet",
+    description: "Orders ready for pickup or delivery will appear here.",
   },
   Completed: {
     title: "No completed orders yet",
     description:
-      "Finished orders from your market runs will show up here after they have been delivered.",
+      "Orders will appear here after they have been picked up or delivered.",
   },
   Cancelled: {
     title: "No cancelled orders",
@@ -179,7 +178,9 @@ const VendorOrdersScreen = () => {
                       className={`px-4 py-1 rounded-full ${statusClassNameMap[order.status]}`}
                     >
                       <Text className="font-sans text-sm text-white">
-                        {statusLabelMap[order.status]}
+                        {order.status === "ready" && order.fulfillment === "pickup"
+                          ? "Ready for pickup"
+                          : statusLabelMap[order.status]}
                       </Text>
                     </View>
                   </View>

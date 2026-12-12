@@ -7,6 +7,7 @@ import {
 } from "./validation.ts";
 import { signCleanupToken, verifyCleanupToken } from "./cleanupToken.ts";
 import { createProduct } from "./createProduct.ts";
+import { productColumns } from "./constants.ts";
 import { hasAuthenticatedRole } from "../_shared/sessionClaims.ts";
 
 const responseHeaders = {
@@ -17,8 +18,6 @@ const responseHeaders = {
   "Content-Type": "application/json",
   "Cache-Control": "no-store",
 };
-const productColumns =
-  "id, vendor_id, name, category, categories(name), price, unit, units(name), stock, status, image_path, created_at";
 const respond = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: responseHeaders });
 const requireDatabaseResult = (
@@ -36,6 +35,8 @@ export const createVendorProductsHandler = (
 ) => {
   const serializeProduct = (product: any) => ({
     ...product,
+    description: product.description ?? null,
+    allows_portions: product.allows_portions ?? false,
     category_name: product.categories?.name ?? null,
     unit_name: product.units?.name ?? null,
     imageUrl: product.image_path
@@ -434,11 +435,14 @@ export const createVendorProductsHandler = (
       }
 
       const options = await getOptions();
-      const fields = validateProductUpdate(
+      const { stock, ...fields } = validateProductUpdate(
         input,
         options.categories.map((category: any) => category.id),
-        options.units.map((unit: any) => unit.id),
+        options.units,
+        product.allows_portions,
       );
+      const updatesStock = input.expectedStock === undefined ||
+        stock !== input.expectedStock || fields.unit !== product.unit;
       let newImagePath: string | null = null;
 
       if (input.image !== undefined) {
@@ -496,11 +500,16 @@ export const createVendorProductsHandler = (
           .from("products")
           .update({
             ...fields,
+            ...(updatesStock ? { stock } : {}),
             ...(newImagePath ? { image_path: newImagePath } : {}),
           })
           .eq("id", productId)
           .eq("vendor_id", vendor.id)
-          .eq("status", product.status);
+          .eq("status", product.status)
+          .eq("unit", product.unit);
+
+        if (updatesStock)
+          update = update.eq("stock", input.expectedStock ?? product.stock);
 
         update = product.image_path
           ? update.eq("image_path", product.image_path)

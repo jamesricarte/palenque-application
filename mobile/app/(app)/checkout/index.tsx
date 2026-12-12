@@ -1,387 +1,218 @@
-import { themeColors } from "@/src/constants/theme";
-import React from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { StatusBar } from "expo-status-bar";
 import {
-  View,
-  Text,
-  Pressable,
-  Image,
-  ScrollView,
   ActivityIndicator,
-  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
+import { themeColors } from "@/src/constants/theme";
+import { CartFulfillment } from "@/src/features/app/cart/components/CartFulfillment";
+import { CheckoutAddressSelector } from "@/src/features/app/checkout/components/CheckoutAddressSelector";
+import { CheckoutItems } from "@/src/features/app/checkout/components/CheckoutItems";
 import { useCheckout } from "@/src/features/app/checkout/useCheckout";
+import { OrderingHeader } from "@/src/features/app/ordering/components/OrderingHeader";
+import { OrderingTotals } from "@/src/features/app/ordering/components/OrderingTotals";
+import { formatMoney } from "@/src/features/app/ordering/pricing";
 
 const CheckoutScreen = () => {
-  const {
-    loading,
-    addresses,
-    selectedAddress,
-    isAddressModalVisible,
-    isPlacingOrder,
-    user,
-    vendorGroups,
-    subtotal,
-    deliveryFee,
-    totalAmount,
-    handleBack,
-    openAddressModal,
-    closeAddressModal,
-    handleSelectAddress,
-    handlePlaceOrder,
-  } = useCheckout();
-
-  const fullName = `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim();
-  const formattedAddress = selectedAddress
-    ? [
-        selectedAddress.street_address,
-        selectedAddress.barangay,
-        selectedAddress.city,
-        selectedAddress.province,
-        selectedAddress.postal_code,
-      ]
-        .filter(Boolean)
-        .join(", ")
-    : "";
+  const checkout = useCheckout();
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
       <StatusBar style="dark" />
+      <OrderingHeader
+        title="Checkout"
+        onBack={checkout.isPlacingOrder ? undefined : checkout.handleBack}
+      />
 
-      {/* Header */}
-      <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
-        <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
-        </Pressable>
+      {checkout.directCheckout ? (
+        <View className="px-4 pt-4">
+          <CartFulfillment
+            fulfillment={checkout.isDelivery ? "delivery" : "pickup"}
+            pickupLocation={null}
+            onChange={checkout.changeDirectFulfillment}
+            disabled={checkout.quoteLoading || checkout.isPlacingOrder}
+            showDetails={false}
+          />
+        </View>
+      ) : null}
 
-        <Text className="text-xl font-bold text-brandBlack-500">Checkout</Text>
-      </View>
-
-      {loading ? (
-        <View className="flex-1 px-4 pt-8">
-          <View className="items-center justify-center flex-1">
-            <ActivityIndicator size="large" color={themeColors.primary} />
-
-            <View className="w-full gap-4 mt-8">
-              <View className="h-24 rounded-lg bg-surface" />
-              <View className="h-40 rounded-lg bg-surface" />
-              <View className="h-28 rounded-lg bg-surface" />
-            </View>
-          </View>
+      {checkout.loading ? (
+        <View
+          className="flex-1 gap-4 px-4 pt-4"
+          accessibilityLabel="Loading checkout"
+        >
+          <View className="h-24 rounded-lg bg-surface" />
+          <View className="h-40 rounded-lg bg-surface" />
+          <ActivityIndicator className="mt-4" color={themeColors.primary} />
+        </View>
+      ) : !checkout.quote ? (
+        <View className="flex-1 items-center justify-center gap-3 px-8">
+          <Ionicons name="basket-outline" size={32} color={themeColors.muted} />
+          <Text className="text-center text-base font-semibold text-brandBlack-500">
+            Checkout is unavailable
+          </Text>
+          <Text className="text-center font-sans text-base leading-6 text-white-700">
+            {checkout.quoteError}
+          </Text>
+          <Pressable
+            className="min-h-11 justify-center"
+            accessibilityRole="button"
+            onPress={checkout.refreshOrder}
+          >
+            <Text className="text-base font-semibold text-primary-500">
+              Try again
+            </Text>
+          </Pressable>
         </View>
       ) : (
-        <View className="flex-1">
+        <>
           <ScrollView
             className="flex-1"
-            contentContainerStyle={{
-              paddingHorizontal: 16,
-              paddingTop: 20,
-              paddingBottom: 160,
-            }}
-            showsVerticalScrollIndicator={false}
+            contentContainerClassName="gap-5 px-4 pb-6 pt-4"
           >
-            {/* Delivery Address */}
-            <View className="mb-4 p-4 rounded-lg bg-white border border-white-600">
-              <View className="flex-row justify-between mb-2">
+            {checkout.isDelivery ? (
+              <CheckoutAddressSelector
+                addresses={checkout.addresses}
+                selectedAddress={checkout.selectedAddress}
+                loading={checkout.addressLoading}
+                error={checkout.addressError}
+                hasMore={checkout.hasMoreAddresses}
+                disabled={checkout.isPlacingOrder}
+                onSelectAddress={checkout.selectAddress}
+                onAddAddress={checkout.openAddressForm}
+                onRetry={checkout.retryAddresses}
+                onMore={checkout.loadMoreAddresses}
+              />
+            ) : (
+              <View className="gap-3">
                 <Text className="text-[18px] font-semibold text-brandBlack-500">
-                  Delivery Address
+                  Pickup location
                 </Text>
-
-                <Pressable onPress={openAddressModal} hitSlop={10}>
-                  <Text className="font-sans text-primary-500">Change</Text>
-                </Pressable>
-              </View>
-
-              {selectedAddress ? (
-                <>
-                  <View className="flex-row items-center gap-2 mb-1">
-                    <Text className="font-sans text-[16px] text-brandBlack-500">
-                      {fullName || "Saved Address"}
-                    </Text>
-
-                    {selectedAddress.addressLabel ? (
-                      <View className="px-2 py-1 rounded-full bg-surface">
-                        <Text className="font-sans text-[12px] text-brandBlack-500">
-                          {selectedAddress.addressLabel}
-                        </Text>
-                      </View>
-                    ) : null}
+                <View className="flex-row items-start gap-3 rounded-lg border border-white-600 bg-white p-4">
+                  <View className="h-10 w-10 items-center justify-center rounded-lg bg-secondary-500/10">
+                    <Ionicons
+                      name="location-outline"
+                      size={20}
+                      color={themeColors.secondary}
+                    />
                   </View>
-
-                  <Text className="font-sans text-[15px] text-brandBlack-500">
-                    {formattedAddress}
-                  </Text>
-                  <Text className="font-sans text-[15px] text-brandBlack-500">
-                    {user?.phone ?? "No phone number"}
-                  </Text>
-                </>
-              ) : (
-                <View className="px-4 py-4 rounded-lg bg-surface">
-                  <Text className="font-sans text-[15px] text-brandBlack-500">
-                    No saved delivery address found.
-                  </Text>
-                  <Text className="font-sans mt-1 text-[14px] text-brandBlack-500">
-                    Add an address from your profile setup to continue checkout.
-                  </Text>
+                  <View className="flex-1 gap-1">
+                    <Text className="text-[18px] font-semibold text-brandBlack-500">
+                      {checkout.quote.marketName || checkout.quote.vendorName}
+                    </Text>
+                    <Text className="font-sans text-sm leading-6 text-white-700">
+                      Pick up from {checkout.quote.vendorName} once your order
+                      is ready.
+                    </Text>
+                  </View>
                 </View>
+              </View>
+            )}
+
+            <View className="gap-3">
+              <Text className="text-[18px] font-semibold text-brandBlack-500">
+                Order summary
+              </Text>
+              <CheckoutItems quote={checkout.quote} />
+              {checkout.quoteLoading ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  className="rounded-lg border border-white-600 p-4 font-sans text-base text-white-700"
+                >
+                  Updating totals…
+                </Text>
+              ) : (
+                <OrderingTotals
+                  subtotal={checkout.quote.subtotal}
+                  deliveryFee={checkout.quote.deliveryFee}
+                  total={checkout.quote.total}
+                  fulfillment={checkout.isDelivery ? "delivery" : "pickup"}
+                />
               )}
             </View>
 
-            {/* Order Summary */}
-            <View className="mb-4 p-4 rounded-lg bg-white border border-white-600">
-              <View className="flex-row justify-between mb-4">
-                <Text className="text-[18px] font-semibold text-brandBlack-500">
-                  Order Summary
-                </Text>
-
-                <Text className="font-sans text-primary-500">Edit</Text>
-              </View>
-
-              <View className="gap-6">
-                {vendorGroups.map((group) => (
-                  <View key={group.vendorId}>
-                    <View className="flex-row items-center gap-2 mb-4">
-                      {group.vendorImage ? (
-                        <Image
-                          source={{ uri: group.vendorImage }}
-                          className="w-8 h-8 rounded-full"
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <View className="items-center justify-center w-8 h-8 rounded-full bg-surface">
-                          <Text className="text-[12px] font-semibold text-brandBlack-500">
-                            {group.vendorInitials}
-                          </Text>
-                        </View>
-                      )}
-
-                      <Text className="text-[16px] font-medium text-brandBlack-500">
-                        {group.vendorName}
-                      </Text>
-                    </View>
-
-                    <View className="gap-4">
-                      {group.items.map((item) => (
-                        <View key={item.productId} className="flex-row">
-                          <Image
-                            source={{ uri: item.image }}
-                            className="w-[60px] h-[60px] rounded-lg"
-                            resizeMode="cover"
-                          />
-
-                          <View className="flex-1 ml-3">
-                            <Text className="font-sans text-[16px] text-brandBlack-500">
-                              {item.productName}
-                            </Text>
-
-                            <Text className="font-sans text-[13px] text-white-700">
-                              Per Kilo
-                            </Text>
-
-                            <Text className="font-sans text-[16px] text-primary-500 mt-1">
-                              ₱ {item.unitPrice.toFixed(2)}
-                            </Text>
-                          </View>
-
-                          <Text className="font-sans text-[15px] text-brandBlack-500">
-                            Qty:{item.quantity}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            <View className="h-[1px] bg-surface my-6" />
-
-            {/* Totals */}
             <View className="gap-3">
-              <View className="flex-row justify-between">
-                <Text className="font-sans text-[16px] text-brandBlack-500">
-                  Subtotal:
-                </Text>
-
-                <Text className="font-sans text-[16px] text-primary-500">
-                  {subtotal}
-                </Text>
-              </View>
-
-              <View className="flex-row justify-between">
-                <Text className="font-sans text-[16px] text-brandBlack-500">
-                  Delivery Fee:
-                </Text>
-
-                <Text className="font-sans text-[16px] text-primary-500">
-                  {deliveryFee}
-                </Text>
-              </View>
-
-              <View className="flex-row justify-between mt-2">
-                <Text className="text-[18px] font-semibold text-brandBlack-500">
-                  Total Amount:
-                </Text>
-
-                <Text className="text-[18px] font-semibold text-primary-500">
-                  {totalAmount}
-                </Text>
-              </View>
-            </View>
-
-            {/* Payment Method */}
-            <View className="mt-8">
-              <Text className="mb-3 text-[18px] font-semibold text-brandBlack-500">
-                Payment Method
+              <Text className="text-[18px] font-semibold text-brandBlack-500">
+                Payment
               </Text>
-
-              <View className="px-4 py-4 border rounded-lg border-white-600">
-                <Text className="font-sans text-[16px] text-brandBlack-500">
-                  💵 Cash on Delivery
+              <View className="flex-row items-center gap-3 rounded-lg border border-white-600 p-4">
+                <Ionicons
+                  name="cash-outline"
+                  size={22}
+                  color={themeColors.secondary}
+                />
+                <Text className="text-base font-medium text-brandBlack-500">
+                  {checkout.isDelivery
+                    ? "Cash on delivery"
+                    : "Pay in cash at pickup"}
                 </Text>
               </View>
             </View>
           </ScrollView>
 
-          {/* Bottom Button */}
-          <View className="px-4 pt-5 pb-5 bg-white border-t border-white-600">
+          <View className="gap-3 border-t border-white-600 bg-white px-4 py-5">
+            {checkout.isDelivery && !checkout.selectedAddress ? (
+              <View className="flex-row items-start gap-2">
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={20}
+                  color={themeColors.danger}
+                />
+                <Text
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  className="flex-1 font-sans text-sm leading-5 text-danger"
+                >
+                  Add or select a delivery address to place your order.
+                </Text>
+              </View>
+            ) : null}
+            {checkout.orderError ? (
+              <View className="flex-row flex-wrap items-center gap-x-3">
+                <Text
+                  accessibilityRole="alert"
+                  className="min-w-[170px] flex-1 font-sans text-base text-danger"
+                >
+                  {checkout.orderError}
+                </Text>
+                <Pressable
+                  className="min-h-11 justify-center"
+                  accessibilityRole="button"
+                  disabled={checkout.quoteLoading}
+                  onPress={checkout.refreshOrder}
+                >
+                  <Text className="text-[18px] font-semibold text-brandBlack-500">
+                    Refresh order
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
             <Pressable
-              onPress={handlePlaceOrder}
-              disabled={!selectedAddress || isPlacingOrder}
-              className={`items-center justify-center py-4 bg-primary-500 rounded-lg ${
-                !selectedAddress || isPlacingOrder ? "opacity-70" : ""
-              }`}
+              className={`min-h-14 items-center justify-center rounded-lg bg-primary-500 px-4 py-4 ${checkout.canPlaceOrder ? "" : "opacity-50"}`}
+              disabled={!checkout.canPlaceOrder || checkout.isPlacingOrder}
+              onPress={checkout.handlePlaceOrder}
+              accessibilityRole="button"
+              accessibilityState={{ busy: checkout.isPlacingOrder }}
             >
-              {isPlacingOrder ? (
+              {checkout.isPlacingOrder ? (
                 <ActivityIndicator size="small" color={themeColors.white} />
               ) : (
                 <Text className="text-lg font-semibold text-white">
-                  Place Order – {totalAmount}
+                  {checkout.quoteLoading
+                    ? "Updating order…"
+                    : `Place order · ${formatMoney(checkout.quote.total)}`}
                 </Text>
               )}
             </Pressable>
           </View>
-        </View>
+        </>
       )}
-
-      <Modal
-        visible={isAddressModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={closeAddressModal}
-      >
-        <View className="justify-end flex-1 bg-black/40">
-          <Pressable
-            className="absolute inset-0"
-            onPress={closeAddressModal}
-            accessibilityLabel="Close address selector"
-          />
-          <View className="max-h-[85%] px-4 pt-6 pb-5 bg-white rounded-t-2xl">
-            <View className="flex-row items-center justify-between mb-5">
-              <Text className="text-xl font-bold text-brandBlack-500">
-                Select Address
-              </Text>
-
-              <Pressable onPress={closeAddressModal} hitSlop={10}>
-                <Ionicons name="close" size={28} color={themeColors.text} />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 8 }}
-            >
-              <View className="gap-3">
-                {addresses.map((address) => {
-                  const isSelected = selectedAddress?.id === address.id;
-                  const addressText = [
-                    address.street_address,
-                    address.barangay,
-                    address.city,
-                    address.province,
-                    address.postal_code,
-                  ]
-                    .filter(Boolean)
-                    .join(", ");
-
-                  return (
-                    <Pressable
-                      key={address.id}
-                      onPress={() => handleSelectAddress(address)}
-                      className={`p-4 rounded-lg border ${
-                        isSelected
-                          ? "border-primary-500 bg-white"
-                          : "border-white-600 bg-white"
-                      }`}
-                    >
-                      <View className="flex-row items-start justify-between gap-3">
-                        <View className="flex-1">
-                          <View className="flex-row items-center gap-2 mb-1">
-                            <Text className="text-[16px] font-medium text-brandBlack-500">
-                              {fullName || "Saved Address"}
-                            </Text>
-
-                            {address.addressLabel ? (
-                              <View className="px-2 py-1 rounded-full bg-surface">
-                                <Text className="font-sans text-[12px] text-brandBlack-500">
-                                  {address.addressLabel}
-                                </Text>
-                              </View>
-                            ) : null}
-
-                            {address.is_default ? (
-                              <View className="px-2 py-1 rounded-full bg-primary-500/10">
-                                <Text className="font-sans text-[12px] text-primary-500">
-                                  Default
-                                </Text>
-                              </View>
-                            ) : null}
-                          </View>
-
-                          <Text className="font-sans text-[14px] leading-5 text-brandBlack-500">
-                            {addressText}
-                          </Text>
-
-                          <Text className="font-sans mt-2 text-[14px] text-brandBlack-500">
-                            {user?.phone ?? "No phone number"}
-                          </Text>
-                        </View>
-
-                        <View
-                          className={`items-center justify-center w-6 h-6 rounded-full border ${
-                            isSelected
-                              ? "border-primary-500 bg-primary-500"
-                              : "border-white-600"
-                          }`}
-                        >
-                          {isSelected ? (
-                            <Ionicons
-                              name="checkmark"
-                              size={16}
-                              color="white"
-                            />
-                          ) : null}
-                        </View>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-
-                {addresses.length === 0 ? (
-                  <View className="px-4 py-5 rounded-lg bg-surface">
-                    <Text className="font-sans text-[15px] text-brandBlack-500">
-                      No saved addresses available.
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 };
