@@ -1,48 +1,40 @@
+import { VendorOrderBadge } from "@/src/features/app/vendor-tabs/components/VendorOrderBadge";
 import { themeColors } from "@/src/constants/theme";
-import React, { useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import React from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useAuth } from "@/src/hooks/useAuth";
 import HomeLoadingSkeleton from "@/src/features/app/vendor-tabs/home/components/HomeLoadingSkeleton";
-
-const salesPeriods = ["Today", "This Week", "This Month"] as const;
+import { useHome } from "@/src/features/app/vendor-tabs/home/useHome";
 
 const HomeScreen = () => {
-  const { user } = useAuth();
-  const [loading, setLoading] = useState<boolean>(true);
-  const [selectedPeriod, setSelectedPeriod] =
-    useState<(typeof salesPeriods)[number]>("Today");
-
-  const firstName = useMemo(() => {
-    return user?.first_name?.trim() || "Vendor";
-  }, [user?.first_name]);
-
-  const handleSelectSalesPeriod = () => {
-    setSelectedPeriod((currentPeriod) => {
-      const currentIndex = salesPeriods.indexOf(currentPeriod);
-      const nextIndex = (currentIndex + 1) % salesPeriods.length;
-
-      return salesPeriods[nextIndex];
-    });
-  };
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      setLoading(false);
-    }, 1000);
-  }, []);
+  const home = useHome();
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-surface">
       <StatusBar style="dark" />
 
       <ScrollView
+        alwaysBounceVertical
         className="flex-1"
-        contentContainerClassName="pt-3 pb-28"
+        contentContainerClassName="flex-grow pt-3 pb-28"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            enabled={home.canRefresh}
+            refreshing={home.refreshing}
+            onRefresh={home.handleRefresh}
+            colors={[themeColors.primary]}
+            tintColor={themeColors.primary}
+          />
+        }
       >
         <View className="mx-4">
           {/* Header */}
@@ -55,8 +47,10 @@ const HomeScreen = () => {
             </Pressable>
 
             <Pressable
-              onPress={() => router.push("/(app)/orders/vendor-orders")}
-              className="items-center justify-center w-10 h-10"
+              onPress={home.handleOpenOrders}
+              accessibilityRole="button"
+              accessibilityLabel={`Manage orders, ${home.orderCount} orders`}
+              className="relative items-center justify-center w-10 h-10"
               hitSlop={10}
             >
               <Ionicons
@@ -64,10 +58,11 @@ const HomeScreen = () => {
                 size={26}
                 color={themeColors.text}
               />
+              <VendorOrderBadge count={home.orderCount} />
             </Pressable>
           </View>
 
-          {loading ? (
+          {home.loading ? (
             <HomeLoadingSkeleton />
           ) : (
             <>
@@ -75,7 +70,7 @@ const HomeScreen = () => {
               <View className="flex-row items-center justify-between px-4 py-4 mt-6 bg-white border rounded-lg border-white-600">
                 <View className="flex-1 pr-4">
                   <Text className="text-xl font-semibold text-brandBlack-500">
-                    Welcome Back, {firstName}!
+                    Welcome Back, {home.firstName}!
                   </Text>
                   <Text className="font-sans mt-1 text-base text-white-700">
                     Here&apos;s what&apos;s happening in your store today
@@ -111,7 +106,7 @@ const HomeScreen = () => {
                 </Text>
 
                 <Pressable
-                  onPress={handleSelectSalesPeriod}
+                  onPress={home.handleSelectSalesPeriod}
                   className="flex-row items-center justify-between px-4 py-4 mt-3 bg-white border rounded-lg border-white-600"
                 >
                   <View className="flex-row items-center gap-3">
@@ -121,7 +116,7 @@ const HomeScreen = () => {
                       color={themeColors.text}
                     />
                     <Text className="font-sans text-lg text-brandBlack-500">
-                      {selectedPeriod}
+                      {home.selectedPeriod}
                     </Text>
                   </View>
 

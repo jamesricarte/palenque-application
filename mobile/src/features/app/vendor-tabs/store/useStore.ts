@@ -3,6 +3,7 @@ import { router, useFocusEffect, useNavigation } from "expo-router";
 
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
+import { useVendorOrderCount } from "@/src/hooks/useVendorOrderCount";
 import { getInitials } from "@/src/utils/getInitials";
 import {
   switchAccountMode,
@@ -19,6 +20,7 @@ type StoreDetails = {
 
 export const useStore = () => {
   const auth = useAuth();
+  const orders = useVendorOrderCount();
   const navigation = useNavigation<AccountModeNavigation>("/(app)");
   const vendorId = auth.vendorData?.id;
   const userId = auth.session?.user.id;
@@ -140,6 +142,7 @@ export const useStore = () => {
   }, [navigation, auth.setVendorData]);
 
   return {
+    orderCount: orders.orderCount,
     details,
     loading,
     refreshing,

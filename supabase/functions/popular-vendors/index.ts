@@ -55,13 +55,17 @@ Deno.serve(async (request) => {
     let saleOffset = 0;
 
     while (true) {
+      // Temporarily include pending-payment parents until payment submission is implemented.
       const { data, error } = await supabaseAdmin
         .from("order_items")
         .select(
           "id, product_id, quantity, vendor_orders!inner(vendor_id, order_id, status, orders!inner(status, created_at))",
         )
         .eq("vendor_orders.status", "completed")
-        .eq("vendor_orders.orders.status", "completed")
+        .or(
+          "status.eq.completed,and(status.eq.pending_payment,payment_status.eq.pending)",
+          { foreignTable: "vendor_orders.orders" },
+        )
         .gte("vendor_orders.orders.created_at", week.start)
         .lte("vendor_orders.orders.created_at", week.end)
         .order("id")

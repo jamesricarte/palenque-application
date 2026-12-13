@@ -1,6 +1,13 @@
 import { themeColors } from "@/src/constants/theme";
-import React, { useState } from "react";
-import { View, Text, Pressable, Image, ScrollView } from "react-native";
+import React from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  Image,
+  RefreshControl,
+  ScrollView,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -59,25 +66,9 @@ const emptyStateCopyMap = {
 } as const;
 
 const VendorOrdersScreen = () => {
-  const {
-    activeTab,
-    setActiveTab,
-    orderTabs,
-    orders,
-    loading,
-    handleOrderCardPress,
-  } = useOrders();
-  const [expandedOrderIds, setExpandedOrderIds] = useState<string[]>([]);
-
-  const toggleOrderExpansion = (orderId: string) => {
-    setExpandedOrderIds((prev) =>
-      prev.includes(orderId)
-        ? prev.filter((id) => id !== orderId)
-        : [...prev, orderId],
-    );
-  };
+  const orderList = useOrders();
   const emptyStateCopy =
-    emptyStateCopyMap[activeTab as keyof typeof emptyStateCopyMap];
+    emptyStateCopyMap[orderList.activeTab as keyof typeof emptyStateCopyMap];
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-surface">
@@ -92,13 +83,13 @@ const VendorOrdersScreen = () => {
       <View className="px-4 py-4 border-b border-white-600 bg-white">
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row gap-2">
-            {orderTabs.map((tab) => {
-              const isActive = activeTab === tab;
+            {orderList.orderTabs.map((tab) => {
+              const isActive = orderList.activeTab === tab;
 
               return (
                 <Pressable
                   key={tab}
-                  onPress={() => setActiveTab(tab)}
+                  onPress={() => orderList.setActiveTab(tab)}
                   className={`px-4 py-2 rounded-lg border ${
                     isActive
                       ? "bg-primary-500 border-primary-500"
@@ -120,17 +111,37 @@ const VendorOrdersScreen = () => {
       </View>
 
       <ScrollView
+        alwaysBounceVertical
         className="flex-1"
         contentContainerStyle={{
+          flexGrow: 1,
           paddingHorizontal: 16,
           paddingTop: 16,
           paddingBottom: 40,
         }}
+        refreshControl={
+          <RefreshControl
+            colors={[themeColors.primary]}
+            enabled={!orderList.loading}
+            onRefresh={orderList.handleRefresh}
+            refreshing={orderList.refreshing}
+            tintColor={themeColors.primary}
+          />
+        }
         showsVerticalScrollIndicator={false}
       >
-        {loading ? (
+        {!orderList.loading && orderList.loadError ? (
+          <Text
+            accessibilityRole="alert"
+            className="mb-4 font-sans text-sm text-danger"
+          >
+            Couldn’t load your orders. Pull down to try again.
+          </Text>
+        ) : null}
+
+        {orderList.loading ? (
           <OrdersLoadingSkeleton />
-        ) : orders.length === 0 ? (
+        ) : orderList.orders.length === 0 && !orderList.loadError ? (
           <View className="items-center justify-center px-4 py-16">
             <View className="items-center justify-center w-20 h-20 rounded-full bg-primary-50">
               <Ionicons
@@ -150,8 +161,8 @@ const VendorOrdersScreen = () => {
           </View>
         ) : (
           <View className="gap-4">
-            {orders.map((order) => {
-              const isExpanded = expandedOrderIds.includes(order.id);
+            {orderList.orders.map((order) => {
+              const isExpanded = orderList.expandedOrderIds.includes(order.id);
               const firstVendorOrder = order.vendorOrders[0];
               const firstItem = firstVendorOrder?.items[0] ?? null;
               const hasMultipleItems =
@@ -164,7 +175,7 @@ const VendorOrdersScreen = () => {
                 <Pressable
                   key={order.id}
                   className="p-4 bg-white border rounded-lg border-white-600"
-                  onPress={() => handleOrderCardPress(order.id)}
+                  onPress={() => orderList.handleOrderCardPress(order.id)}
                 >
                   {/* Top Row */}
                   <View className="flex-row items-start justify-between mb-2">
@@ -299,7 +310,7 @@ const VendorOrdersScreen = () => {
 
                   {hasMultipleItems && (
                     <Pressable
-                      onPress={() => toggleOrderExpansion(order.id)}
+                      onPress={() => orderList.toggleOrderExpansion(order.id)}
                       className="flex-row items-center justify-center gap-1 mb-4"
                     >
                       <Text className="text-sm font-medium text-primary-500">

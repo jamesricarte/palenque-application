@@ -6,6 +6,8 @@ import { supabase } from "@/src/config/supabaseClient";
 import { supabaseFunctions } from "@/src/config/supabaseFunctions";
 import { useAuth } from "@/src/hooks/useAuth";
 import { useCartCount } from "@/src/hooks/useCartCount";
+import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
+import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { getInitials } from "@/src/utils/getInitials";
 import {
   calculateDistanceInKm,
@@ -23,14 +25,25 @@ import type {
 
 const productPageSize = 12;
 
+type DeviceLocation = {
+  coordinates: Coordinates | null;
+  label: string;
+};
+
 export const useHome = () => {
   const auth = useAuth();
   const cart = useCartCount();
+  const snackbar = useSnackbar();
   const hasLoaded = useRef(false);
-  const locationRequest = useRef<Promise<{
-    coordinates: Coordinates | null;
-    label: string;
-  }> | null>(null);
+  const hasHomeData = useRef(false);
+  const hasVendorData = useRef(false);
+  const homeRequestVersion = useRef(0);
+  const locationBindingVersion = useRef(0);
+  const vendorsRequestVersion = useRef(0);
+  const loadingHomeData = useRef(false);
+  const loadingProductsPage = useRef(false);
+  const locationRequest = useRef<Promise<DeviceLocation> | null>(null);
+  const resolvedDeviceLocation = useRef<DeviceLocation | null>(null);
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [popularItems, setPopularItems] = useState<HomeProduct[]>([]);
   const [nearbyMarkets, setNearbyMarkets] = useState<HomeMarket[]>([]);
@@ -139,20 +152,19 @@ export const useHome = () => {
         };
       });
 
-    setHasMoreProducts((data?.length ?? 0) > productPageSize);
-    setPopularItems((current) =>
-      offset === 0 ? products : [...current, ...products],
-    );
+    return { products, hasMore: (data?.length ?? 0) > productPageSize };
   }, []);
 
   const fetchPopularVendors = useCallback(async () => {
-    setVendorsError(false);
+    const requestVersion = ++vendorsRequestVersion.current;
 
     try {
       const response = await supabaseFunctions.get("popular-vendors", {
         params: { limit: 10 },
         timeout: 20000,
       });
+
+      if (requestVersion !== vendorsRequestVersion.current) return true;
 
       setPopularVendors(
         response.data.vendors.map((vendor: any) => ({
@@ -171,172 +183,255 @@ export const useHome = () => {
             : null,
         })),
       );
+      hasVendorData.current = true;
+      setVendorsError(false);
+      return true;
     } catch {
-      setVendorsError(true);
+      if (requestVersion !== vendorsRequestVersion.current) return true;
+
+      if (!hasVendorData.current) setVendorsError(true);
+      return false;
     } finally {
-      setVendorsReady(true);
+      if (requestVersion === vendorsRequestVersion.current) {
+        setVendorsReady(true);
+      }
     }
   }, []);
 
-  const fetchHomeData = useCallback(async () => {
-    if (!hasLoaded.current) setLoading(true);
-    setHasError(false);
+  const fetchHomeData = useCallback(
+    async (requestLocation = true) => {
+      const requestVersion = ++homeRequestVersion.current;
+      const isCurrent = () => requestVersion === homeRequestVersion.current;
 
-    try {
-      const [categoryResult, marketResult, addressResult] = await Promise.all([
-        supabase.from("categories").select("name, image_path").limit(50),
-        supabase
-          .from("markets")
-          .select(
-            "id, name, coordinates, image_path, vendors(id, vendor_status)",
-          )
-          .limit(30),
-        auth.session?.user.id
-          ? supabase
-              .from("addresses")
-              .select("province, city, coordinates")
-              .eq("owner_type", "user")
-              .eq("owner_id", auth.session.user.id)
-              .eq("is_default", true)
-              .limit(1)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-        fetchProducts(),
-      ]);
+      loadingHomeData.current = true;
+      loadingProductsPage.current = false;
+      setLoadingMore(false);
+      if (!hasLoaded.current) setLoading(true);
 
-      if (categoryResult.error) throw categoryResult.error;
-      if (marketResult.error) throw marketResult.error;
+      try {
+        const [categoryResult, marketResult, addressResult, productPage] =
+          await Promise.all([
+            supabase.from("categories").select("name, image_path").limit(50),
+            supabase
+              .from("markets")
+              .select(
+                "id, name, coordinates, image_path, vendors(id, vendor_status)",
+              )
+              .limit(30),
+            auth.session?.user.id
+              ? supabase
+                  .from("addresses")
+                  .select("province, city, coordinates")
+                  .eq("owner_type", "user")
+                  .eq("owner_id", auth.session.user.id)
+                  .eq("is_default", true)
+                  .limit(1)
+                  .maybeSingle()
+              : Promise.resolve({ data: null, error: null }),
+            fetchProducts(),
+          ]);
 
-      const savedAddress = addressResult.data;
-      const coordinates = isCoordinates(savedAddress?.coordinates)
-        ? savedAddress.coordinates
-        : null;
-      const locationLabel = formatLocationLabel(
-        savedAddress?.province,
-        savedAddress?.city,
-      );
-      const categoryOrder = [
-        "Vegetables",
-        "Fruits",
-        "Meat",
-        "Poultry",
-        "Seafood",
-        "Eggs",
-        "Rice & Grains",
-        "Spices",
-        "Others",
-      ];
+        if (!isCurrent()) return true;
 
-      setDeliveryLocation(locationLabel || "Finding your location…");
-      setCategories(
-        (categoryResult.data ?? [])
-          .map((category) => ({
-            label: category.name,
-            image: category.image_path
-              ? {
-                  uri: supabase.storage
-                    .from("categories")
-                    .getPublicUrl(category.image_path).data.publicUrl,
-                }
-              : null,
-          }))
-          .sort((firstCategory, secondCategory) => {
-            const firstIndex = categoryOrder.indexOf(firstCategory.label);
-            const secondIndex = categoryOrder.indexOf(secondCategory.label);
+        if (categoryResult.error) throw categoryResult.error;
+        if (marketResult.error) throw marketResult.error;
 
-            return (
-              (firstIndex < 0 ? 99 : firstIndex) -
-              (secondIndex < 0 ? 99 : secondIndex)
-            );
-          }),
-      );
-      const applyMarketDistances = (locationCoordinates: Coordinates | null) =>
-        setNearbyMarkets(
-          (marketResult.data ?? [])
-            .map((market: any) => {
-              const distance =
-                locationCoordinates && isCoordinates(market.coordinates)
-                  ? calculateDistanceInKm(
-                      locationCoordinates,
-                      market.coordinates,
-                    )
-                  : null;
-
-              return {
-                id: String(market.id),
-                name: /public market/i.test(market.name)
-                  ? market.name
-                  : `${market.name} Public Market`,
-                address:
-                  distance === null
-                    ? "Distance unavailable"
-                    : formatDistance(distance),
-                vendorCount: (market.vendors ?? []).filter(
-                  (vendor: any) => vendor.vendor_status === "approved",
-                ).length,
-                distanceInKm: distance,
-                image: market.image_path
-                  ? {
-                      uri: supabase.storage
-                        .from("markets")
-                        .getPublicUrl(market.image_path).data.publicUrl,
-                    }
-                  : null,
-              };
-            })
-            .sort(
-              (firstMarket, secondMarket) =>
-                (firstMarket.distanceInKm ?? Infinity) -
-                (secondMarket.distanceInKm ?? Infinity),
-            )
-            .slice(0, 10),
+        const savedAddress = addressResult.data;
+        const coordinates = isCoordinates(savedAddress?.coordinates)
+          ? savedAddress.coordinates
+          : null;
+        const locationLabel = formatLocationLabel(
+          savedAddress?.province,
+          savedAddress?.city,
         );
-      applyMarketDistances(coordinates);
-      void getDeviceLocation().then((deviceLocation) => {
-        setDeliveryLocation(
-          deviceLocation.label || locationLabel || "Location unavailable",
-        );
+        const categoryOrder = [
+          "Vegetables",
+          "Fruits",
+          "Meat",
+          "Poultry",
+          "Seafood",
+          "Eggs",
+          "Rice & Grains",
+          "Spices",
+          "Others",
+        ];
 
-        if (deviceLocation.coordinates)
-          applyMarketDistances(deviceLocation.coordinates);
-      });
-    } catch (error) {
-      console.error("Home data could not be loaded", error);
-      setHasError(true);
-      setDeliveryLocation((current) =>
-        current === "Finding your location…" ? "Location unavailable" : current,
-      );
-    } finally {
-      hasLoaded.current = true;
-      setLoading(false);
-    }
-  }, [
-    auth.session?.user.id,
-    fetchPopularVendors,
-    fetchProducts,
-    getDeviceLocation,
-  ]);
+        setCategories(
+          (categoryResult.data ?? [])
+            .map((category) => ({
+              label: category.name,
+              image: category.image_path
+                ? {
+                    uri: supabase.storage
+                      .from("categories")
+                      .getPublicUrl(category.image_path).data.publicUrl,
+                  }
+                : null,
+            }))
+            .sort((firstCategory, secondCategory) => {
+              const firstIndex = categoryOrder.indexOf(firstCategory.label);
+              const secondIndex = categoryOrder.indexOf(secondCategory.label);
+
+              return (
+                (firstIndex < 0 ? 99 : firstIndex) -
+                (secondIndex < 0 ? 99 : secondIndex)
+              );
+            }),
+        );
+        const applyMarketDistances = (
+          locationCoordinates: Coordinates | null,
+        ) =>
+          setNearbyMarkets(
+            (marketResult.data ?? [])
+              .map((market: any) => {
+                const distance =
+                  locationCoordinates && isCoordinates(market.coordinates)
+                    ? calculateDistanceInKm(
+                        locationCoordinates,
+                        market.coordinates,
+                      )
+                    : null;
+
+                return {
+                  id: String(market.id),
+                  name: /public market/i.test(market.name)
+                    ? market.name
+                    : `${market.name} Public Market`,
+                  address:
+                    distance === null
+                      ? "Distance unavailable"
+                      : formatDistance(distance),
+                  vendorCount: (market.vendors ?? []).filter(
+                    (vendor: any) => vendor.vendor_status === "approved",
+                  ).length,
+                  distanceInKm: distance,
+                  image: market.image_path
+                    ? {
+                        uri: supabase.storage
+                          .from("markets")
+                          .getPublicUrl(market.image_path).data.publicUrl,
+                      }
+                    : null,
+                };
+              })
+              .sort(
+                (firstMarket, secondMarket) =>
+                  (firstMarket.distanceInKm ?? Infinity) -
+                  (secondMarket.distanceInKm ?? Infinity),
+              )
+              .slice(0, 10),
+          );
+        const deviceLocationRequest =
+          locationRequest.current ??
+          (requestLocation ? getDeviceLocation() : null);
+        const locationVersion = ++locationBindingVersion.current;
+        const applyDeviceLocation = (deviceLocation: DeviceLocation) => {
+          setDeliveryLocation(
+            deviceLocation.label || locationLabel || "Location unavailable",
+          );
+          applyMarketDistances(deviceLocation.coordinates ?? coordinates);
+        };
+
+        setPopularItems(productPage.products);
+        setHasMoreProducts(productPage.hasMore);
+        setMoreProductsError(false);
+        setHasError(false);
+        hasHomeData.current = true;
+
+        if (resolvedDeviceLocation.current) {
+          applyDeviceLocation(resolvedDeviceLocation.current);
+        } else {
+          setDeliveryLocation(
+            locationLabel ||
+              (deviceLocationRequest
+                ? "Finding your location…"
+                : "Location unavailable"),
+          );
+          applyMarketDistances(coordinates);
+
+          void deviceLocationRequest?.then((deviceLocation) => {
+            if (
+              locationVersion !== locationBindingVersion.current ||
+              deviceLocationRequest !== locationRequest.current
+            ) {
+              return;
+            }
+
+            resolvedDeviceLocation.current = deviceLocation;
+            applyDeviceLocation(deviceLocation);
+          });
+        }
+        return true;
+      } catch (error) {
+        if (!isCurrent()) return true;
+
+        console.error("Home data could not be loaded", error);
+        if (!hasHomeData.current) {
+          setHasError(true);
+          setDeliveryLocation("Location unavailable");
+        }
+        return false;
+      } finally {
+        if (isCurrent()) {
+          loadingHomeData.current = false;
+          hasLoaded.current = true;
+          setLoading(false);
+        }
+      }
+    },
+    [auth.session?.user.id, fetchProducts, getDeviceLocation],
+  );
 
   const handleLoadMore = useCallback(async () => {
-    if (loadingMore) return;
+    if (loadingProductsPage.current || loadingHomeData.current) return;
 
+    const requestVersion = homeRequestVersion.current;
+    const isCurrent = () => requestVersion === homeRequestVersion.current;
+
+    loadingProductsPage.current = true;
     setLoadingMore(true);
     setMoreProductsError(false);
 
     try {
-      await fetchProducts(popularItems.length);
+      const page = await fetchProducts(popularItems.length);
+
+      if (!isCurrent()) return;
+
+      setPopularItems((current) => [...current, ...page.products]);
+      setHasMoreProducts(page.hasMore);
     } catch {
-      setMoreProductsError(true);
+      if (isCurrent()) setMoreProductsError(true);
     } finally {
-      setLoadingMore(false);
+      if (isCurrent()) {
+        loadingProductsPage.current = false;
+        setLoadingMore(false);
+      }
     }
-  }, [fetchProducts, loadingMore, popularItems.length]);
+  }, [fetchProducts, popularItems.length]);
+
+  const refresh = usePullToRefresh(async () => {
+    const [homeLoaded, vendorsLoaded] = await Promise.all([
+      fetchHomeData(false),
+      fetchPopularVendors(),
+      cart.fetchCartCount(),
+    ]);
+
+    if (!homeLoaded || !vendorsLoaded) {
+      snackbar.showSnackbar("Couldn’t refresh the market. Try again.");
+    }
+  }, !loading && !auth.isLoading);
 
   useEffect(() => {
     if (!auth.isLoading) {
       void fetchHomeData();
       void fetchPopularVendors();
     }
+
+    return () => {
+      homeRequestVersion.current += 1;
+      locationBindingVersion.current += 1;
+      vendorsRequestVersion.current += 1;
+    };
   }, [auth.isLoading, fetchHomeData, fetchPopularVendors]);
 
   return {
@@ -358,8 +453,11 @@ export const useHome = () => {
     fetchHomeData,
     fetchPopularVendors,
     handleLoadMore,
+    refreshing: refresh.refreshing,
+    handleRefresh: refresh.handleRefresh,
     handleRefreshLocation: () => {
       locationRequest.current = null;
+      resolvedDeviceLocation.current = null;
       void fetchHomeData();
     },
     handleOpenSearch: () => router.push("/(app)/search"),

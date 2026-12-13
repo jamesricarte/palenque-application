@@ -1,9 +1,11 @@
+import { VendorOrderBadge } from "@/src/features/app/vendor-tabs/components/VendorOrderBadge";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
   ActivityIndicator,
   View,
   Text,
+  RefreshControl,
   ScrollView,
   Pressable,
   Image,
@@ -34,11 +36,12 @@ const MyProductsScreen = () => {
         </Text>
         <Pressable
           onPress={products.handleOpenOrders}
-          className="items-center justify-center w-10 h-10"
+          className="relative items-center justify-center w-10 h-10"
           hitSlop={10}
-          accessibilityLabel="Manage orders"
+          accessibilityLabel={`Manage orders, ${products.orderCount} orders`}
         >
           <Ionicons name="cube-outline" size={26} color={themeColors.text} />
+          <VendorOrderBadge count={products.orderCount} />
         </Pressable>
       </View>
 
@@ -86,17 +89,20 @@ const MyProductsScreen = () => {
             </Pressable>
           </View>
         ) : null}
-        {products.refreshing && (
-          <View className="flex-row items-center gap-2 px-4 py-3">
-            <Text className="font-sans text-xs text-muted">
-              Updating your products…
-            </Text>
-          </View>
-        )}
         <ScrollView
           className="flex-1"
           contentContainerClassName="px-4 pt-4 pb-28"
           showsVerticalScrollIndicator={false}
+          alwaysBounceVertical
+          refreshControl={
+            <RefreshControl
+              enabled={products.canRefresh}
+              refreshing={products.refreshing}
+              onRefresh={products.handleRefresh}
+              tintColor={themeColors.primary}
+              colors={[themeColors.primary]}
+            />
+          }
         >
           {products.loading ? (
             <ProductsLoadingSkeleton />
@@ -188,8 +194,7 @@ const MyProductsScreen = () => {
                             products.toggleAvailability(product)
                           }
                           disabled={
-                            products.refreshing ||
-                            product.status === "suspended"
+                            products.reloading || product.status === "suspended"
                           }
                           accessibilityLabel={`Show ${product.name} in store`}
                           trackColor={{
@@ -209,7 +214,7 @@ const MyProductsScreen = () => {
           {products.hasMore && (
             <Pressable
               onPress={products.handleLoadMore}
-              disabled={products.loadingMore || products.refreshing}
+              disabled={products.loadingMore || products.reloading}
               className="mt-4 items-center rounded-lg border border-primary-500 py-3"
             >
               {products.loadingMore ? (

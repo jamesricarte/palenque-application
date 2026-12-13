@@ -7,9 +7,10 @@ import {
     formatOrderUnit,
 } from "@/src/features/app/orders/orderPresentation";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
+import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { getInitials } from "@/src/utils/getInitials";
 
 const orderTabs = [
@@ -56,6 +57,12 @@ type OrderCard = {
     paymentMethod: string;
     fulfillment: Fulfillment;
     vendorOrders: VendorOrder[];
+};
+
+type OrdersSnapshot = {
+    userId: string | null;
+    orders: OrderCard[];
+    loadError: boolean;
 };
 
 const getSingleRelation = <T>(value: T | T[] | null | undefined): T | null => {
@@ -127,24 +134,37 @@ const getSlowestStatus = (
 };
 
 export const useOrders = () => {
-    const { session, isLoading: authLoading } = useAuth();
+    const auth = useAuth();
+    const userId = auth.session?.user.id ?? null;
+    const requestVersion = useRef(0);
 
     const [activeTab, setActiveTab] = useState("All");
-    const [orders, setOrders] = useState<OrderCard[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [snapshot, setSnapshot] = useState<OrdersSnapshot | null>(null);
+    const [expandedOrderIds, setExpandedOrderIds] = useState<string[]>([]);
+
+    const currentSnapshot = snapshot?.userId === userId ? snapshot : null;
+    const loading = auth.isLoading || !currentSnapshot;
 
     const handleOrderCardPress = (id: number | string) => {
         router.push(`/orders/${id}`);
     };
 
-    const fetchOrders = useCallback(async () => {
-        const userId = session?.user.id;
+    const toggleOrderExpansion = (orderId: string) => {
+        setExpandedOrderIds((current) =>
+            current.includes(orderId)
+                ? current.filter((id) => id !== orderId)
+                : [...current, orderId],
+        );
+    };
 
-        if (authLoading) return;
+    const fetchOrders = useCallback(async () => {
+        if (auth.isLoading) return;
+
+        const requestId = ++requestVersion.current;
 
         try {
             if (!userId) {
-                setOrders([]);
+                setSnapshot({ userId, orders: [], loadError: false });
                 return;
             }
 
@@ -187,6 +207,7 @@ export const useOrders = () => {
                 .eq("user_id", userId)
                 .order("created_at", { ascending: false });
 
+            if (requestId !== requestVersion.current) return;
             if (error) throw new Error(error.message);
 
             const mappedOrders = (data ?? []).map<OrderCard>((order: any) => {
@@ -277,22 +298,34 @@ export const useOrders = () => {
                 };
             });
 
-            setOrders(mappedOrders);
+            setSnapshot({ userId, orders: mappedOrders, loadError: false });
         } catch (error) {
+            if (requestId !== requestVersion.current) return;
+
             console.error("Error fetching orders:", error);
-            setOrders([]);
-        } finally {
-            setLoading(false);
+            setSnapshot((current) => ({
+                userId,
+                orders: current?.userId === userId ? current.orders : [],
+                loadError: true,
+            }));
         }
-    }, [authLoading, session?.user.id]);
+    }, [auth.isLoading, userId]);
+
+    const refresh = usePullToRefresh(fetchOrders, !loading && Boolean(userId));
 
     useFocusEffect(
         useCallback(() => {
             void fetchOrders();
+
+            return () => {
+                requestVersion.current += 1;
+            };
         }, [fetchOrders]),
     );
 
     const filteredOrders = useMemo(() => {
+        const orders = currentSnapshot?.orders ?? [];
+
         if (activeTab === "All") return orders;
         if (activeTab === "Pending") {
             return orders.filter((order) =>
@@ -302,7 +335,7 @@ export const useOrders = () => {
         return orders.filter((order) =>
             order.status.toLowerCase() === activeTab.toLowerCase()
         );
-    }, [activeTab, orders]);
+    }, [activeTab, currentSnapshot]);
 
     return {
         activeTab,
@@ -310,6 +343,11 @@ export const useOrders = () => {
         orderTabs,
         orders: filteredOrders,
         loading,
+        loadError: currentSnapshot?.loadError ?? false,
+        refreshing: refresh.refreshing,
+        handleRefresh: refresh.handleRefresh,
+        expandedOrderIds,
+        toggleOrderExpansion,
         handleOrderCardPress,
     };
 };

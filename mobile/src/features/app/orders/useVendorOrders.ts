@@ -8,8 +8,9 @@ import {
 } from "@/src/features/app/orders/orderPresentation";
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
+import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 const orderTabs = ["New", "Confirmed", "Preparing", "Ready", "Completed", "Cancelled"];
@@ -43,6 +44,12 @@ type VendorOrderCard = {
     orderItems: VendorOrderItem[];
 };
 
+type VendorOrdersSnapshot = {
+    vendorId: string | null;
+    orders: VendorOrderCard[];
+    loadError: boolean;
+};
+
 const getSingleRelation = <T>(value: T | T[] | null | undefined): T | null => {
     if (!value) return null;
 
@@ -71,26 +78,37 @@ const formatCreatedAt = (value: string | null | undefined) => {
 };
 
 export const useVendorOrders = () => {
+    const auth = useAuth();
+    const vendorId = auth.vendorData?.id ?? null;
+    const requestVersion = useRef(0);
+    const currentVendorId = useRef(vendorId);
+
     const [activeTab, setActiveTab] = useState("New");
-    const [orders, setOrders] = useState<VendorOrderCard[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [snapshot, setSnapshot] = useState<VendorOrdersSnapshot | null>(null);
     const [processingOrderId, setProcessingOrderId] = useState<string | null>(
         null,
     );
-    const { vendorData } = useAuth();
+
+    const currentSnapshot = snapshot?.vendorId === vendorId ? snapshot : null;
+    const loading = auth.isLoading || !currentSnapshot;
+
+    currentVendorId.current = vendorId;
 
     const handleBack = () => {
         if (router.canGoBack()) router.back();
     };
 
     const fetchVendorOrders = useCallback(async () => {
-        const vendorId = vendorData?.id;
+        if (auth.isLoading || currentVendorId.current !== vendorId) return;
+
+        const requestId = ++requestVersion.current;
+        const isCurrentRequest = () =>
+            requestId === requestVersion.current &&
+            currentVendorId.current === vendorId;
 
         try {
-            setLoading(true);
-
             if (!vendorId) {
-                setOrders([]);
+                setSnapshot({ vendorId, orders: [], loadError: false });
                 return;
             }
 
@@ -129,6 +147,7 @@ export const useVendorOrders = () => {
                 .eq("vendor_id", vendorId)
                 .order("id", { ascending: false });
 
+            if (!isCurrentRequest()) return;
             if (error) throw new Error(error.message);
 
             const mappedOrders = (data ?? []).map<VendorOrderCard>((vendorOrder: any) => {
@@ -182,18 +201,31 @@ export const useVendorOrders = () => {
                 };
             });
 
-            setOrders(mappedOrders);
+            setSnapshot({ vendorId, orders: mappedOrders, loadError: false });
         } catch (error) {
+            if (!isCurrentRequest()) return;
+
             console.error("Error fetching vendor orders:", error);
-            setOrders([]);
-        } finally {
-            setLoading(false);
+            setSnapshot((current) => ({
+                vendorId,
+                orders: current?.vendorId === vendorId ? current.orders : [],
+                loadError: true,
+            }));
         }
-    }, [vendorData?.id]);
+    }, [auth.isLoading, vendorId]);
+
+    const refresh = usePullToRefresh(
+        fetchVendorOrders,
+        !loading && Boolean(vendorId),
+    );
 
     useFocusEffect(
         useCallback(() => {
-            fetchVendorOrders();
+            void fetchVendorOrders();
+
+            return () => {
+                requestVersion.current += 1;
+            };
         }, [fetchVendorOrders]),
     );
 
@@ -204,6 +236,8 @@ export const useVendorOrders = () => {
             successTitle: string,
             successMessage: string,
         ) => {
+            if (!vendorId || currentVendorId.current !== vendorId) return;
+
             try {
                 setProcessingOrderId(orderId);
 
@@ -213,10 +247,26 @@ export const useVendorOrders = () => {
                     .eq("id", orderId);
 
                 if (error) throw new Error(error.message);
+                if (currentVendorId.current !== vendorId) return;
+
+                setSnapshot((current) =>
+                    current?.vendorId === vendorId
+                        ? {
+                            ...current,
+                            orders: current.orders.map((order) =>
+                                order.id === orderId
+                                    ? { ...order, status: nextStatus }
+                                    : order,
+                            ),
+                        }
+                        : current,
+                );
 
                 Alert.alert(successTitle, successMessage);
                 await fetchVendorOrders();
             } catch (error: any) {
+                if (currentVendorId.current !== vendorId) return;
+
                 console.error("Error updating vendor order status:", error);
                 Alert.alert(
                     "Error",
@@ -226,7 +276,7 @@ export const useVendorOrders = () => {
                 setProcessingOrderId(null);
             }
         },
-        [fetchVendorOrders],
+        [fetchVendorOrders, vendorId],
     );
 
     const handleAcceptOrder = useCallback((orderId: string) => {
@@ -355,6 +405,8 @@ export const useVendorOrders = () => {
     );
 
     const filteredOrders = useMemo(() => {
+        const orders = currentSnapshot?.orders ?? [];
+
         if (activeTab === "New") {
             return orders.filter((order) => order.status === "pending");
         }
@@ -380,7 +432,7 @@ export const useVendorOrders = () => {
         }
 
         return orders;
-    }, [activeTab, orders]);
+    }, [activeTab, currentSnapshot]);
 
     return {
         activeTab,
@@ -388,6 +440,9 @@ export const useVendorOrders = () => {
         orderTabs,
         orders: filteredOrders,
         loading,
+        loadError: currentSnapshot?.loadError ?? false,
+        refreshing: refresh.refreshing,
+        handleRefresh: refresh.handleRefresh,
         processingOrderId,
         handleBack,
         handleAcceptOrder,

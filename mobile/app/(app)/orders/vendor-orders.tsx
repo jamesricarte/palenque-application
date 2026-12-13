@@ -1,6 +1,13 @@
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
-import { View, Text, Pressable, Image, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  Image,
+  RefreshControl,
+  ScrollView,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,18 +34,7 @@ const statusClassNameMap = {
 } as const;
 
 const VendorOrdersScreen = () => {
-  const {
-    activeTab,
-    setActiveTab,
-    orderTabs,
-    orders,
-    loading,
-    processingOrderId,
-    handleBack,
-    handleAcceptOrder,
-    handleDeclineOrder,
-    handleAdvanceOrderStatus,
-  } = useVendorOrders();
+  const orderList = useVendorOrders();
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -46,7 +42,7 @@ const VendorOrdersScreen = () => {
 
       {/* Header */}
       <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
-        <Pressable className="mr-3" hitSlop={10} onPress={handleBack}>
+        <Pressable className="mr-3" hitSlop={10} onPress={orderList.handleBack}>
           <Ionicons name="arrow-back" size={24} color={themeColors.text} />
         </Pressable>
 
@@ -59,13 +55,13 @@ const VendorOrdersScreen = () => {
       <View className="px-4 py-4 border-b border-white-600 bg-white">
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row gap-2">
-            {orderTabs.map((tab) => {
-              const isActive = activeTab === tab;
+            {orderList.orderTabs.map((tab) => {
+              const isActive = orderList.activeTab === tab;
 
               return (
                 <Pressable
                   key={tab}
-                  onPress={() => setActiveTab(tab)}
+                  onPress={() => orderList.setActiveTab(tab)}
                   className={`px-4 py-2 rounded-lg border ${
                     isActive
                       ? "bg-primary-500 border-primary-500"
@@ -87,17 +83,37 @@ const VendorOrdersScreen = () => {
       </View>
 
       <ScrollView
+        alwaysBounceVertical
         className="flex-1"
         contentContainerStyle={{
+          flexGrow: 1,
           paddingHorizontal: 16,
           paddingTop: 16,
           paddingBottom: 40,
         }}
+        refreshControl={
+          <RefreshControl
+            colors={[themeColors.primary]}
+            enabled={!orderList.loading}
+            onRefresh={orderList.handleRefresh}
+            refreshing={orderList.refreshing}
+            tintColor={themeColors.primary}
+          />
+        }
         showsVerticalScrollIndicator={false}
       >
-        {loading ? (
+        {!orderList.loading && orderList.loadError ? (
+          <Text
+            accessibilityRole="alert"
+            className="mb-4 font-sans text-sm text-danger"
+          >
+            Couldn’t load your store’s orders. Pull down to try again.
+          </Text>
+        ) : null}
+
+        {orderList.loading ? (
           <VendorOrdersLoadingSkeleton />
-        ) : orders.length === 0 ? (
+        ) : orderList.orders.length === 0 && !orderList.loadError ? (
           <View className="items-center justify-center py-12">
             <Text className="font-sans text-base text-white-700">
               No orders found.
@@ -105,8 +121,8 @@ const VendorOrdersScreen = () => {
           </View>
         ) : (
           <View className="gap-4">
-            {orders.map((order) => {
-              const isProcessing = processingOrderId === order.id;
+            {orderList.orders.map((order) => {
+              const isProcessing = orderList.processingOrderId === order.id;
 
               return (
                 <View
@@ -202,7 +218,7 @@ const VendorOrdersScreen = () => {
                         className={`items-center justify-center flex-1 py-2 rounded-lg bg-primary-500 ${
                           isProcessing ? "opacity-70" : ""
                         }`}
-                        onPress={() => handleAcceptOrder(order.id)}
+                        onPress={() => orderList.handleAcceptOrder(order.id)}
                         disabled={isProcessing}
                       >
                         <Text className="text-base font-semibold text-white">
@@ -214,7 +230,7 @@ const VendorOrdersScreen = () => {
                         className={`items-center justify-center flex-1 py-2 bg-white border rounded-lg border-white-600 ${
                           isProcessing ? "opacity-70" : ""
                         }`}
-                        onPress={() => handleDeclineOrder(order.id)}
+                        onPress={() => orderList.handleDeclineOrder(order.id)}
                         disabled={isProcessing}
                       >
                         <Text className="font-sans text-base text-brandBlack-500">
@@ -232,7 +248,7 @@ const VendorOrdersScreen = () => {
                           : ""
                       }`}
                       onPress={() =>
-                        handleAdvanceOrderStatus(order.id, order.status)
+                        orderList.handleAdvanceOrderStatus(order.id, order.status)
                       }
                       disabled={
                         isProcessing ||

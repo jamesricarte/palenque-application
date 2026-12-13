@@ -155,6 +155,12 @@ const mountStore = async (options = {}) => {
       },
       "@/src/config/supabaseClient": { supabase: database.client },
       "@/src/hooks/useAuth": { useAuth: () => auth },
+      "@/src/hooks/useVendorOrderCount": {
+        useVendorOrderCount: () => ({
+          orderCount: 0,
+          fetchOrderCount: async () => {},
+        }),
+      },
       "@/src/utils/getInitials": { getInitials },
       "@/src/utils/switchAccountMode": modeHelpers,
     },

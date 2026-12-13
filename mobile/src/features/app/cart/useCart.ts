@@ -11,6 +11,7 @@ import {
   type Fulfillment,
 } from "@/src/features/app/ordering/pricing";
 import { useAuth } from "@/src/hooks/useAuth";
+import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 
 type CartSnapshot = {
   userId: string | null;
@@ -55,6 +56,13 @@ export const useCart = (scopedVendorId?: number) => {
       );
     }
   }, [userId]);
+
+  const loading = auth.isLoading || !snapshot || snapshot.userId !== userId;
+  const canRefresh =
+    scopedVendorId === undefined && !loading && pendingItemId === null;
+  const refresh = usePullToRefresh(async () => {
+    if (!mutationLock.current) await fetchCart();
+  }, canRefresh);
 
   useFocusEffect(
     useCallback(() => {
@@ -165,7 +173,10 @@ export const useCart = (scopedVendorId?: number) => {
 
   return {
     isLoggedIn: Boolean(userId),
-    loading: auth.isLoading || !snapshot || snapshot.userId !== userId,
+    loading,
+    canRefresh,
+    refreshing: refresh.refreshing,
+    handleRefresh: refresh.handleRefresh,
     loadError,
     mutationError,
     fetchCart,

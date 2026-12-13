@@ -40,3 +40,7 @@
 - Checkout initially selects the default delivery address, or the only saved address even when it is not default. Multiple addresses without a default require a choice. Preserve a valid consumer selection during refresh and recalculate the fallback when that address is removed.
 
 - Sort cart vendor groups by their most recently added cart item first, with cart item ID breaking timestamp ties. Preserve product order within each vendor group.
+
+- Vendor order badges count New orders with pending status, matching the Vendor Orders New tab.
+
+- Until payment submission is implemented, Popular Vendors accepts a completed vendor order whose parent has status pending_payment and payment_status pending, alongside parents with completed status.

@@ -74,7 +74,7 @@ test("weekly rank counts each order once, then quantity and a stable vendor id",
   assert.equal(ranked[2].quantity, 200);
 });
 
-test("public endpoint filters completed weekly purchases and omits customer data", async () => {
+test("public endpoint includes the temporary pending-payment exception and omits customer data", async () => {
   let handler;
   const filters = [];
   const sale = {
@@ -83,6 +83,60 @@ test("public endpoint filters completed weekly purchases and omits customer data
     quantity: 2,
     vendor_orders: { vendor_id: 4, order_id: 55 },
   };
+  const sales = [
+    {
+      ...sale,
+      vendor_orders: {
+        ...sale.vendor_orders,
+        orders: { status: "completed", payment_status: "paid" },
+      },
+    },
+    {
+      ...sale,
+      id: 2,
+      vendor_orders: {
+        ...sale.vendor_orders,
+        order_id: 56,
+        orders: { status: "pending_payment", payment_status: "pending" },
+      },
+    },
+    {
+      ...sale,
+      id: 3,
+      vendor_orders: {
+        ...sale.vendor_orders,
+        order_id: 57,
+        orders: { status: "pending_payment", payment_status: "paid" },
+      },
+    },
+    {
+      ...sale,
+      id: 4,
+      vendor_orders: {
+        ...sale.vendor_orders,
+        order_id: 58,
+        orders: { status: "pending_payment", payment_status: "failed" },
+      },
+    },
+    {
+      ...sale,
+      id: 5,
+      vendor_orders: {
+        ...sale.vendor_orders,
+        order_id: 59,
+        orders: { status: "cancelled", payment_status: "pending" },
+      },
+    },
+    {
+      ...sale,
+      id: 6,
+      vendor_orders: {
+        ...sale.vendor_orders,
+        order_id: 60,
+        orders: { status: "processing", payment_status: "pending" },
+      },
+    },
+  ];
   const product = {
     id: 12,
     vendor_id: 4,
@@ -107,8 +161,27 @@ test("public endpoint filters completed weekly purchases and omits customer data
           return query;
         };
       });
+      query.or = (expression, options) => {
+        assert.equal(
+          expression,
+          "status.eq.completed,and(status.eq.pending_payment,payment_status.eq.pending)",
+        );
+        assert.equal(options.foreignTable, "vendor_orders.orders");
+        filters.push([table, "or", expression, options.foreignTable]);
+        return query;
+      };
       query.range = async () => ({
-        data: table === "order_items" ? [sale] : [product],
+        data:
+          table === "order_items"
+            ? sales.filter((item) => {
+                const order = item.vendor_orders.orders;
+                return (
+                  order.status === "completed" ||
+                  (order.status === "pending_payment" &&
+                    order.payment_status === "pending")
+                );
+              })
+            : [product],
         error: null,
       });
 
@@ -137,11 +210,16 @@ test("public endpoint filters completed weekly purchases and omits customer data
 
   assert.equal(response.status, 200);
   assert.equal(result.vendors[0].id, 4);
-  assert.equal(result.vendors[0].orderCount, 1);
+  assert.equal(result.vendors[0].orderCount, 2);
   assert.equal(result.vendors[0].firstName, "Maria");
   assert.equal(result.vendors[0].category, "Seafood");
   assert.equal(
-    filters.some((filter) => filter[0] === "products" && filter[1] === "select" && filter[2].includes("categories(name)")),
+    filters.some(
+      (filter) =>
+        filter[0] === "products" &&
+        filter[1] === "select" &&
+        filter[2].includes("categories(name)"),
+    ),
     true,
   );
   assert.equal(JSON.stringify(result).includes("orderId"), false);
@@ -155,8 +233,10 @@ test("public endpoint filters completed weekly purchases and omits customer data
   assert.equal(
     filters.some(
       (filter) =>
-        filter[2] === "vendor_orders.orders.status" &&
-        filter[3] === "completed",
+        filter[1] === "or" &&
+        filter[2] ===
+          "status.eq.completed,and(status.eq.pending_payment,payment_status.eq.pending)" &&
+        filter[3] === "vendor_orders.orders",
     ),
     true,
   );

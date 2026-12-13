@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   View,
@@ -69,8 +70,18 @@ const HomeScreen = () => {
       </View>
 
       <ScrollView
+        alwaysBounceVertical
         showsVerticalScrollIndicator={false}
-        contentContainerClassName="pb-6"
+        contentContainerClassName="flex-grow pb-6"
+        refreshControl={
+          <RefreshControl
+            enabled={!home.loading && !home.authLoading}
+            refreshing={home.refreshing}
+            onRefresh={home.handleRefresh}
+            colors={[themeColors.primary]}
+            tintColor={themeColors.primary}
+          />
+        }
       >
         <Pressable
           onPress={home.handleOpenSearch}
@@ -104,7 +115,7 @@ const HomeScreen = () => {
               Check your connection and try again.
             </Text>
             <Pressable
-              onPress={home.fetchHomeData}
+              onPress={() => void home.fetchHomeData()}
               className="px-6 py-3 mt-5 rounded-lg bg-primary-500"
               accessibilityRole="button"
             >
@@ -375,7 +386,7 @@ const HomeScreen = () => {
               {home.hasMoreProducts && (
                 <Pressable
                   onPress={home.handleLoadMore}
-                  disabled={home.loadingMore}
+                  disabled={home.loadingMore || home.refreshing}
                   accessibilityRole="button"
                   className="items-center py-3 mt-2 border rounded-lg border-primary-500"
                 >

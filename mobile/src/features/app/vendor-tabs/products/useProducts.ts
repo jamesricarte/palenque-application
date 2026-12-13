@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from "react";
 import { router, useFocusEffect, type Href } from "expo-router";
 
 import { useAuth } from "@/src/hooks/useAuth";
+import { useVendorOrderCount } from "@/src/hooks/useVendorOrderCount";
+import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import {
   listVendorProducts,
   setVendorProductAvailability,
@@ -13,14 +15,16 @@ const pageSize = 12;
 
 export const useProducts = () => {
   const auth = useAuth();
-  const hasLoaded = useRef(false);
+  const orders = useVendorOrderCount();
   const requestVersion = useRef(0);
+  const inFlightOffset = useRef<number | null>(null);
   const pendingUpdates = useRef(new Set<number>());
+
   const [products, setProducts] = useState<VendorProduct[]>([]);
   const [categories, setCategories] = useState<ProductOption[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<number | "all">("all");
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState("");
@@ -30,8 +34,13 @@ export const useProducts = () => {
     async (offset = 0) => {
       const requestId = ++requestVersion.current;
 
+      inFlightOffset.current = offset;
       setError("");
-      if (offset === 0) setRefreshing(hasLoaded.current);
+
+      if (offset === 0) {
+        setReloading(true);
+        setLoadingMore(false);
+      }
 
       try {
         if (!auth.session)
@@ -72,9 +81,9 @@ export const useProducts = () => {
         }
       } finally {
         if (requestId === requestVersion.current) {
-          hasLoaded.current = true;
+          inFlightOffset.current = null;
           setLoading(false);
-          setRefreshing(false);
+          setReloading(false);
           setLoadingMore(false);
         }
       }
@@ -88,12 +97,20 @@ export const useProducts = () => {
 
       return () => {
         requestVersion.current += 1;
+        inFlightOffset.current = null;
       };
     }, [auth.isLoading, fetchProducts]),
   );
 
+  const canRefresh = !auth.isLoading && !loading && updatingIds.length === 0;
+  const refresh = usePullToRefresh(async () => {
+    if (pendingUpdates.current.size === 0) {
+      await Promise.all([fetchProducts(), orders.fetchOrderCount()]);
+    }
+  }, canRefresh);
+
   const handleLoadMore = () => {
-    if (loadingMore || refreshing || !hasMore) return;
+    if (inFlightOffset.current !== null || !hasMore) return;
 
     setLoadingMore(true);
     void fetchProducts(products.length);
@@ -102,7 +119,7 @@ export const useProducts = () => {
   const toggleAvailability = async (product: VendorProduct) => {
     if (
       pendingUpdates.current.has(product.id) ||
-      refreshing ||
+      inFlightOffset.current === 0 ||
       product.status === "suspended"
     )
       return;
@@ -136,17 +153,20 @@ export const useProducts = () => {
   };
 
   return {
+    orderCount: orders.orderCount,
     products,
     categories,
     selectedCategory,
     loading,
-    refreshing,
+    canRefresh,
+    refreshing: refresh.refreshing,
+    reloading,
     loadingMore,
     hasMore,
     error,
     updatingIds,
     handleSelectCategory: (category: number | "all") => setSelectedCategory(category),
-    handleRefresh: () => void fetchProducts(),
+    handleRefresh: refresh.handleRefresh,
     handleLoadMore,
     toggleAvailability,
     handleOpenProduct: (productId: number) =>

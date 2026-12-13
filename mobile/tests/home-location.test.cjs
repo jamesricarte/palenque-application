@@ -41,6 +41,9 @@ const loadTypeScript = (relativePath, mocks = {}, globals = {}) => {
 const locationUtils = loadTypeScript(
   "src/features/app/consumer-tabs/home/locationUtils.ts",
 );
+const pullToRefresh = loadTypeScript("src/hooks/usePullToRefresh.ts", {
+  react: React,
+});
 const savedCoordinates = { latitude: 13.14, longitude: 123.74 };
 const deviceCoordinates = { latitude: 13.16, longitude: 123.7 };
 
@@ -58,11 +61,14 @@ const mountHome = async ({
   position,
   geocode,
   savedAddress = true,
+  readTable = (_table, _offset, rows) => ({ data: rows, error: null }),
 } = {}) => {
   let home;
   let root;
   let gpsCalls = 0;
   let geocodeCoordinates;
+  let vendorRequests = 0;
+  let cartRefreshes = 0;
   const timers = [];
   const loadingStates = [];
   const rows = {
@@ -105,14 +111,19 @@ const mountHome = async ({
   const supabase = {
     from(table) {
       const query = {};
+      let offset = 0;
 
-      ["select", "eq", "gt", "order", "range", "limit", "maybeSingle"].forEach(
+      ["select", "eq", "gt", "order", "limit", "maybeSingle"].forEach(
         (method) => {
           query[method] = () => query;
         },
       );
+      query.range = (start) => {
+        offset = start;
+        return query;
+      };
       query.then = (resolve, reject) =>
-        Promise.resolve({ data: rows[table], error: null }).then(
+        Promise.resolve(readTable(table, offset, rows[table])).then(
           resolve,
           reject,
         );
@@ -142,7 +153,12 @@ const mountHome = async ({
       "expo-location": location,
       "@/src/config/supabaseClient": { supabase },
       "@/src/config/supabaseFunctions": {
-        supabaseFunctions: { get: async () => ({ data: { vendors: [] } }) },
+        supabaseFunctions: {
+          get: async () => {
+            vendorRequests += 1;
+            return { data: { vendors: [] } };
+          },
+        },
       },
       "@/src/hooks/useAuth": {
         useAuth: () => ({
@@ -150,7 +166,18 @@ const mountHome = async ({
           isLoading: false,
         }),
       },
-      "@/src/hooks/useCartCount": { useCartCount: () => ({ cartCount: 0 }) },
+      "@/src/hooks/useCartCount": {
+        useCartCount: () => ({
+          cartCount: 0,
+          fetchCartCount: async () => {
+            cartRefreshes += 1;
+          },
+        }),
+      },
+      "@/src/hooks/usePullToRefresh": pullToRefresh,
+      "@/src/hooks/useSnackbar": {
+        useSnackbar: () => ({ showSnackbar() {} }),
+      },
       "@/src/utils/getInitials": { getInitials: () => "MN" },
       "@/src/features/app/consumer-tabs/home/locationUtils": locationUtils,
     },
@@ -183,6 +210,12 @@ const mountHome = async ({
     get geocodeCoordinates() {
       return geocodeCoordinates;
     },
+    get vendorRequests() {
+      return vendorRequests;
+    },
+    get cartRefreshes() {
+      return cartRefreshes;
+    },
     timers,
     loadingStates,
     async unmount() {
@@ -190,6 +223,73 @@ const mountHome = async ({
     },
   };
 };
+
+test("pull refresh keeps home content visible and discards the older product page", async () => {
+  const pendingPage = deferred();
+  const pendingRefresh = deferred();
+  let firstPages = 0;
+  let productTemplate;
+
+  const mounted = await mountHome({
+    readTable(table, offset, rows) {
+      if (table !== "products") return { data: rows, error: null };
+
+      productTemplate = rows[0];
+
+      if (offset > 0) return pendingPage.promise;
+      firstPages += 1;
+      if (firstPages > 1) return pendingRefresh.promise;
+
+      return {
+        data: Array.from({ length: 13 }, (_, index) => ({
+          ...productTemplate,
+          id: index + 1,
+        })),
+        error: null,
+      };
+    },
+  });
+
+  try {
+    assert.equal(mounted.home.hasMoreProducts, true);
+
+    await renderer.act(async () => {
+      void mounted.home.handleLoadMore();
+    });
+    await renderer.act(async () => {
+      void mounted.home.handleRefresh();
+      void mounted.home.handleRefresh();
+    });
+
+    assert.equal(mounted.home.refreshing, true);
+    assert.equal(mounted.home.loading, false);
+    assert.equal(mounted.home.popularItems.length, 12);
+    assert.equal(firstPages, 2);
+    assert.equal(mounted.vendorRequests, 2);
+    assert.equal(mounted.cartRefreshes, 1);
+
+    await renderer.act(async () => {
+      pendingRefresh.resolve({
+        data: [{ ...productTemplate, id: 30 }],
+        error: null,
+      });
+    });
+    await renderer.act(async () => {
+      pendingPage.resolve({
+        data: [{ ...productTemplate, id: 13 }],
+        error: null,
+      });
+    });
+
+    assert.equal(mounted.home.refreshing, false);
+    assert.equal(mounted.home.loadingMore, false);
+    assert.equal(mounted.home.popularItems.length, 1);
+    assert.equal(mounted.home.popularItems[0].id, "30");
+    assert.equal(mounted.gpsCalls, 1);
+  } finally {
+    await mounted.unmount();
+  }
+});
 
 test("home content renders before GPS resolves, then device location replaces the saved label and market order", async () => {
   const pendingPosition = deferred();

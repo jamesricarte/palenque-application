@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { themeColors } from "@/src/constants/theme";
@@ -23,50 +23,69 @@ const CartScreen = () => {
       />
       {cart.loading ? (
         <CartLoadingSkeleton />
-      ) : cart.cartGroups.length === 0 ? (
-        <View className="flex-1 items-center justify-center gap-3 px-8">
-          <View className="h-16 w-16 items-center justify-center rounded-full bg-surface">
-            <Ionicons name="bag-outline" size={28} color={themeColors.muted} />
-          </View>
-          <Text className="text-center text-lg font-bold text-ink">
-            {cart.loadError
-              ? "Couldn’t load your cart"
-              : cart.isLoggedIn
-                ? "Your cart is empty"
-                : "Sign in to see your cart"}
-          </Text>
-          {!cart.loadError ? (
-            <Text className="text-center font-sans text-base leading-6 text-muted">
-              {cart.isLoggedIn
-                ? "Find something fresh from your local market."
-                : "Sign in to shop from your local vendors."}
-            </Text>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            className="mt-2 min-h-14 justify-center rounded-lg bg-primary-500 px-5 py-4"
-            onPress={
-              cart.loadError ? cart.fetchCart : cart.handleBrowseProducts
-            }
-          >
-            <Text className="text-lg font-semibold text-white">
-              {cart.loadError
-                ? "Try again"
-                : cart.isLoggedIn
-                  ? "Browse products"
-                  : "Sign in"}
-            </Text>
-          </Pressable>
-        </View>
       ) : (
         <>
           <FlatList
             className="flex-1"
-            contentContainerClassName="px-4 pb-6 pt-5"
+            contentContainerClassName={
+              cart.cartGroups.length === 0 ? "grow" : "px-4 pb-6 pt-5"
+            }
             data={cart.cartGroups}
             initialNumToRender={4}
             keyboardShouldPersistTaps="handled"
             keyExtractor={(group) => String(group.vendorId)}
+            alwaysBounceVertical
+            refreshControl={
+              <RefreshControl
+                enabled={cart.canRefresh}
+                refreshing={cart.refreshing}
+                onRefresh={cart.handleRefresh}
+                tintColor={themeColors.primary}
+                colors={[themeColors.primary]}
+              />
+            }
+            ListEmptyComponent={
+              <View className="flex-1 items-center justify-center gap-3 px-8">
+                <View className="h-16 w-16 items-center justify-center rounded-full bg-surface">
+                  <Ionicons
+                    name="bag-outline"
+                    size={28}
+                    color={themeColors.muted}
+                  />
+                </View>
+                <Text className="text-center text-lg font-bold text-ink">
+                  {cart.loadError
+                    ? "Couldn’t load your cart"
+                    : cart.isLoggedIn
+                      ? "Your cart is empty"
+                      : "Sign in to see your cart"}
+                </Text>
+                {!cart.loadError ? (
+                  <Text className="text-center font-sans text-base leading-6 text-muted">
+                    {cart.isLoggedIn
+                      ? "Find something fresh from your local market."
+                      : "Sign in to shop from your local vendors."}
+                  </Text>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  className="mt-2 min-h-14 justify-center rounded-lg bg-primary-500 px-5 py-4"
+                  onPress={
+                    cart.loadError
+                      ? cart.handleRefresh
+                      : cart.handleBrowseProducts
+                  }
+                >
+                  <Text className="text-lg font-semibold text-white">
+                    {cart.loadError
+                      ? "Try again"
+                      : cart.isLoggedIn
+                        ? "Browse products"
+                        : "Sign in"}
+                  </Text>
+                </Pressable>
+              </View>
+            }
             ListHeaderComponent={
               cart.numSelectableVendors > 1 ? (
                 <Text className="mb-3 font-sans text-sm leading-6 text-muted">
@@ -89,7 +108,8 @@ const CartScreen = () => {
             )}
             showsVerticalScrollIndicator={false}
           />
-          {cart.mutationError || cart.loadError ? (
+          {cart.cartGroups.length > 0 &&
+          (cart.mutationError || cart.loadError) ? (
             <View className="gap-2 border-t border-border bg-white px-4 py-5">
               {cart.mutationError ? (
                 <Text
@@ -102,7 +122,7 @@ const CartScreen = () => {
               {cart.loadError ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={cart.fetchCart}
+                  onPress={cart.handleRefresh}
                   className="py-1"
                 >
                   <Text className="text-sm font-semibold text-danger">

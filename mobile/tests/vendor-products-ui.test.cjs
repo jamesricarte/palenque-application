@@ -38,6 +38,7 @@ const helpers = loadModule("src/features/app/vendor-products/formHelpers.ts");
 const imageHelpers = loadModule(
   "src/features/app/vendor-products/imageHelpers.ts",
 );
+const pullToRefresh = loadModule("src/hooks/usePullToRefresh.ts");
 const product = {
   id: 21,
   vendor_id: 3,
@@ -299,6 +300,13 @@ test("list availability sends only ID and status and adopts current server inven
         useFocusEffect: (callback) => React.useEffect(callback, [callback]),
       },
       "@/src/hooks/useAuth": { useAuth: () => auth },
+      "@/src/hooks/useVendorOrderCount": {
+        useVendorOrderCount: () => ({
+          orderCount: 0,
+          fetchOrderCount: async () => {},
+        }),
+      },
+      "@/src/hooks/usePullToRefresh": pullToRefresh,
       "@/src/features/app/vendor-products/api": {
         listVendorProducts: async () => ({
           products: [{ ...product }],
@@ -321,6 +329,83 @@ test("list availability sends only ID and status and adopts current server inven
   assert.deepEqual(availabilityCalls, [[21, "disabled"]]);
   assert.equal(list.value.products[0].stock, 2);
   assert.equal(list.value.products[0].price, 230);
+  await list.unmount();
+});
+
+test("pulling to refresh vendor products resets pagination for the selected category", async () => {
+  const pendingPage = deferred();
+  const pendingRefresh = deferred();
+  const requests = [];
+  const categoryProduct = { ...product, price: 230 };
+  const categories = [{ id: 5, name: "Seafood" }];
+  const loaded = loadModule(
+    "src/features/app/vendor-tabs/products/useProducts.ts",
+    {
+      "expo-router": {
+        router: {},
+        useFocusEffect: (callback) => React.useEffect(callback, [callback]),
+      },
+      "@/src/hooks/useAuth": { useAuth: () => auth },
+      "@/src/hooks/useVendorOrderCount": {
+        useVendorOrderCount: () => ({
+          orderCount: 0,
+          fetchOrderCount: async () => {},
+        }),
+      },
+      "@/src/hooks/usePullToRefresh": pullToRefresh,
+      "@/src/features/app/vendor-products/api": {
+        listVendorProducts: async ({ category, offset }) => {
+          requests.push({ category, offset });
+          if (offset > 0) return pendingPage.promise;
+          if (requests.length > 2) return pendingRefresh.promise;
+
+          return { products: [product], categories, hasMore: true };
+        },
+      },
+      "@/src/utils/getErrorMessage": { getErrorMessage },
+    },
+  );
+  const list = await mountHook(loaded.useProducts);
+
+  await renderer.act(async () => list.value.handleSelectCategory(5));
+  assert.equal(list.value.refreshing, false);
+  await renderer.act(async () => list.value.handleLoadMore());
+  assert.equal(list.value.loadingMore, true);
+
+  let refresh;
+  await renderer.act(async () => {
+    refresh = list.value.handleRefresh();
+    void list.value.handleRefresh();
+  });
+  assert.equal(list.value.refreshing, true);
+  assert.equal(list.value.loading, false);
+  assert.equal(list.value.products[0].price, 190);
+  assert.deepEqual(requests, [
+    { category: undefined, offset: 0 },
+    { category: 5, offset: 0 },
+    { category: 5, offset: 1 },
+    { category: 5, offset: 0 },
+  ]);
+
+  await renderer.act(async () => {
+    pendingRefresh.resolve({
+      products: [categoryProduct],
+      categories,
+      hasMore: false,
+    });
+    await refresh;
+    pendingPage.resolve({
+      products: [{ ...product, id: 22 }],
+      categories,
+      hasMore: true,
+    });
+  });
+  assert.equal(list.value.selectedCategory, 5);
+  assert.equal(list.value.products.length, 1);
+  assert.equal(list.value.products[0].price, 230);
+  assert.equal(list.value.refreshing, false);
+  assert.equal(list.value.loadingMore, false);
+  assert.equal(list.value.hasMore, false);
   await list.unmount();
 });
 
@@ -483,6 +568,7 @@ test("cart checks combined portion stock and checks out a single vendor in the s
     "@/src/features/app/ordering/api": {},
     "@/src/features/app/ordering/pricing": pricing,
     "@/src/hooks/useAuth": { useAuth: () => auth },
+    "@/src/hooks/usePullToRefresh": pullToRefresh,
     "expo-router": {
       useFocusEffect: (effect) => React.useEffect(effect, [effect]),
       router: { push: (route) => navigations.push(route) },

@@ -1,3 +1,4 @@
+import { VendorOrderBadge } from "@/src/features/app/vendor-tabs/components/VendorOrderBadge";
 import React from "react";
 import {
   View,
@@ -26,11 +27,12 @@ const MyStoreScreen = () => {
         <Text className="text-2xl font-bold text-ink">My Store</Text>
         <Pressable
           onPress={store.handleOpenOrders}
-          className="h-11 w-11 items-center justify-center rounded-full bg-surface"
+          className="relative h-11 w-11 items-center justify-center rounded-full bg-surface"
           accessibilityRole="button"
-          accessibilityLabel="Manage orders"
+          accessibilityLabel={`Manage orders, ${store.orderCount} orders`}
         >
           <Ionicons name="cube-outline" size={24} color={themeColors.text} />
+          <VendorOrderBadge count={store.orderCount} />
         </Pressable>
       </View>
 
@@ -184,11 +186,14 @@ const MyStoreScreen = () => {
                     className="min-h-16 flex-row items-center gap-3 border-b border-border p-4"
                     accessibilityRole="button"
                   >
-                    <Ionicons
-                      name="cube-outline"
-                      size={22}
-                      color={themeColors.primary}
-                    />
+                    <View className="relative h-8 w-8 items-center justify-center">
+                      <Ionicons
+                        name="cube-outline"
+                        size={22}
+                        color={themeColors.primary}
+                      />
+                      <VendorOrderBadge count={store.orderCount} />
+                    </View>
                     <View className="flex-1">
                       <Text className="font-semibold text-base text-ink">
                         Manage Orders
