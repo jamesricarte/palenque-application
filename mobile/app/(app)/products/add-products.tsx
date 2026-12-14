@@ -14,6 +14,7 @@ import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
+import { ImageSourceBottomSheet } from "@/src/components/ui/ImageSourceBottomSheet";
 import { useAddProduct } from "@/src/features/app/products/useAddProduct";
 import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
 
@@ -221,6 +222,11 @@ const AddProductScreen = () => {
       </ScrollView>
 
       {/* Modals */}
+      <ImageSourceBottomSheet
+        visible={addProduct.imageSourceOpen}
+        onClose={addProduct.closeImageSource}
+        onSelect={addProduct.handleSelectImageSource}
+      />
       <OptionBottomSheet
         visible={addProduct.categoryOpen}
         title="Select category"

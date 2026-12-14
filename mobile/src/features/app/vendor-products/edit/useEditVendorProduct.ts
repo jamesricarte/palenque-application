@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useLocalSearchParams, type Href } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
 
 import { useAuth } from "@/src/hooks/useAuth";
 import {
   getVendorProduct,
   updateVendorProduct,
 } from "@/src/features/app/vendor-products/api";
-import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-products/types";
+import type {
+  ProductOption,
+  VendorProduct,
+} from "@/src/features/app/vendor-products/types";
 import {
   getProductForm,
   hasProductChanges,
@@ -16,11 +18,8 @@ import {
   type ProductForm,
   type ProductImage,
 } from "@/src/features/app/vendor-products/formHelpers";
-import {
-  getProductImageByteLength,
-  getProductImageContentType,
-  maximumProductImageBytes,
-} from "@/src/features/app/vendor-products/imageHelpers";
+import { pickImage } from "@/src/utils/pickImage";
+import type { ImageSource } from "@/src/types/imagePicker";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 const emptyForm: ProductForm = {
@@ -42,6 +41,7 @@ export const useEditVendorProduct = () => {
   );
   const requestVersion = useRef(0);
   const savingLock = useRef(false);
+  const imageSelectionLock = useRef(false);
   const [product, setProduct] = useState<VendorProduct | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [categories, setCategories] = useState<ProductOption[]>([]);
@@ -54,6 +54,7 @@ export const useEditVendorProduct = () => {
   const [approvedImage, setApprovedImage] = useState<ProductImage | null>(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
+  const [imageSourceOpen, setImageSourceOpen] = useState(false);
 
   const canManage =
     product?.status === "active" || product?.status === "disabled";
@@ -117,41 +118,28 @@ export const useEditVendorProduct = () => {
     setError("");
   };
 
-  const handlePickImage = async () => {
-    if (savingLock.current) return;
+  const handlePickImage = () => {
+    if (savingLock.current || imageSelectionLock.current) return;
 
+    setCategoryOpen(false);
+    setUnitOpen(false);
+    setImageSourceOpen(true);
+  };
+
+  const handleSelectImageSource = async (source: ImageSource) => {
+    if (savingLock.current || imageSelectionLock.current) return;
+
+    imageSelectionLock.current = true;
+    setImageSourceOpen(false);
     setError("");
 
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted)
-        throw new Error(
-          "Allow photo library access to choose a product image.",
-        );
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
+      const image = await pickImage(source, {
         aspect: [4, 3],
-        quality: 0.8,
-        base64: true,
+        kind: "product",
       });
 
-      if (result.canceled) return;
-
-      const asset = result.assets?.[0];
-      const contentType = asset?.base64
-        ? getProductImageContentType(asset.base64)
-        : null;
-
-      if (!asset?.uri || !asset.base64 || !contentType)
-        throw new Error("Choose a JPEG, PNG, or WebP product image.");
-      if (getProductImageByteLength(asset.base64) > maximumProductImageBytes)
-        throw new Error("Choose an image smaller than 5 MB.");
-
-      setPendingImage({ uri: asset.uri, base64: asset.base64, contentType });
+      if (image) setPendingImage(image);
     } catch (failure) {
       setError(
         getErrorMessage(
@@ -159,6 +147,8 @@ export const useEditVendorProduct = () => {
           "Unable to select this image. Please try again.",
         ),
       );
+    } finally {
+      imageSelectionLock.current = false;
     }
   };
 
@@ -173,7 +163,13 @@ export const useEditVendorProduct = () => {
   };
 
   const handleSave = async () => {
-    if (savingLock.current || !product || !canManage) return;
+    if (
+      savingLock.current ||
+      imageSelectionLock.current ||
+      !product ||
+      !canManage
+    )
+      return;
     if (pendingImage) {
       setError("Approve or cancel the photo preview before saving.");
       return;
@@ -186,6 +182,7 @@ export const useEditVendorProduct = () => {
 
     savingLock.current = true;
     setSaving(true);
+    setImageSourceOpen(false);
     setError("");
 
     try {
@@ -234,7 +231,8 @@ export const useEditVendorProduct = () => {
     form,
     categories,
     units,
-    selectedCategory: categories.find((category) => category.id === form.category) ?? null,
+    selectedCategory:
+      categories.find((category) => category.id === form.category) ?? null,
     selectedUnit,
     canOfferPortions,
     loading,
@@ -246,6 +244,7 @@ export const useEditVendorProduct = () => {
     approvedImage,
     categoryOpen,
     unitOpen,
+    imageSourceOpen,
     canManage,
     hasChanges,
     canSave,
@@ -254,6 +253,8 @@ export const useEditVendorProduct = () => {
     fetchProduct,
     handleBack,
     handlePickImage,
+    handleSelectImageSource,
+    closeImageSource: () => setImageSourceOpen(false),
     handleSave,
     handleNameChange: (value: string) => updateField("name", value),
     handleDescriptionChange: (value: string) =>

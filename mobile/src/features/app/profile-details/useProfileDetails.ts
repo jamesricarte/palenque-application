@@ -1,64 +1,69 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
 
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
-
-const statusLabelMap: Record<string, string> = {
-  active: "Active",
-  suspended: "Suspended",
-  deleted: "Deleted",
-};
-
-const statusClassNameMap: Record<string, string> = {
-  active: "bg-primary-500",
-  suspended: "bg-secondary-500",
-  deleted: "bg-red-500",
-};
+import { pickImage } from "@/src/utils/pickImage";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
+import type { ImageSource, SelectedImage } from "@/src/types/imagePicker";
 
 export const useProfileDetails = () => {
-  const { user, session, isLoading, fetchUserData } = useAuth();
+  const auth = useAuth();
+  const imageSelectionLock = useRef(false);
+  const mounted = useRef(true);
+
   const [isUpdatingProfileImage, setIsUpdatingProfileImage] = useState(false);
+  const [imageSourceOpen, setImageSourceOpen] = useState(false);
+  const [pendingImage, setPendingImage] = useState<SelectedImage | null>(null);
+  const [cropInput, setCropInput] = useState<SelectedImage | null>(null);
+  const [deleteImageOpen, setDeleteImageOpen] = useState(false);
+  const [imageError, setImageError] = useState("");
 
-  const fullName = `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim();
-  const initials = `${user?.first_name?.[0] ?? ""}${user?.last_name?.[0] ?? ""}`
-    .toUpperCase();
-  const statusKey = user?.status?.toLowerCase() ?? "active";
+  useEffect(() => {
+    mounted.current = true;
 
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const fullName =
+    `${auth.user?.first_name ?? ""} ${auth.user?.last_name ?? ""}`.trim();
+  const initials =
+    `${auth.user?.first_name?.[0] ?? ""}${auth.user?.last_name?.[0] ?? ""}`.toUpperCase();
   const profileSections = [
     {
-      title: "Personal Information",
+      title: "Personal information",
       items: [
         {
-          label: "First Name",
-          value: user?.first_name || "Not provided",
+          label: "First name",
+          value: auth.user?.first_name || "Not provided",
           icon: "person-outline" as const,
         },
         {
-          label: "Last Name",
-          value: user?.last_name || "Not provided",
+          label: "Last name",
+          value: auth.user?.last_name || "Not provided",
           icon: "people-outline" as const,
         },
       ],
     },
     {
-      title: "Contact Details",
+      title: "Contact details",
       items: [
         {
-          label: "Email Address",
-          value: user?.email || "Not provided",
+          label: "Email address",
+          value: auth.user?.email || "Not provided",
           icon: "mail-outline" as const,
         },
         {
-          label: "Phone Number",
-          value: user?.phone || "Not provided",
+          label: "Phone number",
+          value: auth.user?.phone || "Not provided",
           icon: "call-outline" as const,
         },
         {
-          label: "Delivery Address",
-          value: user?.delivery_address || "Not provided",
+          label: "Delivery address",
+          value: auth.user?.delivery_address || "Not provided",
           icon: "location-outline" as const,
         },
       ],
@@ -66,121 +71,186 @@ export const useProfileDetails = () => {
   ];
 
   const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
+    if (isUpdatingProfileImage) return;
+
+    setPendingImage(null);
+    setCropInput(null);
+    setImageSourceOpen(false);
+    setDeleteImageOpen(false);
+
+    if (router.canGoBack()) router.back();
+    else router.replace("/(app)/(consumer-tabs)/profile");
+  };
+
+  const handleSelectProfileImage = () => {
+    if (imageSelectionLock.current || isUpdatingProfileImage) return;
+
+    if (!auth.session?.user.id) {
+      Alert.alert(
+        "Session required",
+        "Unable to get your account session. Please log in again.",
+      );
       return;
     }
 
-    router.replace("/(app)/(consumer-tabs)/profile");
+    setImageSourceOpen(true);
   };
 
-  const handleSelectProfileImage = async () => {
+  const handleSelectImageSource = async (source: ImageSource) => {
+    if (imageSelectionLock.current || isUpdatingProfileImage) return;
+
+    imageSelectionLock.current = true;
+    setImageSourceOpen(false);
+    setImageError("");
+
     try {
-      if (isUpdatingProfileImage) return;
-
-      const userId = session?.user.id;
-
-      if (!userId || !session) {
-        Alert.alert(
-          "Session required",
-          "Unable to get your account session. Please log in again.",
-        );
-        return;
-      }
-
-      const permissionResult = await ImagePicker
-        .requestMediaLibraryPermissionsAsync();
-
-      if (!permissionResult.granted) {
-        Alert.alert(
-          "Permission required",
-          "Please allow access to your photo library to update your profile image.",
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
+      const image = await pickImage(source, {
         aspect: [1, 1],
-        quality: 0.8,
+        kind: "profile",
       });
+      if (image && mounted.current) setCropInput(image);
+    } catch (error) {
+      if (mounted.current)
+        setImageError(getErrorMessage(error, "Unable to select this image."));
+    } finally {
+      imageSelectionLock.current = false;
+    }
+  };
 
-      if (result.canceled) return;
+  const handleApproveImage = async () => {
+    if (!pendingImage || isUpdatingProfileImage || imageSelectionLock.current)
+      return;
 
-      const asset = result.assets?.[0];
+    const session = auth.session;
+    const userId = session?.user.id;
 
-      if (!asset?.uri) {
-        Alert.alert(
-          "Image selection failed",
-          "Unable to get the selected image.",
-        );
-        return;
-      }
+    if (!userId || !session) {
+      setImageError("Please sign in again to update your photo.");
+      return;
+    }
 
-      setIsUpdatingProfileImage(true);
+    setIsUpdatingProfileImage(true);
+    setImageError("");
 
-      const response = await fetch(asset.uri);
-      const arrayBuffer = await response.arrayBuffer();
-      const fileExtension = asset.fileName?.split(".").pop()?.toLowerCase() ||
-        asset.mimeType?.split("/").pop()?.toLowerCase() ||
-        "jpg";
-      const filePath =
-        `profile-images/${userId}/${Date.now()}.${fileExtension}`;
-      const previousProfileImagePath = user?.profile_image_path;
-
-      const { error: uploadError } = await supabase.storage
+    try {
+      const bytes = Uint8Array.from(atob(pendingImage.base64), (character) =>
+        character.charCodeAt(0),
+      );
+      const extension =
+        pendingImage.contentType.split("/")[1]?.split("+")[0] || "jpg";
+      const filePath = `profile-images/${userId}/${Date.now()}.${extension}`;
+      const previousPath = auth.user?.profile_image_path;
+      const uploadResult = await supabase.storage
         .from("users")
-        .upload(filePath, arrayBuffer, {
-          contentType: asset.mimeType || "image/jpeg",
+        .upload(filePath, bytes, {
+          contentType: pendingImage.contentType,
           upsert: false,
         });
 
-      if (uploadError) throw new Error(uploadError.message);
+      if (uploadResult.error) throw new Error(uploadResult.error.message);
 
-      const { error: updateError } = await supabase
+      const updateResult = await supabase
         .from("users")
-        .update({
-          profile_image_path: filePath,
-        })
+        .update({ profile_image_path: filePath })
         .eq("user_id", userId);
 
-      if (updateError) {
+      if (updateResult.error) {
         await supabase.storage.from("users").remove([filePath]);
-        throw new Error(updateError.message);
+        throw new Error(updateResult.error.message);
       }
 
-      if (previousProfileImagePath) {
-        const { error: removeError } = await supabase.storage
+      if (previousPath) {
+        const removal = await supabase.storage
           .from("users")
-          .remove([previousProfileImagePath]);
-
-        if (removeError) {
-          console.error(removeError);
-        }
+          .remove([previousPath]);
+        if (removal.error) console.error(removal.error);
       }
 
-      await fetchUserData(session);
+      await auth.fetchUserData(session);
+      if (mounted.current) setPendingImage(null);
     } catch (error) {
-      console.error(error);
-      Alert.alert(
-        "Profile image update failed",
-        "Something went wrong while updating your profile image.",
-      );
+      if (mounted.current)
+        setImageError(
+          getErrorMessage(error, "Unable to update your profile photo."),
+        );
     } finally {
-      setIsUpdatingProfileImage(false);
+      if (mounted.current) setIsUpdatingProfileImage(false);
+    }
+  };
+
+  const handleDeleteImage = async () => {
+    if (isUpdatingProfileImage) return;
+
+    const session = auth.session;
+    const userId = session?.user.id;
+    const imagePath = auth.user?.profile_image_path;
+
+    if (!userId || !session || !imagePath) return;
+
+    setIsUpdatingProfileImage(true);
+    setImageError("");
+
+    try {
+      const updateResult = await supabase
+        .from("users")
+        .update({ profile_image_path: null })
+        .eq("user_id", userId);
+      if (updateResult.error) throw new Error(updateResult.error.message);
+
+      const removal = await supabase.storage.from("users").remove([imagePath]);
+      if (removal.error) {
+        const restoration = await supabase
+          .from("users")
+          .update({ profile_image_path: imagePath })
+          .eq("user_id", userId);
+        if (restoration.error) console.error(restoration.error);
+        throw new Error(removal.error.message);
+      }
+
+      await auth.fetchUserData(session);
+      if (mounted.current) setDeleteImageOpen(false);
+    } catch (error) {
+      if (mounted.current)
+        setImageError(
+          getErrorMessage(error, "Unable to remove your profile photo."),
+        );
+    } finally {
+      if (mounted.current) setIsUpdatingProfileImage(false);
     }
   };
 
   return {
-    user,
-    isLoading,
+    user: auth.user,
+    isLoading: auth.isLoading,
     fullName: fullName || "My Profile",
     initials: initials || "MP",
-    statusLabel: statusLabelMap[statusKey] || "Active",
-    statusClassName: statusClassNameMap[statusKey] || "bg-primary-500",
     profileSections,
     isUpdatingProfileImage,
+    imageSourceOpen,
+    pendingImage,
+    cropInput,
+    cancelCrop: () => setCropInput(null),
+    handleCropImage: (image: SelectedImage) => {
+      setCropInput(null);
+      setPendingImage(image);
+    },
+    imageUri: pendingImage?.uri ?? auth.user?.profile_image_url ?? null,
+    imageError,
+    deleteImageOpen,
+    hasProfileImage: Boolean(auth.user?.profile_image_path),
+    closeImageSource: () => setImageSourceOpen(false),
+    cancelPendingImage: () => {
+      setPendingImage(null);
+      setImageError("");
+    },
+    showDeleteImage: () => {
+      setImageError("");
+      setDeleteImageOpen(true);
+    },
+    closeDeleteImage: () => setDeleteImageOpen(false),
+    handleSelectImageSource,
+    handleApproveImage,
+    handleDeleteImage,
     handleBack,
     handleSelectProfileImage,
   };

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
 
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
@@ -12,16 +11,14 @@ import {
   validateProductStock,
   type ProductImage,
 } from "@/src/features/app/vendor-products/formHelpers";
-import {
-  getProductImageByteLength,
-  getProductImageContentType,
-  maximumProductImageBytes,
-} from "@/src/features/app/vendor-products/imageHelpers";
+import { pickImage } from "@/src/utils/pickImage";
+import type { ImageSource } from "@/src/types/imagePicker";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 export const useAddProduct = () => {
   const auth = useAuth();
   const savingLock = useRef(false);
+  const imageSelectionLock = useRef(false);
 
   const [productName, setProductName] = useState("");
   const [description, setDescription] = useState("");
@@ -34,6 +31,7 @@ export const useAddProduct = () => {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [imageSourceOpen, setImageSourceOpen] = useState(false);
 
   const [categoryOptions, setCategoryOptions] = useState<ProductOption[]>([]);
   const [unitOptions, setUnitOptions] = useState<ProductOption[]>([]);
@@ -73,46 +71,27 @@ export const useAddProduct = () => {
     if (router.canGoBack()) router.back();
   };
 
-  const handleSelectImage = async () => {
-    if (savingLock.current) return;
+  const handleSelectImage = () => {
+    if (savingLock.current || imageSelectionLock.current) return;
+
+    setCategoryOpen(false);
+    setUnitOpen(false);
+    setImageSourceOpen(true);
+  };
+
+  const handleSelectImageSource = async (source: ImageSource) => {
+    if (savingLock.current || imageSelectionLock.current) return;
+
+    imageSelectionLock.current = true;
+    setImageSourceOpen(false);
 
     try {
-      const permissionResult =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permissionResult.granted) {
-        Alert.alert(
-          "Permission required",
-          "Please allow access to your photo library to select a product image.",
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
+      const image = await pickImage(source, {
         aspect: [4, 3],
-        quality: 0.8,
-        base64: true,
+        kind: "product",
       });
 
-      if (result.canceled) return;
-
-      const asset = result.assets?.[0];
-
-      const contentType = asset?.base64
-        ? getProductImageContentType(asset.base64)
-        : null;
-
-      if (!asset?.uri || !asset.base64 || !contentType) {
-        throw new Error("Choose a JPEG, PNG, or WebP product image.");
-      }
-
-      if (getProductImageByteLength(asset.base64) > maximumProductImageBytes) {
-        throw new Error("Choose an image smaller than 5 MB.");
-      }
-
-      setSelectedImage({ uri: asset.uri, base64: asset.base64, contentType });
+      if (image) setSelectedImage(image);
     } catch (error) {
       console.error(error);
       Alert.alert(
@@ -122,6 +101,8 @@ export const useAddProduct = () => {
           "Something went wrong while selecting the image.",
         ),
       );
+    } finally {
+      imageSelectionLock.current = false;
     }
   };
 
@@ -163,7 +144,7 @@ export const useAddProduct = () => {
   };
 
   const handleSaveProduct = async () => {
-    if (savingLock.current) return;
+    if (savingLock.current || imageSelectionLock.current) return;
 
     try {
       const vendorId = auth.vendorData?.id;
@@ -236,6 +217,7 @@ export const useAddProduct = () => {
 
       savingLock.current = true;
       setIsSaving(true);
+      setImageSourceOpen(false);
       setCategoryOpen(false);
       setUnitOpen(false);
 
@@ -298,6 +280,7 @@ export const useAddProduct = () => {
     categoryOptions,
     unitOptions,
     isSaving,
+    imageSourceOpen,
     loadingOptions,
     optionsError,
     fetchOptions,
@@ -312,6 +295,8 @@ export const useAddProduct = () => {
     closeCategory: () => setCategoryOpen(false),
     closeUnit: () => setUnitOpen(false),
     handleSelectImage,
+    handleSelectImageSource,
+    closeImageSource: () => setImageSourceOpen(false),
     handleSelectCategory,
     handleSelectUnit,
     handleSaveProduct,

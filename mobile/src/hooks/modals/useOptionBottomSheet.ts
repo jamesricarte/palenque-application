@@ -4,12 +4,14 @@ import {
   Easing,
   Keyboard,
   PanResponder,
+  Platform,
   type LayoutChangeEvent,
 } from "react-native";
 
 type OptionBottomSheetOptions = {
   visible: boolean;
   onClose: () => void;
+  onDismiss?: () => void;
 };
 
 export const useOptionBottomSheet = (options: OptionBottomSheetOptions) => {
@@ -20,11 +22,21 @@ export const useOptionBottomSheet = (options: OptionBottomSheetOptions) => {
   const lastMovement = useRef(0);
   const lastDistance = useRef(0);
   const onClose = useRef(options.onClose);
+  const onDismiss = useRef(options.onDismiss);
   const closeRequested = useRef(false);
   const visible = useRef(options.visible);
 
   onClose.current = options.onClose;
+  onDismiss.current = options.onDismiss;
   visible.current = options.visible;
+
+  const handleDismiss = useCallback(() => {
+    if (!visible.current) onDismiss.current?.();
+  }, []);
+
+  useEffect(() => {
+    if (!mounted && onDismiss.current && Platform.OS !== "ios") handleDismiss();
+  }, [mounted, handleDismiss]);
 
   useEffect(() => {
     let active = true;
@@ -119,6 +131,7 @@ export const useOptionBottomSheet = (options: OptionBottomSheetOptions) => {
     translateY,
     panHandlers: panResponder.panHandlers,
     handleClose,
+    handleDismiss,
     handleLayout,
   };
 };

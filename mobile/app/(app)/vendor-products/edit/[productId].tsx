@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
+import { ImageSourceBottomSheet } from "@/src/components/ui/ImageSourceBottomSheet";
 import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
 import { useEditVendorProduct } from "@/src/features/app/vendor-products/edit/useEditVendorProduct";
 import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
@@ -324,6 +325,11 @@ const EditVendorProductScreen = () => {
         </KeyboardAvoidingView>
       )}
       {/* Modals */}
+      <ImageSourceBottomSheet
+        visible={edit.imageSourceOpen}
+        onClose={edit.closeImageSource}
+        onSelect={edit.handleSelectImageSource}
+      />
       <OptionBottomSheet
         visible={edit.categoryOpen && !edit.saving}
         title="Select category"

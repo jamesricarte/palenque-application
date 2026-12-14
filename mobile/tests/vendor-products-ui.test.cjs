@@ -86,6 +86,7 @@ const mountHook = async (useHook) => {
 };
 const mountEdit = async ({ update, permission = true } = {}) => {
   const calls = [];
+  const sources = [];
   const navigation = [];
   let pickerCalls = 0;
   const loaded = loadModule(
@@ -99,21 +100,23 @@ const mountEdit = async ({ update, permission = true } = {}) => {
           replace: (route) => navigation.push(route),
         },
       },
-      "expo-image-picker": {
-        requestMediaLibraryPermissionsAsync: async () => ({
-          granted: permission,
-        }),
-        launchImageLibraryAsync: async () => {
+      "@/src/utils/pickImage": {
+        pickImage: async (source, options) => {
+          sources.push({ source, options });
+
+          if (source === "gallery" && !permission) {
+            throw new Error(
+              "Allow photo library access to choose a product image.",
+            );
+          }
+
           pickerCalls += 1;
+
           return {
-            canceled: false,
-            assets: [
-              {
-                uri: "file:///new.jpg",
-                base64: "/9j/" + "A".repeat(44),
-                mimeType: "image/png",
-              },
-            ],
+            uri:
+              source === "files" ? "file:///imported.jpg" : "file:///new.jpg",
+            base64: "/9j/" + "A".repeat(44),
+            contentType: "image/jpeg",
           };
         },
       },
@@ -145,6 +148,7 @@ const mountEdit = async ({ update, permission = true } = {}) => {
     mounted,
     calls,
     navigation,
+    sources,
     get pickerCalls() {
       return pickerCalls;
     },
@@ -184,7 +188,9 @@ test("unchanged or invalid edits cannot save and changed forms submit once while
 
 test("photo preview requires approval; cancel or restoring original never uploads", async () => {
   const edit = await mountEdit();
-  await renderer.act(async () => edit.mounted.value.handlePickImage());
+  await renderer.act(async () =>
+    edit.mounted.value.handleSelectImageSource("gallery"),
+  );
   assert.equal(edit.mounted.value.pendingImage.contentType, "image/jpeg");
   assert.equal(edit.mounted.value.imageUri, "file:///new.jpg");
   assert.equal(edit.mounted.value.canSave, false);
@@ -193,7 +199,9 @@ test("photo preview requires approval; cancel or restoring original never upload
   assert.match(edit.mounted.value.error, /approve or cancel/i);
   await renderer.act(async () => edit.mounted.value.handleCancelImage());
   assert.equal(edit.mounted.value.imageUri, product.imageUrl);
-  await renderer.act(async () => edit.mounted.value.handlePickImage());
+  await renderer.act(async () =>
+    edit.mounted.value.handleSelectImageSource("gallery"),
+  );
   await renderer.act(async () => edit.mounted.value.handleApproveImage());
   assert.equal(edit.mounted.value.canSave, true);
   await renderer.act(async () => edit.mounted.value.handleRestoreImage());
@@ -211,7 +219,9 @@ test("failed saves retain approved image and field edits for a safe retry", asyn
       return { product: { ...product, ...input } };
     },
   });
-  await renderer.act(async () => edit.mounted.value.handlePickImage());
+  await renderer.act(async () =>
+    edit.mounted.value.handleSelectImageSource("gallery"),
+  );
   await renderer.act(async () => {
     edit.mounted.value.handleApproveImage();
     edit.mounted.value.handleNameChange("Updated tuna");
@@ -230,10 +240,39 @@ test("failed saves retain approved image and field edits for a safe retry", asyn
 
 test("denied photo permission leaves original image and does not launch picker", async () => {
   const edit = await mountEdit({ permission: false });
-  await renderer.act(async () => edit.mounted.value.handlePickImage());
+  await renderer.act(async () =>
+    edit.mounted.value.handleSelectImageSource("gallery"),
+  );
   assert.equal(edit.pickerCalls, 0);
   assert.equal(edit.mounted.value.imageUri, product.imageUrl);
   assert.match(edit.mounted.value.error, /allow photo library/i);
+  await edit.mounted.unmount();
+});
+
+test("edit source chooser opens without selecting and file imports keep preview approval", async () => {
+  const edit = await mountEdit({ permission: false });
+
+  await renderer.act(async () => edit.mounted.value.handlePickImage());
+  assert.equal(edit.mounted.value.imageSourceOpen, true);
+  assert.equal(edit.pickerCalls, 0);
+  assert.equal(edit.mounted.value.imageUri, product.imageUrl);
+
+  await renderer.act(async () =>
+    edit.mounted.value.handleSelectImageSource("files"),
+  );
+  assert.equal(edit.mounted.value.imageSourceOpen, false);
+  assert.equal(edit.mounted.value.imageUri, "file:///imported.jpg");
+  assert.equal(edit.mounted.value.canSave, false);
+  assert.equal(edit.sources[0].source, "files");
+  assert.deepEqual(JSON.parse(JSON.stringify(edit.sources[0].options)), {
+    aspect: [4, 3],
+    kind: "product",
+  });
+
+  await renderer.act(async () => edit.mounted.value.handleApproveImage());
+  await renderer.act(async () => edit.mounted.value.handleSave());
+  assert.equal(edit.calls.length, 1);
+  assert.equal(edit.calls[0].image.contentType, "image/jpeg");
   await edit.mounted.unmount();
 });
 
@@ -746,13 +785,14 @@ const mountAdd = async ({ create, unitName = "sack" } = {}) => {
       "react-native": {
         Alert: { alert: (...argumentsList) => alerts.push(argumentsList) },
       },
-      "expo-image-picker": {
-        requestMediaLibraryPermissionsAsync: async () => ({ granted: true }),
-        launchImageLibraryAsync: async () => ({
-          canceled: false,
-          assets: [
-            { uri: "file:///rice.jpg", base64: "/9j/" + "A".repeat(44) },
-          ],
+      "@/src/utils/pickImage": {
+        pickImage: async (source) => ({
+          uri:
+            source === "files"
+              ? "file:///imported-rice.jpg"
+              : "file:///rice.jpg",
+          base64: "/9j/" + "A".repeat(44),
+          contentType: "image/jpeg",
         }),
       },
     },
@@ -766,7 +806,8 @@ const mountAdd = async ({ create, unitName = "sack" } = {}) => {
       mounted.value.setProductName("Rice");
       mounted.value.setPrice("450");
       mounted.value.setStock(stock);
-      await mounted.value.handleSelectImage();
+      mounted.value.handleSelectImage();
+      await mounted.value.handleSelectImageSource("gallery");
     });
 
   return { mounted, writes, alerts, rows, fillForm };
@@ -788,6 +829,33 @@ test("adding a product submits numeric lookup IDs and the entered stock through 
   assert.equal(add.mounted.value.category, "");
   assert.equal(add.mounted.value.unit, "");
   assert.equal(add.mounted.value.stock, "");
+  await add.mounted.unmount();
+});
+
+test("add-product file source replaces only the selected image and preserves form inputs", async () => {
+  const add = await mountAdd();
+
+  await add.fillForm("12");
+  await renderer.act(async () => add.mounted.value.handleSelectImage());
+  assert.equal(add.mounted.value.imageSourceOpen, true);
+  assert.equal(add.mounted.value.selectedImage, "file:///rice.jpg");
+
+  await renderer.act(async () => add.mounted.value.closeImageSource());
+  assert.equal(add.mounted.value.imageSourceOpen, false);
+  assert.equal(add.mounted.value.selectedImage, "file:///rice.jpg");
+
+  await renderer.act(async () => add.mounted.value.handleSelectImage());
+  await renderer.act(async () =>
+    add.mounted.value.handleSelectImageSource("files"),
+  );
+  assert.equal(add.mounted.value.imageSourceOpen, false);
+  assert.equal(add.mounted.value.selectedImage, "file:///imported-rice.jpg");
+  assert.equal(add.mounted.value.productName, "Rice");
+  assert.equal(add.mounted.value.stock, "12");
+
+  await renderer.act(async () => add.mounted.value.handleSaveProduct());
+  assert.equal(add.writes.length, 1);
+  assert.equal(add.writes[0].image.contentType, "image/jpeg");
   await add.mounted.unmount();
 });
 

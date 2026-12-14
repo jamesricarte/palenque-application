@@ -48,3 +48,7 @@
 - For stakeholder previews, Popular Vendors This Week currently ranks eligible completed vendor orders across all dates. The Monday–Sunday window is disabled temporarily. This will be updated later, but keep the all-time behavior until the developer explicitly requests the update.
 
 - Match the consumer Home market and weekly vendor cards to Home Screen.svg at the existing app scale. Show the market's stored location label alongside its pin icon and keep coordinates for nearby ordering. Keep the popular products grid at two columns with automatic pagination, ranking completed purchases first and breaking ties by proximity and recency.
+
+- Offer Photo gallery and Browse files in the shared bottom-sheet style wherever the mobile app lets users upload images. Use Expo's gallery and document pickers, restrict file selection to the image formats accepted by that flow, and validate image contents and existing size limits before uploading. Preserve each flow's current preview, approval, and upload behavior.
+
+- Product images from either source must stay uncropped. Profile images from either source must offer square cropping, then require avatar preview approval before upload. Canceling or leaving My Profile resets the preview. Confirm removal and delete its stored image.

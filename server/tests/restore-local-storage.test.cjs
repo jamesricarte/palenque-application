@@ -28,7 +28,8 @@ async function createRestoreFixture(context) {
       "products/product-images/vendor-3/example.jpg",
       Buffer.from("product image bytes"),
     ],
-    ["users/profile-images/example.png", Buffer.from("profile image bytes")],
+    ["users/profile-images/account-1/new-photo.jpeg", Buffer.from("profile image bytes")],
+    ["users/profile-images/account-2/new-photo.webp", Buffer.from("webp image bytes")],
   ]);
   const restoredFiles = new Map();
   const uploads = [];
@@ -113,16 +114,21 @@ test("restore uploads and verifies nested product and profile images into empty 
   await fixture.run();
 
   assert.deepEqual(fixture.restoredFiles, fixture.imageFiles);
-  assert.equal(fixture.uploads.length, 4);
-  assert.deepEqual(fixture.uploads.slice(0, 2), [
+  assert.equal(fixture.uploads.length, 6);
+  assert.deepEqual(fixture.uploads.slice(0, 3), [
     {
       filename: "products/product-images/vendor-3/example.jpg",
       contentType: "image/jpeg",
       upsert: true,
     },
     {
-      filename: "users/profile-images/example.png",
-      contentType: "image/png",
+      filename: "users/profile-images/account-1/new-photo.jpeg",
+      contentType: "image/jpeg",
+      upsert: true,
+    },
+    {
+      filename: "users/profile-images/account-2/new-photo.webp",
+      contentType: "image/webp",
       upsert: true,
     },
   ]);

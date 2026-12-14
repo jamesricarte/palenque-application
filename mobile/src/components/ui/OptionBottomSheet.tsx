@@ -20,6 +20,7 @@ type OptionBottomSheetProps<Option> = {
   items: Option[];
   selectedId?: number | string | null;
   onClose: () => void;
+  onDismiss?: () => void;
   onSelect: (item: Option) => void;
   keyExtractor: (item: Option) => number | string;
   labelExtractor: (item: Option) => string;
@@ -37,6 +38,7 @@ export const OptionBottomSheet = <Option,>(
   const sheet = useOptionBottomSheet({
     visible: props.visible,
     onClose: props.onClose,
+    onDismiss: props.onDismiss,
   });
   const insets = useSafeAreaInsets();
 
@@ -46,6 +48,7 @@ export const OptionBottomSheet = <Option,>(
       transparent
       animationType="none"
       onRequestClose={sheet.handleClose}
+      onDismiss={sheet.handleDismiss}
       statusBarTranslucent
     >
       <View className="flex-1 justify-end">
