@@ -43,4 +43,8 @@
 
 - Vendor order badges count New orders with pending status, matching the Vendor Orders New tab.
 
-- Until payment submission is implemented, Popular Vendors accepts a completed vendor order whose parent has status pending_payment and payment_status pending, alongside parents with completed status.
+- Popular Vendors accepts a completed vendor order whose parent has status pending_payment and payment_status pending, alongside parents with completed status. Preserve this developer-required allowance until the developer explicitly requests a change. Implementing payments alone does not authorize removing or tightening it.
+
+- For stakeholder previews, Popular Vendors This Week currently ranks eligible completed vendor orders across all dates. The Monday–Sunday window is disabled temporarily. This will be updated later, but keep the all-time behavior until the developer explicitly requests the update.
+
+- Match the consumer Home market and weekly vendor cards to Home Screen.svg at the existing app scale. Show the market's stored location label alongside its pin icon and keep coordinates for nearby ordering. Keep the popular products grid at two columns with automatic pagination, ranking completed purchases first and breaking ties by proximity and recency.

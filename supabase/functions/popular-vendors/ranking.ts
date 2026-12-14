@@ -5,20 +5,6 @@ export type WeeklySale = {
   quantity: number;
 };
 
-export const getManilaWeekWindow = (now = new Date()) => {
-  const manilaOffset = 8 * 60 * 60 * 1000;
-  const localDate = new Date(now.getTime() + manilaOffset);
-  const daysSinceMonday = (localDate.getUTCDay() + 6) % 7;
-
-  localDate.setUTCDate(localDate.getUTCDate() - daysSinceMonday);
-  localDate.setUTCHours(0, 0, 0, 0);
-
-  return {
-    start: new Date(localDate.getTime() - manilaOffset).toISOString(),
-    end: now.toISOString(),
-  };
-};
-
 export const rankWeeklyVendors = (sales: WeeklySale[]) => {
   const vendors = new Map<
     number,

@@ -9,10 +9,11 @@ import { useCartCount } from "@/src/hooks/useCartCount";
 import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { getInitials } from "@/src/utils/getInitials";
+import { fetchHomeProducts } from "@/src/features/app/consumer-tabs/home/homeProductsApi";
 import {
   calculateDistanceInKm,
-  formatDistance,
   formatLocationLabel,
+  formatMarketName,
   isCoordinates,
 } from "@/src/features/app/consumer-tabs/home/locationUtils";
 import type {
@@ -23,11 +24,15 @@ import type {
   HomeVendor,
 } from "@/src/features/app/consumer-tabs/home/homeTypes";
 
-const productPageSize = 12;
-
 type DeviceLocation = {
   coordinates: Coordinates | null;
   label: string;
+};
+
+type ProductPagination = {
+  coordinates: Coordinates | null;
+  nextCursor: string | undefined;
+  failed: boolean;
 };
 
 export const useHome = () => {
@@ -38,12 +43,13 @@ export const useHome = () => {
   const hasHomeData = useRef(false);
   const hasVendorData = useRef(false);
   const homeRequestVersion = useRef(0);
-  const locationBindingVersion = useRef(0);
   const vendorsRequestVersion = useRef(0);
   const loadingHomeData = useRef(false);
   const loadingProductsPage = useRef(false);
   const locationRequest = useRef<Promise<DeviceLocation> | null>(null);
   const resolvedDeviceLocation = useRef<DeviceLocation | null>(null);
+  const productPagination = useRef<ProductPagination | null>(null);
+
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [popularItems, setPopularItems] = useState<HomeProduct[]>([]);
   const [nearbyMarkets, setNearbyMarkets] = useState<HomeMarket[]>([]);
@@ -61,7 +67,7 @@ export const useHome = () => {
 
   const getDeviceLocation = useCallback(() => {
     if (!locationRequest.current) {
-      locationRequest.current = (async () => {
+      const request = (async () => {
         try {
           const permission = await Location.requestForegroundPermissionsAsync();
 
@@ -83,6 +89,10 @@ export const useHome = () => {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
           };
+
+          if (!isCoordinates(coordinates))
+            return { coordinates: null, label: "" };
+
           let label = "Current location";
 
           try {
@@ -103,57 +113,36 @@ export const useHome = () => {
           return { coordinates: null, label: "" };
         }
       })();
+      locationRequest.current = request;
+
+      void request.then((deviceLocation) => {
+        if (locationRequest.current === request) {
+          resolvedDeviceLocation.current = deviceLocation;
+        }
+      });
     }
 
     return locationRequest.current;
   }, []);
 
-  const fetchProducts = useCallback(async (offset = 0) => {
-    const { data, error } = await supabase
-      .from("products")
-      .select(
-        "id, name, price, units(name), image_path, vendors!inner(vendor_status, users(first_name, last_name, profile_image_path))",
-      )
-      .eq("status", "active")
-      .eq("vendors.vendor_status", "approved")
-      .gt("stock", 0)
-      .order("id", { ascending: false })
-      .range(offset, offset + productPageSize);
-
-    if (error) throw error;
-
-    const products: HomeProduct[] = (data ?? [])
-      .slice(0, productPageSize)
-      .map((product: any) => {
-        const vendor = product.vendors.users;
-        const firstName = vendor?.first_name ?? "";
-        const lastName = vendor?.last_name ?? "";
-
-        return {
-          id: String(product.id),
-          name: product.name,
-          vendor: `${firstName} ${lastName}`.trim() || "Market vendor",
-          vendorInitials: getInitials(firstName, lastName),
-          price: `₱ ${Number(product.price).toFixed(2)}/${product.units?.name ?? "unit"}`,
-          image: product.image_path
-            ? {
-                uri: supabase.storage
-                  .from("products")
-                  .getPublicUrl(product.image_path).data.publicUrl,
-              }
-            : null,
-          vendorAvatar: vendor?.profile_image_path
-            ? {
-                uri: supabase.storage
-                  .from("users")
-                  .getPublicUrl(vendor.profile_image_path).data.publicUrl,
-              }
-            : null,
-        };
-      });
-
-    return { products, hasMore: (data?.length ?? 0) > productPageSize };
-  }, []);
+  const replaceProducts = useCallback(
+    (
+      coordinates: Coordinates | null,
+      page: Awaited<ReturnType<typeof fetchHomeProducts>>,
+    ) => {
+      productPagination.current = {
+        coordinates,
+        nextCursor: page.nextCursor,
+        failed: false,
+      };
+      loadingProductsPage.current = false;
+      setPopularItems(page.products);
+      setHasMoreProducts(Boolean(page.nextCursor));
+      setLoadingMore(false);
+      setMoreProductsError(false);
+    },
+    [],
+  );
 
   const fetchPopularVendors = useCallback(async () => {
     const requestVersion = ++vendorsRequestVersion.current;
@@ -174,6 +163,9 @@ export const useHome = () => {
             "Market vendor",
           initials: getInitials(vendor.firstName ?? "", vendor.lastName ?? ""),
           category: vendor.category,
+          marketName: vendor.marketName?.trim()
+            ? formatMarketName(vendor.marketName.trim())
+            : null,
           image: vendor.imagePath
             ? {
                 uri: supabase.storage
@@ -209,13 +201,13 @@ export const useHome = () => {
       if (!hasLoaded.current) setLoading(true);
 
       try {
-        const [categoryResult, marketResult, addressResult, productPage] =
-          await Promise.all([
+        const [categoryResult, marketResult, addressResult] = await Promise.all(
+          [
             supabase.from("categories").select("name, image_path").limit(50),
             supabase
               .from("markets")
               .select(
-                "id, name, coordinates, image_path, vendors(id, vendor_status)",
+                "id, name, location_name, coordinates, image_path, vendors(id, vendor_status)",
               )
               .limit(30),
             auth.session?.user.id
@@ -228,8 +220,8 @@ export const useHome = () => {
                   .limit(1)
                   .maybeSingle()
               : Promise.resolve({ data: null, error: null }),
-            fetchProducts(),
-          ]);
+          ],
+        );
 
         if (!isCurrent()) return true;
 
@@ -240,6 +232,12 @@ export const useHome = () => {
         const coordinates = isCoordinates(savedAddress?.coordinates)
           ? savedAddress.coordinates
           : null;
+        const rankingCoordinates =
+          resolvedDeviceLocation.current?.coordinates ?? coordinates;
+        const productPage = await fetchHomeProducts(rankingCoordinates);
+
+        if (!isCurrent()) return true;
+
         const locationLabel = formatLocationLabel(
           savedAddress?.province,
           savedAddress?.city,
@@ -294,13 +292,9 @@ export const useHome = () => {
 
                 return {
                   id: String(market.id),
-                  name: /public market/i.test(market.name)
-                    ? market.name
-                    : `${market.name} Public Market`,
+                  name: formatMarketName(market.name),
                   address:
-                    distance === null
-                      ? "Distance unavailable"
-                      : formatDistance(distance),
+                    market.location_name?.trim() || "Location unavailable",
                   vendorCount: (market.vendors ?? []).filter(
                     (vendor: any) => vendor.vendor_status === "approved",
                   ).length,
@@ -324,22 +318,44 @@ export const useHome = () => {
         const deviceLocationRequest =
           locationRequest.current ??
           (requestLocation ? getDeviceLocation() : null);
-        const locationVersion = ++locationBindingVersion.current;
-        const applyDeviceLocation = (deviceLocation: DeviceLocation) => {
+        const applyDeviceLocation = async (deviceLocation: DeviceLocation) => {
+          if (
+            !isCurrent() ||
+            deviceLocationRequest !== locationRequest.current
+          ) {
+            return;
+          }
+
+          const currentCoordinates = deviceLocation.coordinates ?? coordinates;
+
           setDeliveryLocation(
             deviceLocation.label || locationLabel || "Location unavailable",
           );
-          applyMarketDistances(deviceLocation.coordinates ?? coordinates);
+          applyMarketDistances(currentCoordinates);
+
+          if (
+            currentCoordinates?.latitude === rankingCoordinates?.latitude &&
+            currentCoordinates?.longitude === rankingCoordinates?.longitude
+          ) {
+            return;
+          }
+
+          try {
+            const page = await fetchHomeProducts(currentCoordinates);
+
+            if (isCurrent()) replaceProducts(currentCoordinates, page);
+          } catch (error) {
+            if (isCurrent())
+              console.error("Product ranking could not be refreshed", error);
+          }
         };
 
-        setPopularItems(productPage.products);
-        setHasMoreProducts(productPage.hasMore);
-        setMoreProductsError(false);
+        replaceProducts(rankingCoordinates, productPage);
         setHasError(false);
         hasHomeData.current = true;
 
         if (resolvedDeviceLocation.current) {
-          applyDeviceLocation(resolvedDeviceLocation.current);
+          void applyDeviceLocation(resolvedDeviceLocation.current);
         } else {
           setDeliveryLocation(
             locationLabel ||
@@ -349,17 +365,7 @@ export const useHome = () => {
           );
           applyMarketDistances(coordinates);
 
-          void deviceLocationRequest?.then((deviceLocation) => {
-            if (
-              locationVersion !== locationBindingVersion.current ||
-              deviceLocationRequest !== locationRequest.current
-            ) {
-              return;
-            }
-
-            resolvedDeviceLocation.current = deviceLocation;
-            applyDeviceLocation(deviceLocation);
-          });
+          void deviceLocationRequest?.then(applyDeviceLocation);
         }
         return true;
       } catch (error) {
@@ -379,35 +385,64 @@ export const useHome = () => {
         }
       }
     },
-    [auth.session?.user.id, fetchProducts, getDeviceLocation],
+    [auth.session?.user.id, getDeviceLocation, replaceProducts],
   );
 
   const handleLoadMore = useCallback(async () => {
-    if (loadingProductsPage.current || loadingHomeData.current) return;
+    const pagination = productPagination.current;
+
+    if (
+      !pagination?.nextCursor ||
+      loadingProductsPage.current ||
+      loadingHomeData.current
+    ) {
+      return;
+    }
 
     const requestVersion = homeRequestVersion.current;
-    const isCurrent = () => requestVersion === homeRequestVersion.current;
+    const isCurrent = () =>
+      requestVersion === homeRequestVersion.current &&
+      pagination === productPagination.current;
 
     loadingProductsPage.current = true;
     setLoadingMore(true);
     setMoreProductsError(false);
 
     try {
-      const page = await fetchProducts(popularItems.length);
+      const page = await fetchHomeProducts(
+        pagination.coordinates,
+        pagination.nextCursor,
+      );
 
       if (!isCurrent()) return;
 
-      setPopularItems((current) => [...current, ...page.products]);
-      setHasMoreProducts(page.hasMore);
+      pagination.nextCursor = page.nextCursor;
+      pagination.failed = false;
+      setPopularItems((current) => {
+        const listedIds = new Set(current.map((product) => product.id));
+
+        return [
+          ...current,
+          ...page.products.filter((product) => !listedIds.has(product.id)),
+        ];
+      });
+      setHasMoreProducts(Boolean(page.nextCursor));
     } catch {
-      if (isCurrent()) setMoreProductsError(true);
+      if (isCurrent()) {
+        pagination.failed = true;
+        setMoreProductsError(true);
+      }
     } finally {
       if (isCurrent()) {
         loadingProductsPage.current = false;
         setLoadingMore(false);
       }
     }
-  }, [fetchProducts, popularItems.length]);
+  }, []);
+
+  const handleEndReached = useCallback(() => {
+    if (!productPagination.current?.failed) void handleLoadMore();
+  }, [handleLoadMore]);
 
   const refresh = usePullToRefresh(async () => {
     const [homeLoaded, vendorsLoaded] = await Promise.all([
@@ -429,7 +464,6 @@ export const useHome = () => {
 
     return () => {
       homeRequestVersion.current += 1;
-      locationBindingVersion.current += 1;
       vendorsRequestVersion.current += 1;
     };
   }, [auth.isLoading, fetchHomeData, fetchPopularVendors]);
@@ -452,6 +486,7 @@ export const useHome = () => {
     cartCount: cart.cartCount,
     fetchHomeData,
     fetchPopularVendors,
+    handleEndReached,
     handleLoadMore,
     refreshing: refresh.refreshing,
     handleRefresh: refresh.handleRefresh,

@@ -26,5 +26,6 @@ export type HomeVendor = {
   name: string;
   initials: string;
   category: string;
+  marketName: string | null;
   image: { uri: string } | null;
 };

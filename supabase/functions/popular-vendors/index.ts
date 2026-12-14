@@ -1,10 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
-import {
-  getManilaWeekWindow,
-  rankWeeklyVendors,
-  type WeeklySale,
-} from "./ranking.ts";
+import { rankWeeklyVendors, type WeeklySale } from "./ranking.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +12,6 @@ const headers = {
 const pageSize = 500;
 let cachedResult: {
   expiresAt: number;
-  weekStart: string;
   vendors: unknown[];
 } | null = null;
 
@@ -34,17 +29,13 @@ Deno.serve(async (request) => {
   const limit = Number.isFinite(requestedLimit)
     ? Math.min(20, Math.max(1, Math.floor(requestedLimit)))
     : 10;
-  const week = getManilaWeekWindow();
 
-  if (
-    cachedResult &&
-    cachedResult.expiresAt > Date.now() &&
-    cachedResult.weekStart === week.start
-  ) {
+  if (cachedResult && cachedResult.expiresAt > Date.now()) {
     return new Response(
       JSON.stringify({
         vendors: cachedResult.vendors.slice(0, limit),
-        weekStart: week.start,
+        weekStart: null,
+        scope: "all_time",
       }),
       { headers },
     );
@@ -55,19 +46,21 @@ Deno.serve(async (request) => {
     let saleOffset = 0;
 
     while (true) {
-      // Temporarily include pending-payment parents until payment submission is implemented.
+      // Temporary stakeholder preview ranks completed vendor orders across all dates.
+      // Restore a weekly window only when the developer explicitly requests it.
+      // Developer-required rule: completed vendor orders also rank when their parent
+      // is pending_payment with payment_status pending. Change this only when the
+      // developer explicitly requests it, including after payment is implemented.
       const { data, error } = await supabaseAdmin
         .from("order_items")
         .select(
-          "id, product_id, quantity, vendor_orders!inner(vendor_id, order_id, status, orders!inner(status, created_at))",
+          "id, product_id, quantity, vendor_orders!inner(vendor_id, order_id, status, orders!inner(status))",
         )
         .eq("vendor_orders.status", "completed")
         .or(
           "status.eq.completed,and(status.eq.pending_payment,payment_status.eq.pending)",
           { foreignTable: "vendor_orders.orders" },
         )
-        .gte("vendor_orders.orders.created_at", week.start)
-        .lte("vendor_orders.orders.created_at", week.end)
         .order("id")
         .range(saleOffset, saleOffset + pageSize - 1);
 
@@ -102,7 +95,7 @@ Deno.serve(async (request) => {
         const { data, error } = await supabaseAdmin
           .from("products")
           .select(
-            "id, categories(name), vendor_id, vendors!inner(id, description, market_id, vendor_status, users!inner(first_name, last_name, profile_image_path))",
+            "id, categories(name), vendor_id, vendors!inner(id, description, market_id, vendor_status, markets(name), users!inner(first_name, last_name, profile_image_path))",
           )
           .in("vendor_id", batchIds)
           .eq("status", "active")
@@ -123,6 +116,7 @@ Deno.serve(async (request) => {
             imagePath: product.vendors.users.profile_image_path,
             category: product.categories?.name ?? "Others",
             marketId: product.vendors.market_id,
+            marketName: product.vendors.markets?.name ?? null,
           });
         });
 
@@ -141,14 +135,14 @@ Deno.serve(async (request) => {
 
     cachedResult = {
       expiresAt: Date.now() + 60_000,
-      weekStart: week.start,
       vendors,
     };
 
     return new Response(
       JSON.stringify({
         vendors: vendors.slice(0, limit),
-        weekStart: week.start,
+        weekStart: null,
+        scope: "all_time",
       }),
       { headers },
     );

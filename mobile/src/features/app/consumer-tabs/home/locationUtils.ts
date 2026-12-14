@@ -8,6 +8,9 @@ export const formatLocationLabel = (
     ", ",
   );
 
+export const formatMarketName = (name: string) =>
+  /public market/i.test(name) ? name : `${name} Public Market`;
+
 export const calculateDistanceInKm = (from: Coordinates, to: Coordinates) => {
   const toRadians = (value: number) => value * (Math.PI / 180);
   const latitudeDelta = toRadians(to.latitude - from.latitude);

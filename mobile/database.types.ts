@@ -243,6 +243,7 @@ export type Database = {
           created_at: string
           id: number
           image_path: string | null
+          location_name: string | null
           name: string
           status: Database["public"]["Enums"]["market_status_enum"]
           updated_at: string
@@ -252,6 +253,7 @@ export type Database = {
           created_at?: string
           id?: number
           image_path?: string | null
+          location_name?: string | null
           name: string
           status: Database["public"]["Enums"]["market_status_enum"]
           updated_at?: string
@@ -261,6 +263,7 @@ export type Database = {
           created_at?: string
           id?: number
           image_path?: string | null
+          location_name?: string | null
           name?: string
           status?: Database["public"]["Enums"]["market_status_enum"]
           updated_at?: string
@@ -757,6 +760,25 @@ export type Database = {
           last_name_input: string
         }
         Returns: undefined
+      }
+      get_home_popular_products: {
+        Args: {
+          consumer_latitude?: number
+          consumer_longitude?: number
+          page_cursor?: string
+          result_limit?: number
+        }
+        Returns: {
+          cursor: string
+          id: number
+          image_path: string
+          name: string
+          price: number
+          unit: string
+          vendor_first_name: string
+          vendor_last_name: string
+          vendor_profile_image_path: string
+        }[]
       }
       get_top_products_by_category: {
         Args: { category_name: string; result_limit?: number }

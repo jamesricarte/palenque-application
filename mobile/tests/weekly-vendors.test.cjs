@@ -39,21 +39,6 @@ const loadModule = (filename, globals = {}) => {
 };
 const ranking = loadModule(path.join(functionDirectory, "ranking.ts"));
 
-test("Manila week begins Monday at midnight even while UTC is Sunday", () => {
-  assert.equal(
-    ranking.getManilaWeekWindow(new Date("2026-11-29T15:59:59Z")).start,
-    "2026-11-22T16:00:00.000Z",
-  );
-  assert.equal(
-    ranking.getManilaWeekWindow(new Date("2026-11-29T16:00:00Z")).start,
-    "2026-11-29T16:00:00.000Z",
-  );
-  assert.equal(
-    ranking.getManilaWeekWindow(new Date("2026-12-02T10:00:00Z")).start,
-    "2026-11-29T16:00:00.000Z",
-  );
-});
-
 test("weekly rank counts each order once, then quantity and a stable vendor id", () => {
   const ranked = ranking.rankWeeklyVendors([
     { vendorId: 9, orderId: 1, quantity: 100 },
@@ -74,21 +59,25 @@ test("weekly rank counts each order once, then quantity and a stable vendor id",
   assert.equal(ranked[2].quantity, 200);
 });
 
-test("public endpoint includes the temporary pending-payment exception and omits customer data", async () => {
+test("public preview ranks historical completed orders with pending payments and omits customer data", async () => {
   let handler;
   const filters = [];
   const sale = {
     id: 1,
     product_id: 12,
     quantity: 2,
-    vendor_orders: { vendor_id: 4, order_id: 55 },
+    vendor_orders: { vendor_id: 4, order_id: 55, status: "completed" },
   };
   const sales = [
     {
       ...sale,
       vendor_orders: {
         ...sale.vendor_orders,
-        orders: { status: "completed", payment_status: "paid" },
+        orders: {
+          status: "completed",
+          payment_status: "paid",
+          created_at: "2020-01-01T00:00:00Z",
+        },
       },
     },
     {
@@ -97,7 +86,11 @@ test("public endpoint includes the temporary pending-payment exception and omits
       vendor_orders: {
         ...sale.vendor_orders,
         order_id: 56,
-        orders: { status: "pending_payment", payment_status: "pending" },
+        orders: {
+          status: "pending_payment",
+          payment_status: "pending",
+          created_at: "2021-01-01T00:00:00Z",
+        },
       },
     },
     {
@@ -149,6 +142,7 @@ test("public endpoint includes the temporary pending-payment exception and omits
         profile_image_path: null,
       },
       market_id: 1,
+      markets: { name: "Legazpi City" },
     },
   };
   const supabaseAdmin = {
@@ -209,16 +203,20 @@ test("public endpoint includes the temporary pending-payment exception and omits
   const result = await response.json();
 
   assert.equal(response.status, 200);
+  assert.equal(result.weekStart, null);
+  assert.equal(result.scope, "all_time");
   assert.equal(result.vendors[0].id, 4);
   assert.equal(result.vendors[0].orderCount, 2);
   assert.equal(result.vendors[0].firstName, "Maria");
   assert.equal(result.vendors[0].category, "Seafood");
+  assert.equal(result.vendors[0].marketName, "Legazpi City");
   assert.equal(
     filters.some(
       (filter) =>
         filter[0] === "products" &&
         filter[1] === "select" &&
-        filter[2].includes("categories(name)"),
+        filter[2].includes("categories(name)") &&
+        filter[2].includes("markets(name)"),
     ),
     true,
   );
@@ -241,11 +239,8 @@ test("public endpoint includes the temporary pending-payment exception and omits
     true,
   );
   assert.equal(
-    filters.some(
-      (filter) =>
-        filter[2] === "vendor_orders.orders.created_at" && filter[1] === "gte",
-    ),
-    true,
+    filters.some((filter) => filter[1] === "gte" || filter[1] === "lte"),
+    false,
   );
   assert.equal(
     filters.some(
@@ -254,6 +249,14 @@ test("public endpoint includes the temporary pending-payment exception and omits
     ),
     true,
   );
+  const queryCount = filters.length;
+  const cachedResponse = await handler(
+    new Request("http://localhost/popular-vendors"),
+  );
+
+  assert.equal(filters.length, queryCount);
+  assert.deepEqual(await cachedResponse.json(), result);
+
   assert.equal(
     (
       await handler(

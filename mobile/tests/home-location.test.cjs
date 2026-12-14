@@ -61,7 +61,9 @@ const mountHome = async ({
   position,
   geocode,
   savedAddress = true,
-  readTable = (_table, _offset, rows) => ({ data: rows, error: null }),
+  marketLocationNames = ["Legazpi City, Albay", "Daraga, Albay"],
+  vendorRows = [],
+  readProducts = (_params, rows) => ({ data: rows, error: null }),
 } = {}) => {
   let home;
   let root;
@@ -71,12 +73,14 @@ const mountHome = async ({
   let cartRefreshes = 0;
   const timers = [];
   const loadingStates = [];
+  const productRequests = [];
   const rows = {
     categories: [{ name: "Vegetables", image_path: null }],
     markets: [
       {
         id: 1,
         name: "Legazpi",
+        location_name: marketLocationNames[0],
         coordinates: savedCoordinates,
         vendors: [],
         image_path: null,
@@ -84,6 +88,7 @@ const mountHome = async ({
       {
         id: 2,
         name: "Daraga",
+        location_name: marketLocationNames[1],
         coordinates: deviceCoordinates,
         vendors: [],
         image_path: null,
@@ -101,29 +106,29 @@ const mountHome = async ({
         id: 1,
         name: "Tuna",
         price: 190,
-        unit: 1,
-        units: { name: "kg" },
+        unit: "kg",
         image_path: null,
-        vendors: { users: { first_name: "Maria", last_name: "Nena" } },
+        vendor_first_name: "Maria",
+        vendor_last_name: "Nena",
+        cursor: "product-1",
       },
     ],
   };
   const supabase = {
+    rpc(name, params) {
+      assert.equal(name, "get_home_popular_products");
+      productRequests.push(params);
+
+      return Promise.resolve(readProducts(params, rows.products));
+    },
     from(table) {
       const query = {};
-      let offset = 0;
 
-      ["select", "eq", "gt", "order", "limit", "maybeSingle"].forEach(
-        (method) => {
-          query[method] = () => query;
-        },
-      );
-      query.range = (start) => {
-        offset = start;
-        return query;
-      };
+      ["select", "eq", "limit", "maybeSingle"].forEach((method) => {
+        query[method] = () => query;
+      });
       query.then = (resolve, reject) =>
-        Promise.resolve(readTable(table, offset, rows[table])).then(
+        Promise.resolve({ data: rows[table], error: null }).then(
           resolve,
           reject,
         );
@@ -145,6 +150,13 @@ const mountHome = async ({
       return geocode ? geocode() : [{ subregion: "Albay", city: "Daraga" }];
     },
   };
+  const homeProductsApi = loadTypeScript(
+    "src/features/app/consumer-tabs/home/homeProductsApi.ts",
+    {
+      "@/src/config/supabaseClient": { supabase },
+      "@/src/utils/getInitials": { getInitials: () => "MN" },
+    },
+  );
   const { useHome } = loadTypeScript(
     "src/features/app/consumer-tabs/home/useHome.ts",
     {
@@ -156,7 +168,7 @@ const mountHome = async ({
         supabaseFunctions: {
           get: async () => {
             vendorRequests += 1;
-            return { data: { vendors: [] } };
+            return { data: { vendors: vendorRows } };
           },
         },
       },
@@ -180,6 +192,7 @@ const mountHome = async ({
       },
       "@/src/utils/getInitials": { getInitials: () => "MN" },
       "@/src/features/app/consumer-tabs/home/locationUtils": locationUtils,
+      "@/src/features/app/consumer-tabs/home/homeProductsApi": homeProductsApi,
     },
     {
       setTimeout(callback, duration) {
@@ -218,6 +231,7 @@ const mountHome = async ({
     },
     timers,
     loadingStates,
+    productRequests,
     async unmount() {
       await renderer.act(async () => root.unmount());
     },
@@ -231,12 +245,13 @@ test("pull refresh keeps home content visible and discards the older product pag
   let productTemplate;
 
   const mounted = await mountHome({
-    readTable(table, offset, rows) {
-      if (table !== "products") return { data: rows, error: null };
-
+    position: async () => {
+      throw new Error("Location services are disabled");
+    },
+    readProducts({ page_cursor: cursor }, rows) {
       productTemplate = rows[0];
 
-      if (offset > 0) return pendingPage.promise;
+      if (cursor) return pendingPage.promise;
       firstPages += 1;
       if (firstPages > 1) return pendingRefresh.promise;
 
@@ -244,6 +259,7 @@ test("pull refresh keeps home content visible and discards the older product pag
         data: Array.from({ length: 13 }, (_, index) => ({
           ...productTemplate,
           id: index + 1,
+          cursor: `product-${index + 1}`,
         })),
         error: null,
       };
@@ -291,7 +307,146 @@ test("pull refresh keeps home content visible and discards the older product pag
   }
 });
 
-test("home content renders before GPS resolves, then device location replaces the saved label and market order", async () => {
+test("reaching the end requests one cursor page and waits for an explicit retry after failure", async () => {
+  const pendingPage = deferred();
+  let nextPageRequests = 0;
+
+  const mounted = await mountHome({
+    permission: "denied",
+    readProducts({ page_cursor: cursor }, [template]) {
+      if (!cursor) {
+        return {
+          data: Array.from({ length: 13 }, (_, index) => ({
+            ...template,
+            id: index + 1,
+            cursor: `product-${index + 1}`,
+          })),
+          error: null,
+        };
+      }
+
+      assert.equal(cursor, "product-12");
+      nextPageRequests += 1;
+
+      return nextPageRequests === 1
+        ? pendingPage.promise
+        : { data: [{ ...template, id: 13 }], error: null };
+    },
+  });
+
+  try {
+    assert.equal(mounted.productRequests[0].result_limit, 13);
+    assert.equal(mounted.home.popularItems.length, 12);
+    assert.equal(mounted.home.popularItems[0].price, "₱ 190.00/kg");
+    assert.equal(mounted.home.popularItems[0].vendor, "Maria Nena");
+
+    await renderer.act(async () => {
+      mounted.home.handleEndReached();
+      mounted.home.handleEndReached();
+    });
+
+    assert.equal(nextPageRequests, 1);
+    assert.equal(mounted.home.loadingMore, true);
+
+    await renderer.act(async () => {
+      pendingPage.resolve({ data: null, error: new Error("Connection lost") });
+    });
+
+    assert.equal(mounted.home.moreProductsError, true);
+    assert.equal(mounted.home.popularItems.length, 12);
+
+    await renderer.act(async () => mounted.home.handleEndReached());
+    assert.equal(nextPageRequests, 1);
+
+    await renderer.act(async () => mounted.home.handleLoadMore());
+    await renderer.act(async () => mounted.home.handleEndReached());
+
+    assert.equal(nextPageRequests, 2);
+    assert.equal(mounted.home.popularItems.at(-1).id, "13");
+    assert.equal(mounted.home.hasMoreProducts, false);
+    assert.equal(mounted.home.moreProductsError, false);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("device ranking replaces the saved-address results and ignores an older page response", async () => {
+  const pendingPosition = deferred();
+  const pendingPage = deferred();
+  let productTemplate;
+
+  const mounted = await mountHome({
+    position: () => pendingPosition.promise,
+    readProducts(params, [template]) {
+      productTemplate = template;
+
+      if (params.page_cursor) return pendingPage.promise;
+
+      if (params.consumer_latitude === deviceCoordinates.latitude) {
+        return { data: [{ ...template, id: 25 }], error: null };
+      }
+
+      return {
+        data: Array.from({ length: 13 }, (_, index) => ({
+          ...template,
+          id: index + 1,
+          cursor: `product-${index + 1}`,
+        })),
+        error: null,
+      };
+    },
+  });
+
+  try {
+    await renderer.act(async () => mounted.home.handleEndReached());
+    await renderer.act(async () =>
+      pendingPosition.resolve({ coords: deviceCoordinates }),
+    );
+
+    assert.equal(mounted.home.loadingMore, false);
+    assert.equal(mounted.home.popularItems[0].id, "25");
+
+    await renderer.act(async () => {
+      pendingPage.resolve({
+        data: [{ ...productTemplate, id: 13 }],
+        error: null,
+      });
+    });
+
+    assert.equal(mounted.home.popularItems.length, 1);
+    assert.equal(mounted.home.popularItems[0].id, "25");
+    assert.equal(mounted.home.hasMoreProducts, false);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("weekly vendors use the public market's display name when supplied", async () => {
+  const mounted = await mountHome({
+    permission: "denied",
+    vendorRows: [
+      { id: 1, firstName: "Maria", marketName: "Daraga" },
+      { id: 2, firstName: "Jo", marketName: "Legazpi City Public Market" },
+      { id: 3, firstName: "Pedro" },
+    ],
+  });
+
+  try {
+    assert.equal(
+      mounted.home.popularVendors[0].marketName,
+      "Daraga Public Market",
+    );
+    assert.equal(
+      mounted.home.popularVendors[1].marketName,
+      "Legazpi City Public Market",
+    );
+    assert.equal(mounted.home.popularVendors[2].marketName, null);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("home renders before GPS and then ranks markets and products from the device coordinates", async () => {
   const pendingPosition = deferred();
   const mounted = await mountHome({ position: () => pendingPosition.promise });
 
@@ -302,8 +457,18 @@ test("home content renders before GPS resolves, then device location replaces th
     assert.equal(mounted.home.popularItems[0].name, "Tuna");
     assert.equal(mounted.home.deliveryLocation, "Albay, Legazpi City");
     assert.equal(mounted.home.nearbyMarkets[0].id, "1");
-    assert.equal(mounted.home.nearbyMarkets[0].address, "0 m");
+    assert.equal(mounted.home.nearbyMarkets[0].address, "Legazpi City, Albay");
+    assert.equal(mounted.home.nearbyMarkets[0].distanceInKm, 0);
     assert.equal(mounted.gpsCalls, 1);
+    assert.equal(mounted.productRequests.length, 1);
+    assert.equal(
+      mounted.productRequests[0].consumer_latitude,
+      savedCoordinates.latitude,
+    );
+    assert.equal(
+      mounted.productRequests[0].consumer_longitude,
+      savedCoordinates.longitude,
+    );
 
     const afterInitialRender = mounted.loadingStates.length;
 
@@ -321,8 +486,19 @@ test("home content renders before GPS resolves, then device location replaces th
       deviceCoordinates.longitude,
     );
     assert.equal(mounted.home.nearbyMarkets[0].id, "2");
-    assert.equal(mounted.home.nearbyMarkets[0].address, "0 m");
+    assert.equal(mounted.home.nearbyMarkets[0].address, "Daraga, Albay");
+    assert.equal(mounted.home.nearbyMarkets[0].distanceInKm, 0);
     assert.ok(mounted.home.nearbyMarkets[1].distanceInKm > 4);
+    assert.equal(mounted.productRequests.length, 2);
+    assert.equal(
+      mounted.productRequests[1].consumer_latitude,
+      deviceCoordinates.latitude,
+    );
+    assert.equal(
+      mounted.productRequests[1].consumer_longitude,
+      deviceCoordinates.longitude,
+    );
+    assert.equal(mounted.productRequests[1].page_cursor, undefined);
     assert.ok(
       mounted.loadingStates
         .slice(afterInitialRender)
@@ -341,7 +517,9 @@ test("denied location permission preserves the saved delivery address and distan
     assert.equal(mounted.home.hasError, false);
     assert.equal(mounted.home.deliveryLocation, "Albay, Legazpi City");
     assert.equal(mounted.home.nearbyMarkets[0].id, "1");
-    assert.equal(mounted.home.nearbyMarkets[0].address, "0 m");
+    assert.equal(mounted.home.nearbyMarkets[0].address, "Legazpi City, Albay");
+    assert.equal(mounted.home.nearbyMarkets[0].distanceInKm, 0);
+    assert.equal(mounted.productRequests.length, 1);
     assert.equal(mounted.gpsCalls, 0);
   } finally {
     await mounted.unmount();
@@ -395,7 +573,8 @@ test("unavailable reverse geocoding retains real device distances with a truthfu
   try {
     assert.equal(mounted.home.deliveryLocation, "Current location");
     assert.equal(mounted.home.nearbyMarkets[0].id, "2");
-    assert.equal(mounted.home.nearbyMarkets[0].address, "0 m");
+    assert.equal(mounted.home.nearbyMarkets[0].address, "Daraga, Albay");
+    assert.equal(mounted.home.nearbyMarkets[0].distanceInKm, 0);
     assert.equal(mounted.home.hasError, false);
   } finally {
     await mounted.unmount();
@@ -406,11 +585,16 @@ test("guests without location permission see honest unavailable text without a f
   const mounted = await mountHome({
     permission: "denied",
     savedAddress: false,
+    marketLocationNames: [" ", "Daraga, Albay"],
   });
 
   try {
     assert.equal(mounted.home.deliveryLocation, "Location unavailable");
-    assert.equal(mounted.home.nearbyMarkets[0].address, "Distance unavailable");
+    assert.equal(mounted.home.nearbyMarkets[0].address, "Location unavailable");
+    assert.equal(mounted.home.nearbyMarkets[1].address, "Daraga, Albay");
+    assert.equal(mounted.home.nearbyMarkets[1].distanceInKm, null);
+    assert.equal(mounted.productRequests.length, 1);
+    assert.equal(mounted.productRequests[0].consumer_latitude, undefined);
     assert.equal(mounted.home.isLoggedIn, false);
     assert.equal(mounted.home.hasError, false);
     assert.equal(mounted.home.popularItems.length, 1);

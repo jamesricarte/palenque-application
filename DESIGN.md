@@ -25,9 +25,9 @@ Use bold 20–26px page headings, semibold 18–20px section headings, 14–16px
 
 ## Layout and surfaces
 
-Use 16px screen gutters and around 16–24px between related sections. White sections sit against pale gray separators or backgrounds. Product and market imagery is prominent, with compact text beneath it. Cards have thin gray borders and 8px corners; category thumbnails and highlighted vendor cards use thin orange borders. Search fields are pale gray pills with an orange search icon. Inputs and buttons generally use 8px corners, consistent padding, and readable touch targets. Keep circular avatars and icon controls circular.
+Use 16px screen gutters and around 16–24px between related sections. White sections sit against pale gray separators or backgrounds. Product and market imagery is prominent, with compact text beneath it. Cards have thin gray borders and 8px corners; category thumbnails and highlighted vendor cards use thin orange borders. Search fields are pale gray pills. Inputs and buttons generally use 8px corners, consistent padding, and readable touch targets. Keep circular avatars and icon controls circular.
 
-Consumer home shows a delivery-location header, search, square category images, horizontal nearby market cards, compact horizontal weekly vendor cards, and a two-column product grid. Display real content, availability, and location states rather than the reference's example names or figures. Loading, empty, unavailable, and error states share the same typography and palette.
+Consumer home follows Home Screen.svg at the existing app scale. Its search pill uses a muted gray icon. The horizontal nearby market cards show a gray pin beside the market location and a green storefront beside the partnered vendor count. Weekly vendor cards have a light gray outline and place the vendor photo beside the name, category, and green market label. The two-column product grid loads more as shoppers scroll. Loading, empty, unavailable, and error states share the same typography and palette.
 
 ## Authentication
 
