@@ -37,7 +37,7 @@
 - Use Google Maps on web, Android, and iOS, with debounced Places (New) search and explicit suggestion selection before recentering. Keep server geocoding credentials out of client bundles. Google Geocoding is primary, with Places Details and LocationIQ available when that service fails.
 
 - Let consumers set or clear the default delivery address in Add and Edit address. Replacing an existing default requires a custom confirmation that identifies the previous default; cancellation preserves the unsaved form. Apply the replacement atomically on the server and confirm again if another address became the default before saving.
-- Checkout initially selects the default delivery address, or the only saved address even when it is not default. Multiple addresses without a default require a choice. Preserve a valid consumer selection during refresh and recalculate the fallback when that address is removed.
+- Keep the consumer's chosen delivery address locally per account, including after sign-out. Home displays its barangay, city, and province, and its address sheet lets the consumer choose another saved address. Without a local choice, select the default address or the earliest added address. Show "No location" and an Add address action when none exists. Checkout initially uses this same choice for Delivery, including when it is outside the first address page. Preserve a valid manual checkout choice during refresh and recalculate the fallback when a chosen address is removed. Home's nearby and distance calculations continue to use device location with the existing fallback.
 
 - Sort cart vendor groups by their most recently added cart item first, with cart item ID breaking timestamp ties. Preserve product order within each vendor group.
 

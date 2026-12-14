@@ -15,6 +15,7 @@ import {
 } from "@/src/features/app/ordering/api";
 import type { Fulfillment } from "@/src/features/app/ordering/pricing";
 import { useAuth } from "@/src/hooks/useAuth";
+import { useSelectedDeliveryAddress } from "@/src/hooks/useSelectedDeliveryAddress";
 
 const addressPageSize = 8;
 
@@ -35,6 +36,7 @@ export const useCheckout = () => {
     portionGrams?: string;
   }>();
   const { session, isLoading: isAuthLoading } = useAuth();
+  const deliveryAddress = useSelectedDeliveryAddress();
   const userId = session?.user.id;
   const { vendorId, fulfillment, productId, quantity, portionGrams } = params;
 
@@ -108,7 +110,14 @@ export const useCheckout = () => {
   ]);
 
   const isDelivery = request?.fulfillment === "delivery";
-  const selectedAddress = addresses.find(
+  const displayedAddresses =
+    deliveryAddress.selectedAddress &&
+    !addresses.some(
+      (address) => address.id === deliveryAddress.selectedAddressId,
+    )
+      ? [deliveryAddress.selectedAddress, ...addresses]
+      : addresses;
+  const selectedAddress = displayedAddresses.find(
     (address) => address.id === selectedAddressId,
   );
   const canPlaceOrder = Boolean(
@@ -166,12 +175,27 @@ export const useCheckout = () => {
     useCallback(() => {
       let active = true;
 
-      if (!isDelivery || !userId) return;
+      if (!isDelivery || !userId || deliveryAddress.isLoading) return;
 
       setAddressLoading(true);
       setAddressError("");
 
       const loadAddresses = async () => {
+        let preferredAddress: CheckoutAddress | null;
+
+        try {
+          preferredAddress = await deliveryAddress.refreshAddress();
+        } catch {
+          if (active) {
+            setAddressError("Saved addresses could not be loaded.");
+            setAddressLoading(false);
+          }
+
+          return;
+        }
+
+        if (!active) return;
+
         const { data, error } = await supabase
           .from("addresses")
           .select(checkoutAddressColumns)
@@ -197,9 +221,11 @@ export const useCheckout = () => {
         setHasMoreAddresses((data?.length ?? 0) > addressLimit);
         setAddresses(saved);
         setSelectedAddressId((current) =>
-          saved.some((address) => address.id === current)
+          saved.some((address) => address.id === current) ||
+          (current !== null && current === preferredAddress?.id)
             ? current
-            : (saved.find((address) => address.is_default)?.id ??
+            : (preferredAddress?.id ??
+              saved.find((address) => address.is_default)?.id ??
               (saved.length === 1 ? saved[0].id : null)),
         );
         setAddressLoading(false);
@@ -210,7 +236,15 @@ export const useCheckout = () => {
       return () => {
         active = false;
       };
-    }, [isDelivery, userId, addressAttempt, addressLimit]),
+    }, [
+      isDelivery,
+      userId,
+      addressAttempt,
+      addressLimit,
+      deliveryAddress.isLoading,
+      deliveryAddress.selectedAddressId,
+      deliveryAddress.refreshAddress,
+    ]),
   );
 
   const handleBack = () => {
@@ -259,8 +293,8 @@ export const useCheckout = () => {
     loading: isAuthLoading || (quoteLoading && !quote),
     isDelivery,
     directCheckout: Boolean(request?.directItem),
-    addresses,
-    addressLoading,
+    addresses: displayedAddresses,
+    addressLoading: addressLoading || deliveryAddress.isLoading,
     addressError,
     hasMoreAddresses,
     quote,

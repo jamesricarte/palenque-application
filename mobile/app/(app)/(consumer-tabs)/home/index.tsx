@@ -18,6 +18,7 @@ import HomeLoadingSkeleton from "@/src/features/app/consumer-tabs/home/component
 import NearbyMarketCard from "@/src/features/app/consumer-tabs/home/components/NearbyMarketCard";
 import PopularProductCard from "@/src/features/app/consumer-tabs/home/components/PopularProductCard";
 import PopularVendorCard from "@/src/features/app/consumer-tabs/home/components/PopularVendorCard";
+import { DeliveryAddressSheet } from "@/src/features/app/consumer-tabs/home/components/DeliveryAddressSheet";
 import { themeColors } from "@/src/constants/theme";
 
 const HomeScreen = () => {
@@ -30,28 +31,35 @@ const HomeScreen = () => {
     >
       <StatusBar style="dark" />
 
-      <View className="flex-row items-center justify-between px-4 py-4 border-b border-white-600">
+      <View className="flex-row items-center justify-between gap-3 px-4 py-4 border-b border-white-600">
         <Pressable
-          onPress={home.handleRefreshLocation}
+          onPress={home.handleOpenDeliveryAddressSheet}
           accessibilityRole="button"
-          accessibilityLabel="Refresh current delivery location"
-          className="flex-row items-center flex-1 gap-2 pr-3"
+          accessibilityLabel="Choose delivery address"
+          className="min-w-0 flex-shrink flex-row items-center gap-2"
         >
           <Ionicons
             name="location-outline"
             size={29}
             color={themeColors.primary}
           />
-          <View className="flex-1">
+          <View className="min-w-0 flex-shrink">
             <Text className="font-sans text-sm text-white-700">
               Delivery to
             </Text>
-            <Text
-              className="mt-1 text-base font-medium text-brandBlack-500"
-              numberOfLines={1}
-            >
-              {home.deliveryLocation}
-            </Text>
+            <View className="mt-1 max-w-full flex-row items-center gap-2 self-start">
+              <Text
+                className="flex-shrink text-base font-medium text-brandBlack-500"
+                numberOfLines={1}
+              >
+                {home.deliveryLocation}
+              </Text>
+              <Ionicons
+                name="chevron-down"
+                size={18}
+                color={themeColors.muted}
+              />
+            </View>
           </View>
         </Pressable>
 
@@ -59,7 +67,7 @@ const HomeScreen = () => {
           onPress={home.handleOpenCart}
           accessibilityRole="button"
           accessibilityLabel={`Shopping bag, ${home.cartCount} items`}
-          className="relative items-center justify-center w-11 h-11"
+          className="relative items-center justify-center w-11 h-11 flex-shrink-0"
           hitSlop={8}
         >
           <Ionicons name="bag-outline" size={28} color={themeColors.text} />
@@ -323,6 +331,23 @@ const HomeScreen = () => {
           </Pressable>
         </View>
       )}
+
+      {/* Modals */}
+      <DeliveryAddressSheet
+        visible={home.addressSheetVisible}
+        addresses={home.deliveryAddresses}
+        selectedAddressId={home.selectedDeliveryAddressId}
+        loading={home.addressesLoading}
+        loadingMore={home.addressesLoadingMore}
+        hasMore={home.addressesHasMore}
+        error={home.addressesError}
+        moreError={home.addressesMoreError}
+        onClose={home.handleCloseDeliveryAddressSheet}
+        onSelect={home.handleSelectDeliveryAddress}
+        onAddAddress={home.handleAddDeliveryAddress}
+        onRetry={home.handleRetryDeliveryAddresses}
+        onMore={home.handleLoadMoreDeliveryAddresses}
+      />
     </SafeAreaView>
   );
 };

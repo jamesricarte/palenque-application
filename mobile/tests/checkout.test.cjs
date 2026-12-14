@@ -22,7 +22,12 @@ const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
 
 const createCheckout = async (
   params,
-  { addresses = [], submit = async () => ({ orderId: 28 }), loadQuote } = {},
+  {
+    addresses = [],
+    selectedDeliveryAddress = null,
+    submit = async () => ({ orderId: 28 }),
+    loadQuote,
+  } = {},
 ) => {
   const routes = [];
   const requests = [];
@@ -33,8 +38,11 @@ const createCheckout = async (
   let root;
   let uuidCalls = 0;
   let currentAddresses = addresses;
+  let currentSelectedDeliveryAddress = selectedDeliveryAddress;
   let focusEffect;
   let focusCleanup;
+  const refreshSelectedDeliveryAddress = async () =>
+    currentSelectedDeliveryAddress;
   const query = {
     select: () => query,
     eq: (column, value) => {
@@ -71,6 +79,16 @@ const createCheckout = async (
         session: { user: { id: "buyer" } },
       }),
     },
+    "@/src/hooks/useSelectedDeliveryAddress": {
+      useSelectedDeliveryAddress: () => ({
+        selectedAddress: currentSelectedDeliveryAddress,
+        selectedAddressId: currentSelectedDeliveryAddress?.id ?? null,
+        isLoading: false,
+        error: "",
+        refreshAddress: refreshSelectedDeliveryAddress,
+        selectAddress: () => {},
+      }),
+    },
     "@/src/config/supabaseClient": { supabase: { from: () => query } },
     "@/src/features/app/checkout/address": { checkoutAddressColumns: "id" },
     "@/src/features/app/ordering/api": {
@@ -105,6 +123,9 @@ const createCheckout = async (
   return {
     setAddresses: (next) => {
       currentAddresses = next;
+    },
+    setSelectedDeliveryAddress: (next) => {
+      currentSelectedDeliveryAddress = next;
     },
     refocus: () =>
       renderer.act(async () => {
@@ -307,6 +328,43 @@ test("delivery initially selects the default address among multiple addresses", 
   assert.equal(app.submitted[0][1], 6);
 });
 
+test("the locally selected delivery address overrides the default at checkout", async (context) => {
+  const addresses = [
+    { id: 8, is_default: true },
+    { id: 6, is_default: false },
+  ];
+  const app = await createCheckout(
+    { vendorId: "2", fulfillment: "delivery" },
+    { addresses, selectedDeliveryAddress: addresses[1] },
+  );
+  context.after(app.close);
+
+  assert.equal(app.current.selectedAddress, addresses[1]);
+
+  await renderer.act(async () => app.current.handlePlaceOrder());
+
+  assert.equal(app.submitted[0][1], 6);
+});
+
+test("the locally selected address remains available beyond checkout's first page", async (context) => {
+  const selectedDeliveryAddress = { id: 2, is_default: false };
+  const app = await createCheckout(
+    { vendorId: "2", fulfillment: "delivery" },
+    {
+      addresses: [
+        { id: 10, is_default: true },
+        { id: 9, is_default: false },
+      ],
+      selectedDeliveryAddress,
+    },
+  );
+  context.after(app.close);
+
+  assert.equal(app.current.selectedAddress, selectedDeliveryAddress);
+  assert.equal(app.current.addresses[0], selectedDeliveryAddress);
+  assert.equal(app.current.canPlaceOrder, true);
+});
+
 test("delivery automatically selects a sole address without a default flag", async (context) => {
   const address = { id: 8, is_default: false };
   const app = await createCheckout(
@@ -373,6 +431,28 @@ test("refresh preserves a manual address selection and falls back after its dele
   await app.refocus();
 
   assert.equal(app.current.selectedAddress.id, 9);
+});
+
+test("checkout uses the updated shared fallback after the selected address is deleted", async (context) => {
+  const selectedDeliveryAddress = { id: 6, is_default: false };
+  const defaultAddress = { id: 9, is_default: true };
+  const app = await createCheckout(
+    { vendorId: "2", fulfillment: "delivery" },
+    {
+      addresses: [defaultAddress, selectedDeliveryAddress],
+      selectedDeliveryAddress,
+    },
+  );
+  context.after(app.close);
+
+  assert.equal(app.current.selectedAddress.id, 6);
+
+  app.setAddresses([defaultAddress]);
+  app.setSelectedDeliveryAddress(defaultAddress);
+  await app.refocus();
+
+  assert.equal(app.current.selectedAddress.id, 9);
+  assert.equal(app.current.canPlaceOrder, true);
 });
 
 test("deleting a selected address with no remaining default requires reselection", async (context) => {

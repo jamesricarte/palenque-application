@@ -63,6 +63,10 @@ const mountHome = async ({
   savedAddress = true,
   marketLocationNames = ["Legazpi City, Albay", "Daraga, Albay"],
   vendorRows = [],
+  selectedId = 1,
+  modalAddressRows = [],
+  modalAddressPromise,
+  selectionHydrating = false,
   readProducts = (_params, rows) => ({ data: rows, error: null }),
 } = {}) => {
   let home;
@@ -71,6 +75,9 @@ const mountHome = async ({
   let geocodeCoordinates;
   let vendorRequests = 0;
   let cartRefreshes = 0;
+  let selectedChoice;
+  let hydratingSelection = selectionHydrating;
+  const refreshSelectedAddress = async () => null;
   const timers = [];
   const loadingStates = [];
   const productRequests = [];
@@ -123,10 +130,21 @@ const mountHome = async ({
     },
     from(table) {
       const query = {};
+      let range;
 
-      ["select", "eq", "limit", "maybeSingle"].forEach((method) => {
+      ["select", "eq", "limit", "maybeSingle", "order"].forEach((method) => {
         query[method] = () => query;
       });
+      query.range = (start, end) => {
+        range = [start, end];
+        return query;
+      };
+      query.overrideTypes = () =>
+        modalAddressPromise ??
+        Promise.resolve({
+          data: modalAddressRows.slice(range[0], range[1] + 1),
+          error: null,
+        });
       query.then = (resolve, reject) =>
         Promise.resolve({ data: rows[table], error: null }).then(
           resolve,
@@ -161,7 +179,12 @@ const mountHome = async ({
     "src/features/app/consumer-tabs/home/useHome.ts",
     {
       react: React,
-      "expo-router": { router: { push() {} } },
+      "expo-router": {
+        router: { push() {} },
+        useFocusEffect(callback) {
+          React.useEffect(callback, [callback]);
+        },
+      },
       "expo-location": location,
       "@/src/config/supabaseClient": { supabase },
       "@/src/config/supabaseFunctions": {
@@ -190,7 +213,35 @@ const mountHome = async ({
       "@/src/hooks/useSnackbar": {
         useSnackbar: () => ({ showSnackbar() {} }),
       },
+      "@/src/hooks/useSelectedDeliveryAddress": {
+        useSelectedDeliveryAddress: () => ({
+          selectedAddress: savedAddress
+            ? {
+                id: selectedId,
+                barangay: "Barangay 1",
+                city: "Legazpi City",
+                province: "Albay",
+              }
+            : null,
+          selectedAddressId: savedAddress ? selectedId : null,
+          isLoading: hydratingSelection,
+          error: "",
+          refreshAddress: refreshSelectedAddress,
+          selectAddress(address) {
+            selectedChoice = address;
+          },
+        }),
+      },
+      "@/src/features/app/checkout/address": {
+        checkoutAddressColumns: "id, barangay, city, province",
+      },
       "@/src/utils/getInitials": { getInitials: () => "MN" },
+      "@/src/features/app/consumer-tabs/home/deliveryAddressLabel": {
+        formatDeliveryAddressLabel: (address) =>
+          address
+            ? [address.barangay, address.city, address.province].join(", ")
+            : "No location",
+      },
       "@/src/features/app/consumer-tabs/home/locationUtils": locationUtils,
       "@/src/features/app/consumer-tabs/home/homeProductsApi": homeProductsApi,
     },
@@ -228,6 +279,15 @@ const mountHome = async ({
     },
     get cartRefreshes() {
       return cartRefreshes;
+    },
+    get selectedChoice() {
+      return selectedChoice;
+    },
+    async finishSelectionHydration() {
+      hydratingSelection = false;
+      await renderer.act(async () => {
+        root.update(React.createElement(Probe, { hydrated: true }));
+      });
     },
     timers,
     loadingStates,
@@ -455,7 +515,11 @@ test("home renders before GPS and then ranks markets and products from the devic
     assert.equal(mounted.home.hasError, false);
     assert.equal(mounted.home.categories[0].label, "Vegetables");
     assert.equal(mounted.home.popularItems[0].name, "Tuna");
-    assert.equal(mounted.home.deliveryLocation, "Albay, Legazpi City");
+    assert.equal(
+      mounted.home.deliveryLocation,
+      "Barangay 1, Legazpi City, Albay",
+    );
+    assert.equal(mounted.home.deviceLocationLabel, "Albay, Legazpi City");
     assert.equal(mounted.home.nearbyMarkets[0].id, "1");
     assert.equal(mounted.home.nearbyMarkets[0].address, "Legazpi City, Albay");
     assert.equal(mounted.home.nearbyMarkets[0].distanceInKm, 0);
@@ -476,7 +540,11 @@ test("home renders before GPS and then ranks markets and products from the devic
       pendingPosition.resolve({ coords: deviceCoordinates }),
     );
 
-    assert.equal(mounted.home.deliveryLocation, "Albay, Daraga");
+    assert.equal(
+      mounted.home.deliveryLocation,
+      "Barangay 1, Legazpi City, Albay",
+    );
+    assert.equal(mounted.home.deviceLocationLabel, "Albay, Daraga");
     assert.equal(
       mounted.geocodeCoordinates.latitude,
       deviceCoordinates.latitude,
@@ -515,7 +583,7 @@ test("denied location permission preserves the saved delivery address and distan
   try {
     assert.equal(mounted.home.loading, false);
     assert.equal(mounted.home.hasError, false);
-    assert.equal(mounted.home.deliveryLocation, "Albay, Legazpi City");
+    assert.equal(mounted.home.deviceLocationLabel, "Albay, Legazpi City");
     assert.equal(mounted.home.nearbyMarkets[0].id, "1");
     assert.equal(mounted.home.nearbyMarkets[0].address, "Legazpi City, Albay");
     assert.equal(mounted.home.nearbyMarkets[0].distanceInKm, 0);
@@ -534,7 +602,7 @@ test("unavailable GPS preserves the saved delivery location and usable content",
   });
 
   try {
-    assert.equal(mounted.home.deliveryLocation, "Albay, Legazpi City");
+    assert.equal(mounted.home.deviceLocationLabel, "Albay, Legazpi City");
     assert.equal(mounted.home.nearbyMarkets[0].id, "1");
     assert.equal(mounted.home.loading, false);
     assert.equal(mounted.home.hasError, false);
@@ -555,7 +623,7 @@ test("GPS timeout keeps the saved location while the home screen remains availab
     assert.ok(timeout);
     await renderer.act(async () => timeout.callback());
 
-    assert.equal(mounted.home.deliveryLocation, "Albay, Legazpi City");
+    assert.equal(mounted.home.deviceLocationLabel, "Albay, Legazpi City");
     assert.equal(mounted.home.hasError, false);
     assert.equal(mounted.home.nearbyMarkets[0].id, "1");
   } finally {
@@ -571,7 +639,7 @@ test("unavailable reverse geocoding retains real device distances with a truthfu
   });
 
   try {
-    assert.equal(mounted.home.deliveryLocation, "Current location");
+    assert.equal(mounted.home.deviceLocationLabel, "Current location");
     assert.equal(mounted.home.nearbyMarkets[0].id, "2");
     assert.equal(mounted.home.nearbyMarkets[0].address, "Daraga, Albay");
     assert.equal(mounted.home.nearbyMarkets[0].distanceInKm, 0);
@@ -589,7 +657,8 @@ test("guests without location permission see honest unavailable text without a f
   });
 
   try {
-    assert.equal(mounted.home.deliveryLocation, "Location unavailable");
+    assert.equal(mounted.home.deliveryLocation, "No location");
+    assert.equal(mounted.home.deviceLocationLabel, "Location unavailable");
     assert.equal(mounted.home.nearbyMarkets[0].address, "Location unavailable");
     assert.equal(mounted.home.nearbyMarkets[1].address, "Daraga, Albay");
     assert.equal(mounted.home.nearbyMarkets[1].distanceInKm, null);
@@ -598,6 +667,90 @@ test("guests without location permission see honest unavailable text without a f
     assert.equal(mounted.home.isLoggedIn, false);
     assert.equal(mounted.home.hasError, false);
     assert.equal(mounted.home.popularItems.length, 1);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("delivery address sheet pages through all owned addresses and keeps a later selection visible", async () => {
+  const modalAddressRows = Array.from({ length: 25 }, (_, index) => ({
+    id: index + 1,
+    barangay: `Barangay ${index + 1}`,
+    city: "Legazpi City",
+    province: "Albay",
+    street_address: `Street ${index + 1}`,
+    postal_code: null,
+    is_default: false,
+    address_types: { display_name: "Home" },
+  }));
+  const mounted = await mountHome({
+    permission: "denied",
+    selectedId: 25,
+    modalAddressRows,
+  });
+
+  try {
+    await renderer.act(async () =>
+      mounted.home.handleOpenDeliveryAddressSheet(),
+    );
+
+    assert.equal(mounted.home.addressSheetVisible, true);
+    assert.equal(mounted.home.deliveryAddresses[0].id, 25);
+    assert.equal(mounted.home.deliveryAddresses.length, 21);
+    assert.equal(mounted.home.addressesHasMore, true);
+
+    await renderer.act(async () =>
+      mounted.home.handleLoadMoreDeliveryAddresses(),
+    );
+
+    assert.equal(mounted.home.deliveryAddresses.length, 25);
+    assert.equal(mounted.home.addressesHasMore, false);
+
+    await renderer.act(async () =>
+      mounted.home.handleSelectDeliveryAddress(24),
+    );
+
+    assert.equal(mounted.selectedChoice.id, 24);
+    assert.equal(mounted.home.addressSheetVisible, false);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("address hydration does not strand a sheet page already loading", async () => {
+  const pendingAddresses = deferred();
+  const mounted = await mountHome({
+    permission: "denied",
+    selectionHydrating: true,
+    modalAddressPromise: pendingAddresses.promise,
+  });
+
+  try {
+    await renderer.act(async () =>
+      mounted.home.handleOpenDeliveryAddressSheet(),
+    );
+
+    assert.equal(mounted.home.addressesLoading, true);
+
+    await mounted.finishSelectionHydration();
+
+    await renderer.act(async () =>
+      pendingAddresses.resolve({
+        data: [
+          {
+            id: 1,
+            barangay: "Barangay 1",
+            city: "Legazpi City",
+            province: "Albay",
+          },
+        ],
+        error: null,
+      }),
+    );
+
+    assert.equal(mounted.home.addressesLoading, false);
+    assert.equal(mounted.home.addressSheetVisible, true);
+    assert.equal(mounted.home.deliveryAddresses.length, 1);
   } finally {
     await mounted.unmount();
   }

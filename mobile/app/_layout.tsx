@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { SnackbarProvider } from "@/src/providers/SnackbarProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
+import { SelectedDeliveryAddressProvider } from "@/src/providers/SelectedDeliveryAddressProvider";
 
 import { prettyLog } from "@/src/utils/pretyyLog";
 
@@ -34,8 +35,10 @@ const RootLayout = () => {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SnackbarProvider>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false }} />
+          <SelectedDeliveryAddressProvider>
+            <StatusBar style="dark" />
+            <Stack screenOptions={{ headerShown: false }} />
+          </SelectedDeliveryAddressProvider>
         </AuthProvider>
       </SnackbarProvider>
     </GestureHandlerRootView>

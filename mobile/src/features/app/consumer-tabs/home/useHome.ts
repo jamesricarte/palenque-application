@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { router, type Href } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import * as Location from "expo-location";
 
 import { supabase } from "@/src/config/supabaseClient";
@@ -8,8 +8,14 @@ import { useAuth } from "@/src/hooks/useAuth";
 import { useCartCount } from "@/src/hooks/useCartCount";
 import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
+import { useSelectedDeliveryAddress } from "@/src/hooks/useSelectedDeliveryAddress";
 import { getInitials } from "@/src/utils/getInitials";
 import { fetchHomeProducts } from "@/src/features/app/consumer-tabs/home/homeProductsApi";
+import {
+  checkoutAddressColumns,
+  type CheckoutAddress,
+} from "@/src/features/app/checkout/address";
+import { formatDeliveryAddressLabel } from "@/src/features/app/consumer-tabs/home/deliveryAddressLabel";
 import {
   calculateDistanceInKm,
   formatLocationLabel,
@@ -39,6 +45,7 @@ export const useHome = () => {
   const auth = useAuth();
   const cart = useCartCount();
   const snackbar = useSnackbar();
+  const selectedDeliveryAddress = useSelectedDeliveryAddress();
   const hasLoaded = useRef(false);
   const hasHomeData = useRef(false);
   const hasVendorData = useRef(false);
@@ -49,14 +56,27 @@ export const useHome = () => {
   const locationRequest = useRef<Promise<DeviceLocation> | null>(null);
   const resolvedDeviceLocation = useRef<DeviceLocation | null>(null);
   const productPagination = useRef<ProductPagination | null>(null);
+  const addressRequestVersion = useRef(0);
+  const addressPageOffset = useRef(0);
+  const loadingAddressPage = useRef(false);
+  const addressOwnerId = useRef(auth.session?.user.id ?? null);
 
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [popularItems, setPopularItems] = useState<HomeProduct[]>([]);
   const [nearbyMarkets, setNearbyMarkets] = useState<HomeMarket[]>([]);
   const [popularVendors, setPopularVendors] = useState<HomeVendor[]>([]);
-  const [deliveryLocation, setDeliveryLocation] = useState(
+  const [deviceLocationLabel, setDeviceLocationLabel] = useState(
     "Finding your location…",
   );
+  const [addressSheetVisible, setAddressSheetVisible] = useState(false);
+  const [deliveryAddresses, setDeliveryAddresses] = useState<CheckoutAddress[]>(
+    [],
+  );
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [addressesLoadingMore, setAddressesLoadingMore] = useState(false);
+  const [addressesHasMore, setAddressesHasMore] = useState(false);
+  const [addressesError, setAddressesError] = useState("");
+  const [addressesMoreError, setAddressesMoreError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [vendorsError, setVendorsError] = useState(false);
@@ -328,7 +348,7 @@ export const useHome = () => {
 
           const currentCoordinates = deviceLocation.coordinates ?? coordinates;
 
-          setDeliveryLocation(
+          setDeviceLocationLabel(
             deviceLocation.label || locationLabel || "Location unavailable",
           );
           applyMarketDistances(currentCoordinates);
@@ -357,7 +377,7 @@ export const useHome = () => {
         if (resolvedDeviceLocation.current) {
           void applyDeviceLocation(resolvedDeviceLocation.current);
         } else {
-          setDeliveryLocation(
+          setDeviceLocationLabel(
             locationLabel ||
               (deviceLocationRequest
                 ? "Finding your location…"
@@ -374,7 +394,7 @@ export const useHome = () => {
         console.error("Home data could not be loaded", error);
         if (!hasHomeData.current) {
           setHasError(true);
-          setDeliveryLocation("Location unavailable");
+          setDeviceLocationLabel("Location unavailable");
         }
         return false;
       } finally {
@@ -444,11 +464,121 @@ export const useHome = () => {
     if (!productPagination.current?.failed) void handleLoadMore();
   }, [handleLoadMore]);
 
+  const fetchDeliveryAddresses = useCallback(
+    async (reset = false) => {
+      if (!reset && (loadingAddressPage.current || !addressesHasMore)) return;
+
+      const ownerId = auth.session?.user.id;
+      const requestVersion = reset
+        ? ++addressRequestVersion.current
+        : addressRequestVersion.current;
+
+      loadingAddressPage.current = true;
+
+      if (reset) {
+        addressPageOffset.current = 0;
+        setDeliveryAddresses([]);
+        setAddressesHasMore(false);
+        setAddressesError("");
+        setAddressesLoading(true);
+      } else {
+        setAddressesLoadingMore(true);
+        setAddressesMoreError(false);
+      }
+
+      if (!ownerId) {
+        setDeliveryAddresses([]);
+        setAddressesHasMore(false);
+        setAddressesLoading(false);
+        setAddressesLoadingMore(false);
+        loadingAddressPage.current = false;
+        return;
+      }
+
+      try {
+        const pageSize = 20;
+        const offset = addressPageOffset.current;
+        const result = await supabase
+          .from("addresses")
+          .select(checkoutAddressColumns)
+          .eq("owner_type", "user")
+          .eq("owner_id", ownerId)
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1)
+          .overrideTypes<CheckoutAddress[], { merge: false }>();
+
+        if (result.error) throw result.error;
+        if (requestVersion !== addressRequestVersion.current) return;
+
+        const page = result.data ?? [];
+
+        addressPageOffset.current = offset + page.length;
+        setAddressesHasMore(page.length === pageSize);
+        setDeliveryAddresses((current) =>
+          reset
+            ? page
+            : [
+                ...current,
+                ...page.filter(
+                  (address) => !current.some((item) => item.id === address.id),
+                ),
+              ],
+        );
+      } catch {
+        if (requestVersion === addressRequestVersion.current) {
+          if (reset) {
+            setAddressesError("Your delivery addresses could not be loaded.");
+          } else {
+            setAddressesMoreError(true);
+          }
+        }
+      } finally {
+        if (requestVersion === addressRequestVersion.current) {
+          setAddressesLoading(false);
+          setAddressesLoadingMore(false);
+          loadingAddressPage.current = false;
+        }
+      }
+    },
+    [auth.session?.user.id, addressesHasMore],
+  );
+
+  useEffect(() => {
+    const ownerId = auth.session?.user.id ?? null;
+
+    if (addressOwnerId.current === ownerId) return;
+
+    addressOwnerId.current = ownerId;
+    addressRequestVersion.current += 1;
+    addressPageOffset.current = 0;
+    loadingAddressPage.current = false;
+    setAddressSheetVisible(false);
+    setDeliveryAddresses([]);
+    setAddressesLoading(false);
+    setAddressesLoadingMore(false);
+    setAddressesHasMore(false);
+    setAddressesError("");
+    setAddressesMoreError(false);
+  }, [auth.session?.user.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!auth.isLoading && !selectedDeliveryAddress.isLoading) {
+        void selectedDeliveryAddress.refreshAddress().catch(() => null);
+      }
+    }, [
+      auth.isLoading,
+      selectedDeliveryAddress.isLoading,
+      selectedDeliveryAddress.refreshAddress,
+    ]),
+  );
+
   const refresh = usePullToRefresh(async () => {
     const [homeLoaded, vendorsLoaded] = await Promise.all([
       fetchHomeData(false),
       fetchPopularVendors(),
       cart.fetchCartCount(),
+      selectedDeliveryAddress.refreshAddress().catch(() => null),
     ]);
 
     if (!homeLoaded || !vendorsLoaded) {
@@ -473,7 +603,26 @@ export const useHome = () => {
     popularItems,
     nearbyMarkets,
     popularVendors,
-    deliveryLocation,
+    deliveryLocation: selectedDeliveryAddress.isLoading
+      ? "Loading address…"
+      : formatDeliveryAddressLabel(selectedDeliveryAddress.selectedAddress),
+    deviceLocationLabel,
+    addressSheetVisible,
+    deliveryAddresses: selectedDeliveryAddress.selectedAddress
+      ? [
+          selectedDeliveryAddress.selectedAddress,
+          ...deliveryAddresses.filter(
+            (address) =>
+              address.id !== selectedDeliveryAddress.selectedAddressId,
+          ),
+        ]
+      : deliveryAddresses,
+    selectedDeliveryAddressId: selectedDeliveryAddress.selectedAddressId,
+    addressesLoading,
+    addressesLoadingMore,
+    addressesHasMore,
+    addressesError,
+    addressesMoreError,
     loading,
     hasError,
     vendorsError,
@@ -490,10 +639,30 @@ export const useHome = () => {
     handleLoadMore,
     refreshing: refresh.refreshing,
     handleRefresh: refresh.handleRefresh,
-    handleRefreshLocation: () => {
-      locationRequest.current = null;
-      resolvedDeviceLocation.current = null;
-      void fetchHomeData();
+    handleOpenDeliveryAddressSheet: () => {
+      setAddressSheetVisible(true);
+      if (!selectedDeliveryAddress.isLoading) {
+        void selectedDeliveryAddress.refreshAddress().catch(() => null);
+      }
+      void fetchDeliveryAddresses(true);
+    },
+    handleCloseDeliveryAddressSheet: () => setAddressSheetVisible(false),
+    handleRetryDeliveryAddresses: () => void fetchDeliveryAddresses(true),
+    handleLoadMoreDeliveryAddresses: () => void fetchDeliveryAddresses(),
+    handleSelectDeliveryAddress: (addressId: number) => {
+      const address = [
+        selectedDeliveryAddress.selectedAddress,
+        ...deliveryAddresses,
+      ].find((item) => item?.id === addressId);
+
+      if (!address) return;
+
+      selectedDeliveryAddress.selectAddress(address);
+      setAddressSheetVisible(false);
+    },
+    handleAddDeliveryAddress: () => {
+      setAddressSheetVisible(false);
+      router.push(auth.session ? "/(app)/addresses" : "/(auth)/login");
     },
     handleOpenSearch: () => router.push("/(app)/search"),
     handleOpenCart: () => router.push("/(app)/cart"),
