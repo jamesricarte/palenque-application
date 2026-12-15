@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -68,8 +69,25 @@ if (values["dry-run"]) {
 const localSecrets = await readFile(localSecretsPath, "utf8")
   .then(parseEnv)
   .catch(() => ({}));
+const statusSecrets =
+  process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ||
+  localSecrets.SUPABASE_SERVICE_ROLE_KEY
+    ? {}
+    : parseEnv(
+        execFileSync(
+          join(projectRoot, "node_modules/.bin/supabase"),
+          ["status", "-o", "env"],
+          {
+            cwd: projectRoot,
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+          },
+        ),
+      );
 const serviceRoleKey =
-  process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ?? localSecrets.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ??
+  localSecrets.SUPABASE_SERVICE_ROLE_KEY ??
+  statusSecrets.SERVICE_ROLE_KEY;
 const localPort = localSecrets.SUPABASE_INTERNAL_HOST_PORT ?? "54321";
 const localUrl = process.env.LOCAL_SUPABASE_URL ?? `http://127.0.0.1:${localPort}`;
 const parsedUrl = new URL(localUrl);

@@ -6,10 +6,10 @@
     "node": "^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "web": "expo start --web"
+    "start": "node scripts/run-expo.cjs start",
+    "android": "node scripts/run-expo.cjs android",
+    "ios": "node scripts/run-expo.cjs ios",
+    "web": "node scripts/run-expo.cjs web"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

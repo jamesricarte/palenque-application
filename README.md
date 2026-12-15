@@ -56,9 +56,11 @@ Use the local Supabase instance for mobile registration and login. Restart an ex
 
 ```sh
 supabase stop
-supabase start
+npm run supabase:start
 supabase migration up --local
 ```
+
+`npm run supabase:start` starts the local stack and restores the repository-backed Storage assets after it is ready.
 
 With the `+63` country code selected, enter `9171234567` and verify with `123456`. The other local test numbers and codes are in `[auth.sms.test_otp]` in `supabase/config.toml`. Supabase Auth handles the OTP verification and skips SMS delivery for those numbers. Add or change entries there and restart local Supabase to use them.
 
@@ -74,11 +76,11 @@ Copy the environment templates and fill the root `.env` with the Google web clie
 cp .env.example .env
 cp mobile/.env.example mobile/.env.local
 supabase stop
-supabase start
+npm run supabase:start
 supabase migration up --local
 ```
 
-Run a native Expo build with `npx expo run:android` or `npx expo run:ios` from `mobile/` to register `palenque://auth/callback`. The app declares only the `palenque` custom scheme. Rebuild installed native apps after changing this setting; restarting Metro does not update their registered schemes. Start a fresh provider sign-in after a failed or expired attempt instead of reusing a browser callback link. The callback is already allowed by local Supabase. The emulator can use `http://10.0.2.2:54321` for API calls while the provider callback uses the HTTPS tunnel.
+From `mobile/`, run `npm start`, `npm run android`, `npm run ios`, or `npm run web`. In development, each command updates the host in `EXPO_PUBLIC_SUPABASE_URL` in `.env.local` to this machine's current network IPv4 address while preserving its port. `npm start` clears the Expo cache; the Android and iOS commands target a selected device. The native commands build the app to register `palenque://auth/callback`. The app declares only the `palenque` custom scheme. Rebuild installed native apps after changing this setting; restarting Metro does not update their registered schemes. Start a fresh provider sign-in after a failed or expired attempt instead of reusing a browser callback link. The callback is already allowed by local Supabase. The provider callback uses the HTTPS tunnel.
 
 Social registration pre-fills the provider email and collects first and last names manually. It verifies a mobile number before saving the profile. Returning social users with a verified mobile number sign in after Google or Facebook authorization. An existing mobile-only account with a phone number already in use continues to sign in by phone.
 
@@ -86,7 +88,7 @@ For a hosted rollout, apply the migrations and enable the Custom Access Token ho
 
 ## Local schema and image storage migration
 
-Use a Supabase CLI compatible with this project’s configuration; version 2.115 was used for validation. For an existing local Supabase project, apply the schema migration without resetting its data, then migrate category and market images:
+Use the project-local Supabase CLI 3.6.0, which supports the existing configuration. For an existing local Supabase project, apply the schema migration without resetting its data, then migrate category and market images:
 
 ```sh
 supabase migration up --local
