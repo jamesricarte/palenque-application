@@ -1,3 +1,4 @@
+import { Check, X } from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
@@ -9,7 +10,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import { useOptionBottomSheet } from "@/src/hooks/modals/useOptionBottomSheet";
@@ -99,7 +99,7 @@ export const OptionBottomSheet = <Option,>(
                 accessibilityRole="button"
                 accessibilityLabel={`Close ${props.title}`}
               >
-                <Ionicons name="close" size={24} color={themeColors.muted} />
+                <X size={24} color={themeColors.muted} />
               </Pressable>
             </View>
           </View>
@@ -158,11 +158,7 @@ export const OptionBottomSheet = <Option,>(
                     ) : null}
                   </View>
                   {props.keyExtractor(item) === props.selectedId ? (
-                    <Ionicons
-                      name="checkmark"
-                      size={22}
-                      color={themeColors.primary}
-                    />
+                    <Check size={22} color={themeColors.primary} />
                   ) : null}
                 </Pressable>
               )}

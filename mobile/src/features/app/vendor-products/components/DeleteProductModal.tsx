@@ -1,6 +1,6 @@
+import { Trash2 } from "lucide-react-native";
 import React from "react";
 import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import { useDeleteProduct } from "@/src/features/app/vendor-products/hooks/modals/useDeleteProduct";
@@ -35,11 +35,7 @@ const DeleteProductModal = (props: DeleteProductModalProps) => {
           className="w-full max-w-md rounded-2xl bg-white p-5"
         >
           <View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-red-50">
-            <Ionicons
-              name="trash-outline"
-              size={24}
-              color={themeColors.danger}
-            />
+            <Trash2 size={24} color={themeColors.danger} />
           </View>
           <Text className="text-xl font-semibold text-ink">
             Delete this product?

@@ -21,13 +21,21 @@ Native component props use `themeColors` from `mobile/src/constants/theme.ts`. N
 
 Bundle Poppins Regular, Medium, SemiBold, and Bold under `mobile/src/assets/fonts/`, with the included SIL Open Font License. The root layout loads these assets before showing screens. Use `font-sans` for regular body text and input text. Use `font-medium`, `font-semibold`, and `font-bold` for their corresponding Poppins faces; the Tailwind utility overrides select a real bundled face instead of synthesizing its weight.
 
-Use bold 20–26px page headings, semibold 18–20px section headings, 14–16px body text, 12–14px metadata, and 11px tab labels. Keep body text in ink and supporting text in muted gray. Prices are orange and semibold or bold. Use sentence case for labels and clear, compact copy.
+Use bold 20–26px page headings, semibold 18–20px section headings, 14–16px body text, 12–14px metadata, and 10px tab labels. Keep body text in ink and supporting text in muted gray. Prices are orange and semibold or bold. Use sentence case for labels and clear, compact copy.
 
 ## Layout and surfaces
 
 Use 16px screen gutters and around 16–24px between related sections. White sections sit against pale gray separators or backgrounds. Product and market imagery is prominent, with compact text beneath it. Cards have thin gray borders and 8px corners; category thumbnails and highlighted vendor cards use thin orange borders. Search fields are pale gray pills. Inputs and buttons generally use 8px corners, consistent padding, and readable touch targets. Keep circular avatars and icon controls circular.
 
 Consumer home follows Home Screen.svg at the existing app scale. Its search pill uses a muted gray icon. The horizontal nearby market cards show a gray pin beside the market location and a green storefront beside the partnered vendor count. Weekly vendor cards have a light gray outline and place the vendor photo beside the name, category, and green market label. The two-column product grid loads more as shoppers scroll. Loading, empty, unavailable, and error states share the same typography and palette.
+
+## Icons
+
+Use Lucide icons throughout the mobile application, preserving each existing control's icon size, color, and touch target. Use appropriate outline equivalents with the default 2px stroke, except for bottom tab icons, which use a 1.5px stroke to match Home Screen.svg. Retain the original Ionicons cart/bag and basket icons as requested, including `bag-outline` cart controls and the 32px `basket-outline` checkout empty state. Keep Google and Facebook brand assets and country flags, which have no suitable Lucide equivalents.
+
+## Explore
+
+Explore is a UI-only discovery preview with local sample content and interactions, without backend or database connections. Use a plain 20px header, the Home-style search field, and a compact sample-content caption. Match Home with 48px orange-bordered image categories, a horizontal market-card strip with 96px images, and a two-column product grid with 2:1 images. Keep Poppins, 16px gutters, 14px card titles, 12px supporting text, 16px prices, white surfaces, pale gray separators, modest corners, and the shared orange and green palette. Avoid extra promotional panels or decorative icon treatments.
 
 ## Authentication
 
@@ -41,7 +49,7 @@ The OAuth callback reuses the login market photo and rounded white sheet. A pale
 
 ## Navigation and safe areas
 
-Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, outline icons, and Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, My Orders, Notifications, and Profile. Vendor tabs are Home, My Products, and My Store.
+Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, 24px Lucide outline icons with a 1.5px stroke, and 10px Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, Explore, Orders, Notifications, and Profile, in that order; Orders uses Lucide ClipboardList. Vendor tabs are Home, My Products, and My Store.
 
 Tab bars reserve at least 78px with a minimum of 14px bottom padding, expanded for the device's bottom safe-area inset. Keep content clear of the tab bar and gesture indicator. Detail screens remain outside the tab layouts. Use custom headers and SafeAreaView for screen content, including authentication screens.
 

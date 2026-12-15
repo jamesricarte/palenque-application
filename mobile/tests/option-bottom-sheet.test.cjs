@@ -199,7 +199,7 @@ test("option sheet displays selection, blocks disabled choices, and closes from 
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ bottom: 24 }),
     },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "lucide-react-native": { Check: "Icon", X: "Icon" },
     "@/src/constants/theme": {
       themeColors: { muted: "muted", primary: "primary" },
     },

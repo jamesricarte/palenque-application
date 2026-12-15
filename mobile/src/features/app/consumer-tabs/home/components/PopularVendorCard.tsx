@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MapPin } from "lucide-react-native";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -40,11 +40,7 @@ const PopularVendorCard = ({ vendor, onPress }: PopularVendorCardProps) => (
       </Text>
       {vendor.marketName && (
         <View className="flex-row items-start gap-1 mt-2">
-          <Ionicons
-            name="location-outline"
-            size={14}
-            color={themeColors.secondary}
-          />
+          <MapPin size={14} color={themeColors.secondary} />
           <Text
             className="flex-1 text-xs font-medium text-secondary-500"
             numberOfLines={2}

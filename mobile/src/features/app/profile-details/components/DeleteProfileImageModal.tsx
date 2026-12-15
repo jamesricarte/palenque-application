@@ -1,6 +1,6 @@
+import { Trash2 } from "lucide-react-native";
 import React from "react";
 import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 
@@ -31,7 +31,7 @@ export const DeleteProfileImageModal = (
       />
       <View className="w-full rounded-lg bg-white p-5">
         <View className="h-12 w-12 items-center justify-center rounded-full bg-red-50">
-          <Ionicons name="trash-outline" size={24} color={themeColors.danger} />
+          <Trash2 size={24} color={themeColors.danger} />
         </View>
         <Text className="mt-4 font-semibold text-lg text-ink">
           Remove profile photo?

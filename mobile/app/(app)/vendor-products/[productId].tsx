@@ -1,8 +1,8 @@
+import { ArrowLeft, CircleAlert, ImageIcon } from "lucide-react-native";
 import React from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import { useVendorProductDetails } from "@/src/features/app/vendor-products/useVendorProductDetails";
@@ -21,7 +21,7 @@ const VendorProductDetailsScreen = () => {
           hitSlop={12}
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
         <Text className="text-lg font-semibold text-ink">Your product</Text>
       </View>
@@ -29,11 +29,7 @@ const VendorProductDetailsScreen = () => {
         <VendorProductLoadingSkeleton />
       ) : details.error ? (
         <View className="flex-1 items-center justify-center px-6">
-          <Ionicons
-            name="alert-circle-outline"
-            size={38}
-            color={themeColors.muted}
-          />
+          <CircleAlert size={38} color={themeColors.muted} />
           <Text
             accessibilityRole="alert"
             className="mt-4 text-center font-sans text-base leading-6 text-muted"
@@ -62,11 +58,7 @@ const VendorProductDetailsScreen = () => {
               />
             ) : (
               <View className="h-64 items-center justify-center bg-white">
-                <Ionicons
-                  name="image-outline"
-                  size={48}
-                  color={themeColors.muted}
-                />
+                <ImageIcon size={48} color={themeColors.muted} />
                 <Text className="mt-3 font-sans text-sm text-muted">
                   No product photo
                 </Text>

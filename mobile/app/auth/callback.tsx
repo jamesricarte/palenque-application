@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { CircleAlert, LogIn } from "lucide-react-native";
 import { Link, Redirect } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { themeColors } from "@/src/constants/theme";
@@ -43,11 +43,7 @@ export default function SocialCallbackScreen() {
           className="size-[72px] items-center justify-center rounded-full bg-primary-50"
         >
           {callback.error ? (
-            <Ionicons
-              name="log-in-outline"
-              size={36}
-              color={themeColors.primary}
-            />
+            <LogIn size={36} color={themeColors.primary} />
           ) : (
             <ActivityIndicator
               color={themeColors.primary}
@@ -67,9 +63,8 @@ export default function SocialCallbackScreen() {
 
         {callback.error ? (
           <View className="flex-row items-start gap-3 rounded-lg border border-border bg-surface p-4">
-            <Ionicons
+            <CircleAlert
               accessible={false}
-              name="alert-circle-outline"
               size={22}
               color={themeColors.danger}
             />

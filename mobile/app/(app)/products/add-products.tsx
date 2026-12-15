@@ -1,3 +1,4 @@
+import { ArrowLeft, ChevronDown, Images } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -11,7 +12,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
 import { ImageSourceBottomSheet } from "@/src/components/ui/ImageSourceBottomSheet";
@@ -32,7 +32,7 @@ const AddProductScreen = () => {
           className="mr-3"
           hitSlop={10}
         >
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
 
         <Text className="text-xl font-bold text-brandBlack-500">
@@ -67,7 +67,7 @@ const AddProductScreen = () => {
               resizeMode="cover"
             />
           ) : (
-            <Ionicons name="images" size={28} color={themeColors.muted} />
+            <Images size={28} color={themeColors.muted} />
           )}
         </Pressable>
 
@@ -130,7 +130,7 @@ const AddProductScreen = () => {
             {addProduct.category || "Category"}
           </Text>
 
-          <Ionicons name="chevron-down" size={20} color={themeColors.muted} />
+          <ChevronDown size={20} color={themeColors.muted} />
         </Pressable>
 
         {/* Price and Unit */}
@@ -168,7 +168,7 @@ const AddProductScreen = () => {
               {addProduct.unit || "Unit"}
             </Text>
 
-            <Ionicons name="chevron-down" size={20} color={themeColors.muted} />
+            <ChevronDown size={20} color={themeColors.muted} />
           </Pressable>
         </View>
 

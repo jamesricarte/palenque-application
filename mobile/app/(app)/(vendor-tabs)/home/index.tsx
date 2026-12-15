@@ -1,3 +1,9 @@
+import {
+  CalendarDays,
+  ChevronDown,
+  ClipboardList,
+  Store,
+} from "lucide-react-native";
 import { VendorOrderBadge } from "@/src/features/app/vendor-tabs/components/VendorOrderBadge";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
@@ -10,7 +16,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 import HomeLoadingSkeleton from "@/src/features/app/vendor-tabs/home/components/HomeLoadingSkeleton";
 import { useHome } from "@/src/features/app/vendor-tabs/home/useHome";
 
@@ -53,11 +58,7 @@ const HomeScreen = () => {
               className="relative items-center justify-center w-10 h-10"
               hitSlop={10}
             >
-              <Ionicons
-                name="cube-outline"
-                size={26}
-                color={themeColors.text}
-              />
+              <ClipboardList size={26} color={themeColors.text} />
               <VendorOrderBadge count={home.orderCount} />
             </Pressable>
           </View>
@@ -78,11 +79,7 @@ const HomeScreen = () => {
                 </View>
 
                 <View className="items-center justify-center w-12 h-12 rounded-full bg-primary-50">
-                  <Ionicons
-                    name="storefront-outline"
-                    size={22}
-                    color={themeColors.primary}
-                  />
+                  <Store size={22} color={themeColors.primary} />
                 </View>
               </View>
 
@@ -110,21 +107,13 @@ const HomeScreen = () => {
                   className="flex-row items-center justify-between px-4 py-4 mt-3 bg-white border rounded-lg border-white-600"
                 >
                   <View className="flex-row items-center gap-3">
-                    <Ionicons
-                      name="calendar-outline"
-                      size={22}
-                      color={themeColors.text}
-                    />
+                    <CalendarDays size={22} color={themeColors.text} />
                     <Text className="font-sans text-lg text-brandBlack-500">
                       {home.selectedPeriod}
                     </Text>
                   </View>
 
-                  <Ionicons
-                    name="chevron-down"
-                    size={22}
-                    color={themeColors.text}
-                  />
+                  <ChevronDown size={22} color={themeColors.text} />
                 </Pressable>
 
                 <View className="px-4 py-4 mt-3 bg-white border rounded-lg border-white-600">

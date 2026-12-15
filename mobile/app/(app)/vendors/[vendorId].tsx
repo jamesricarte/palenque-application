@@ -1,3 +1,4 @@
+import { ArrowLeft, ImageIcon } from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
@@ -7,7 +8,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useVendorDetails } from "@/src/features/app/vendors/useVendorDetails";
@@ -26,7 +26,7 @@ const VendorDetailsScreen = () => {
           accessibilityLabel="Go back"
           hitSlop={12}
         >
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
         <Text className="text-lg font-semibold text-brandBlack-500">
           Meet your vendor
@@ -98,11 +98,7 @@ const VendorDetailsScreen = () => {
                     />
                   ) : (
                     <View className="items-center justify-center w-full aspect-[2/1] bg-surface">
-                      <Ionicons
-                        name="image-outline"
-                        size={28}
-                        color={themeColors.muted}
-                      />
+                      <ImageIcon size={28} color={themeColors.muted} />
                     </View>
                   )}
                   <View className="p-3">

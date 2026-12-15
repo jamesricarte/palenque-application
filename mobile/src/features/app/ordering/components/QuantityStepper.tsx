@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { CircleMinus, CirclePlus } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -26,11 +26,7 @@ export const QuantityStepper = (props: QuantityStepperProps) => (
       onPress={props.onDecrease}
       className={`h-11 w-11 items-center justify-center ${props.decreaseDisabled ? "opacity-50" : ""}`}
     >
-      <Ionicons
-        name="remove-circle-outline"
-        size={28}
-        color={themeColors.border}
-      />
+      <CircleMinus size={28} color={themeColors.border} />
     </Pressable>
     <Text
       accessibilityLabel={`Quantity ${props.quantity}`}
@@ -50,11 +46,7 @@ export const QuantityStepper = (props: QuantityStepperProps) => (
       onPress={props.onIncrease}
       className={`h-11 w-11 items-center justify-center ${props.increaseDisabled ? "opacity-50" : ""}`}
     >
-      <Ionicons
-        name="add-circle-outline"
-        size={28}
-        color={themeColors.primary}
-      />
+      <CirclePlus size={28} color={themeColors.primary} />
     </Pressable>
   </View>
 );

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Check, MapPin, Store } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -35,7 +35,7 @@ const OrderConfirmationScreen = () => {
         >
           <View className="items-center gap-2">
             <View className="mb-6 h-[140px] w-[140px] items-center justify-center rounded-full bg-secondary-500">
-              <Ionicons name="checkmark" size={88} color={themeColors.white} />
+              <Check size={88} color={themeColors.white} />
             </View>
             <Text className="text-center text-xl font-bold text-brandBlack-500">
               Order placed
@@ -60,15 +60,11 @@ const OrderConfirmationScreen = () => {
             <View className="gap-4 p-4">
               <View className="flex-row items-center gap-3">
                 <View className="h-10 w-10 items-center justify-center rounded-lg bg-secondary-500/10">
-                  <Ionicons
-                    name={
-                      confirmation.isPickup
-                        ? "storefront-outline"
-                        : "location-outline"
-                    }
-                    size={20}
-                    color={themeColors.secondary}
-                  />
+                  {confirmation.isPickup ? (
+                    <Store size={20} color={themeColors.secondary} />
+                  ) : (
+                    <MapPin size={20} color={themeColors.secondary} />
+                  )}
                 </View>
                 <View className="flex-1 gap-1">
                   <Text className="text-lg font-semibold text-brandBlack-500">

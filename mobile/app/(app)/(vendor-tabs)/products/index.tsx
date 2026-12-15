@@ -1,3 +1,10 @@
+import {
+  ChevronRight,
+  ImageIcon,
+  ClipboardList,
+  Plus,
+  ShoppingBasket,
+} from "lucide-react-native";
 import { VendorOrderBadge } from "@/src/features/app/vendor-tabs/components/VendorOrderBadge";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
@@ -13,7 +20,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { useProducts } from "@/src/features/app/vendor-tabs/products/useProducts";
 import {
@@ -40,7 +46,7 @@ const MyProductsScreen = () => {
           hitSlop={10}
           accessibilityLabel={`Manage orders, ${products.orderCount} orders`}
         >
-          <Ionicons name="cube-outline" size={26} color={themeColors.text} />
+          <ClipboardList size={26} color={themeColors.text} />
           <VendorOrderBadge count={products.orderCount} />
         </Pressable>
       </View>
@@ -55,21 +61,21 @@ const MyProductsScreen = () => {
           >
             {[{ id: "all" as const, name: "All" }, ...products.categories].map(
               (category) => (
-              <Pressable
-                key={category.id}
-                onPress={() => products.handleSelectCategory(category.id)}
-                accessibilityRole="button"
-                accessibilityState={{
-                  selected: products.selectedCategory === category.id,
-                }}
-                className={`px-4 py-2 rounded-lg border ${products.selectedCategory === category.id ? "bg-primary-500 border-primary-500" : "bg-white border-white-600"}`}
-              >
-                <Text
-                  className={`font-sans text-sm ${products.selectedCategory === category.id ? "text-white" : "text-brandBlack-500"}`}
+                <Pressable
+                  key={category.id}
+                  onPress={() => products.handleSelectCategory(category.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    selected: products.selectedCategory === category.id,
+                  }}
+                  className={`px-4 py-2 rounded-lg border ${products.selectedCategory === category.id ? "bg-primary-500 border-primary-500" : "bg-white border-white-600"}`}
                 >
-                  {category.name}
-                </Text>
-              </Pressable>
+                  <Text
+                    className={`font-sans text-sm ${products.selectedCategory === category.id ? "text-white" : "text-brandBlack-500"}`}
+                  >
+                    {category.name}
+                  </Text>
+                </Pressable>
               ),
             )}
           </ScrollView>
@@ -108,11 +114,7 @@ const MyProductsScreen = () => {
             <ProductsLoadingSkeleton />
           ) : products.products.length === 0 ? (
             <View className="items-center px-4 py-16">
-              <Ionicons
-                name="basket-outline"
-                size={40}
-                color={themeColors.muted}
-              />
+              <ShoppingBasket size={40} color={themeColors.muted} />
               <Text className="mt-4 text-center text-lg font-semibold text-ink">
                 {products.selectedCategory === "all"
                   ? "Your store is ready for fresh finds"
@@ -142,11 +144,7 @@ const MyProductsScreen = () => {
                       />
                     ) : (
                       <View className="h-36 items-center justify-center bg-surface">
-                        <Ionicons
-                          name="image-outline"
-                          size={34}
-                          color={themeColors.muted}
-                        />
+                        <ImageIcon size={34} color={themeColors.muted} />
                       </View>
                     )}
                     <View className="px-4 pt-3 pb-4">
@@ -157,11 +155,7 @@ const MyProductsScreen = () => {
                         >
                           {product.name}
                         </Text>
-                        <Ionicons
-                          name="chevron-forward"
-                          size={20}
-                          color={themeColors.muted}
-                        />
+                        <ChevronRight size={20} color={themeColors.muted} />
                       </View>
                       <Text className="mt-1 font-sans text-sm text-muted">
                         {product.category_name} · {product.stock}{" "}
@@ -241,7 +235,7 @@ const MyProductsScreen = () => {
             shadowOffset: { width: 0, height: 4 },
           }}
         >
-          <Ionicons name="add" size={34} color={themeColors.white} />
+          <Plus size={34} color={themeColors.white} />
         </Pressable>
       </View>
     </SafeAreaView>

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Map } from "lucide-react-native";
 import { Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -8,7 +8,7 @@ export const AddressMapUnavailable = () => (
     className="h-[260px] items-center justify-center gap-3 rounded-lg border border-border bg-surface px-6"
     accessibilityRole="alert"
   >
-    <Ionicons name="map-outline" size={36} color={themeColors.muted} />
+    <Map size={36} color={themeColors.muted} />
     <Text className="text-center text-base font-semibold text-ink">
       The map is unavailable right now
     </Text>

@@ -1,3 +1,4 @@
+import { ArrowLeft, FileText } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import {
   View,
@@ -8,7 +9,6 @@ import {
   ActivityIndicator,
 } from "react-native";
 import React from "react";
-import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 
 import { useVendorApplication } from "@/src/features/app/vendor-application/useVendorApplication";
@@ -24,7 +24,7 @@ const VendorApplicationScreen = () => {
       {/* Header */}
       <View className="flex-row items-center px-4 py-4 border-b border-white-600 bg-white">
         <Pressable onPress={application.handleBack} className="pr-3">
-          <Ionicons name="arrow-back" size={22} color={themeColors.text} />
+          <ArrowLeft size={22} color={themeColors.text} />
         </Pressable>
 
         <Text className="text-lg font-semibold text-brandBlack-500">
@@ -78,11 +78,7 @@ const VendorApplicationScreen = () => {
               <View className="px-4 py-4">
                 <View className="flex-row items-center gap-3">
                   <View className="items-center justify-center w-12 h-12 rounded-full bg-primary-50">
-                    <Ionicons
-                      name="document-text-outline"
-                      size={24}
-                      color={themeColors.primary}
-                    />
+                    <FileText size={24} color={themeColors.primary} />
                   </View>
 
                   <View className="flex-1">

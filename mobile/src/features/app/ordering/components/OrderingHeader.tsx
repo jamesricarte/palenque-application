@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { ArrowLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -28,7 +28,7 @@ export const OrderingHeader = ({
         hitSlop={10}
         className="min-h-11 w-8 items-start justify-center"
       >
-        <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+        <ArrowLeft size={24} color={themeColors.text} />
       </Pressable>
     ) : null}
     <Text

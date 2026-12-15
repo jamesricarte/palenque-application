@@ -1,3 +1,11 @@
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  ImageIcon,
+  Trash2,
+  X,
+} from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
@@ -9,9 +17,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
+import { profileIcons } from "@/src/features/app/profile-details/constants/profileIcons";
 import { useProfileDetails } from "@/src/features/app/profile-details/useProfileDetails";
 import { ImageSourceBottomSheet } from "@/src/components/ui/ImageSourceBottomSheet";
 import { ProfileImageCropModal } from "@/src/components/ui/ProfileImageCropModal";
@@ -40,7 +48,7 @@ const ProfileDetailsScreen = () => {
           hitSlop={12}
           className="mr-4"
         >
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
         <Text className="font-semibold text-xl text-ink">My Profile</Text>
       </View>
@@ -77,11 +85,7 @@ const ProfileDetailsScreen = () => {
                 accessibilityLabel="Choose profile photo"
                 className="absolute -bottom-1 -right-1 h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-primary-500"
               >
-                <Ionicons
-                  name="camera-outline"
-                  size={19}
-                  color={themeColors.white}
-                />
+                <Camera size={19} color={themeColors.white} />
               </Pressable>
             )}
           </View>
@@ -105,7 +109,7 @@ const ProfileDetailsScreen = () => {
                   accessibilityLabel="Cancel new photo"
                   className="h-12 w-12 items-center justify-center rounded-full border border-border bg-white"
                 >
-                  <Ionicons name="close" size={24} color={themeColors.muted} />
+                  <X size={24} color={themeColors.muted} />
                 </Pressable>
                 <Pressable
                   onPress={profile.handleApproveImage}
@@ -117,11 +121,7 @@ const ProfileDetailsScreen = () => {
                   {profile.isUpdatingProfileImage ? (
                     <ActivityIndicator color={themeColors.white} />
                   ) : (
-                    <Ionicons
-                      name="checkmark"
-                      size={25}
-                      color={themeColors.white}
-                    />
+                    <Check size={25} color={themeColors.white} />
                   )}
                 </Pressable>
               </View>
@@ -134,11 +134,7 @@ const ProfileDetailsScreen = () => {
                 accessibilityRole="button"
                 className="min-h-11 flex-row items-center rounded-lg border border-primary-500 px-4"
               >
-                <Ionicons
-                  name="image-outline"
-                  size={18}
-                  color={themeColors.primary}
-                />
+                <ImageIcon size={18} color={themeColors.primary} />
                 <Text className="ml-2 font-medium text-primary-500">
                   Change photo
                 </Text>
@@ -150,11 +146,7 @@ const ProfileDetailsScreen = () => {
                   accessibilityRole="button"
                   className="min-h-11 flex-row items-center rounded-lg border border-border px-4"
                 >
-                  <Ionicons
-                    name="trash-outline"
-                    size={18}
-                    color={themeColors.danger}
-                  />
+                  <Trash2 size={18} color={themeColors.danger} />
                   <Text className="ml-2 font-medium text-danger">Remove</Text>
                 </Pressable>
               )}
@@ -178,28 +170,28 @@ const ProfileDetailsScreen = () => {
             <Text className="border-b border-border px-4 py-4 font-semibold text-base text-ink">
               {section.title}
             </Text>
-            {section.items.map((item, index) => (
-              <View
-                key={item.label}
-                className={`flex-row items-center px-4 py-4 ${index < section.items.length - 1 ? "border-b border-border" : ""}`}
-              >
-                <View className="h-10 w-10 items-center justify-center rounded-lg bg-primary-50">
-                  <Ionicons
-                    name={item.icon}
-                    size={20}
-                    color={themeColors.primary}
-                  />
+            {section.items.map((item, index) => {
+              const ProfileIcon = profileIcons[item.icon];
+
+              return (
+                <View
+                  key={item.label}
+                  className={`flex-row items-center px-4 py-4 ${index < section.items.length - 1 ? "border-b border-border" : ""}`}
+                >
+                  <View className="h-10 w-10 items-center justify-center rounded-lg bg-primary-50">
+                    <ProfileIcon size={20} color={themeColors.primary} />
+                  </View>
+                  <View className="ml-3 flex-1">
+                    <Text className="font-sans text-sm text-muted">
+                      {item.label}
+                    </Text>
+                    <Text className="mt-1 font-medium text-base text-ink">
+                      {item.value}
+                    </Text>
+                  </View>
                 </View>
-                <View className="ml-3 flex-1">
-                  <Text className="font-sans text-sm text-muted">
-                    {item.label}
-                  </Text>
-                  <Text className="mt-1 font-medium text-base text-ink">
-                    {item.value}
-                  </Text>
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         ))}
       </ScrollView>

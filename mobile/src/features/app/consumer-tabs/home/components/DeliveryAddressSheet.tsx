@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Circle, CircleDot, CloudOff, MapPin, X } from "lucide-react-native";
 import {
   ActivityIndicator,
   Animated,
@@ -97,7 +97,7 @@ export const DeliveryAddressSheet = (props: DeliveryAddressSheetProps) => {
                 accessibilityRole="button"
                 accessibilityLabel="Close delivery address selection"
               >
-                <Ionicons name="close" size={24} color={themeColors.muted} />
+                <X size={24} color={themeColors.muted} />
               </Pressable>
             </View>
           </View>
@@ -111,11 +111,7 @@ export const DeliveryAddressSheet = (props: DeliveryAddressSheetProps) => {
             </View>
           ) : props.error ? (
             <View className="items-center gap-3 px-5 py-8">
-              <Ionicons
-                name="cloud-offline-outline"
-                size={32}
-                color={themeColors.muted}
-              />
+              <CloudOff size={32} color={themeColors.muted} />
               <Text
                 className="text-center font-sans text-sm text-danger"
                 accessibilityRole="alert"
@@ -132,11 +128,7 @@ export const DeliveryAddressSheet = (props: DeliveryAddressSheetProps) => {
             </View>
           ) : props.addresses.length === 0 ? (
             <View className="items-center px-5 pb-7 pt-5">
-              <Ionicons
-                name="location-outline"
-                size={36}
-                color={themeColors.muted}
-              />
+              <MapPin size={36} color={themeColors.muted} />
               <Text className="mt-3 text-lg font-semibold text-ink">
                 No delivery address yet
               </Text>
@@ -174,15 +166,21 @@ export const DeliveryAddressSheet = (props: DeliveryAddressSheetProps) => {
                     accessibilityState={{ selected }}
                     className="min-h-16 flex-row items-center gap-3 border-t border-border px-4 py-4"
                   >
-                    <Ionicons
-                      name={
-                        selected
-                          ? "radio-button-on-outline"
-                          : "radio-button-off-outline"
-                      }
-                      size={22}
-                      color={selected ? themeColors.primary : themeColors.muted}
-                    />
+                    {selected ? (
+                      <CircleDot
+                        size={22}
+                        color={
+                          selected ? themeColors.primary : themeColors.muted
+                        }
+                      />
+                    ) : (
+                      <Circle
+                        size={22}
+                        color={
+                          selected ? themeColors.primary : themeColors.muted
+                        }
+                      />
+                    )}
                     <View className="flex-1 gap-1">
                       <View className="flex-row items-center gap-2">
                         <Text className="text-base font-semibold text-ink">

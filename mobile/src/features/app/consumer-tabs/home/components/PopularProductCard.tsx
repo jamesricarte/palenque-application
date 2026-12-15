@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { ImageIcon } from "lucide-react-native";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -23,7 +23,7 @@ const PopularProductCard = ({ product, onPress }: PopularProductCardProps) => (
       />
     ) : (
       <View className="items-center justify-center w-full aspect-[2/1] bg-surface">
-        <Ionicons name="image-outline" size={28} color={themeColors.muted} />
+        <ImageIcon size={28} color={themeColors.muted} />
       </View>
     )}
     <View className="px-2.5 pt-3 pb-4">

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MapPin, Store } from "lucide-react-native";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -19,11 +19,7 @@ const NearbyMarketCard = ({ market, onPress }: NearbyMarketCardProps) => (
       <Image source={market.image} className="w-full h-24" resizeMode="cover" />
     ) : (
       <View className="items-center justify-center h-24 bg-surface">
-        <Ionicons
-          name="storefront-outline"
-          size={30}
-          color={themeColors.muted}
-        />
+        <Store size={30} color={themeColors.muted} />
       </View>
     )}
     <View className="p-3">
@@ -34,7 +30,7 @@ const NearbyMarketCard = ({ market, onPress }: NearbyMarketCardProps) => (
         {market.name}
       </Text>
       <View className="flex-row items-start gap-1.5 mt-1">
-        <Ionicons name="location-outline" size={14} color={themeColors.muted} />
+        <MapPin size={14} color={themeColors.muted} />
         <Text
           className="flex-1 font-sans text-xs text-white-700"
           numberOfLines={2}
@@ -43,11 +39,7 @@ const NearbyMarketCard = ({ market, onPress }: NearbyMarketCardProps) => (
         </Text>
       </View>
       <View className="flex-row items-center gap-1.5 mt-3">
-        <Ionicons
-          name="storefront-outline"
-          size={14}
-          color={themeColors.secondary}
-        />
+        <Store size={14} color={themeColors.secondary} />
         <Text className="flex-1 text-xs font-medium text-secondary-500">
           {market.vendorCount} partnered{" "}
           {market.vendorCount === 1 ? "vendor" : "vendors"}

@@ -1,3 +1,10 @@
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ImageIcon,
+  X,
+} from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
@@ -13,7 +20,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
@@ -35,7 +41,7 @@ const EditVendorProductScreen = () => {
           hitSlop={12}
           accessibilityLabel="Cancel editing"
         >
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
         <Text className="text-lg font-semibold text-ink">Edit product</Text>
       </View>
@@ -86,11 +92,7 @@ const EditVendorProductScreen = () => {
                   />
                 ) : (
                   <View className="h-48 items-center justify-center">
-                    <Ionicons
-                      name="image-outline"
-                      size={40}
-                      color={themeColors.muted}
-                    />
+                    <ImageIcon size={40} color={themeColors.muted} />
                   </View>
                 )}
               </View>
@@ -104,22 +106,14 @@ const EditVendorProductScreen = () => {
                     className="h-11 w-11 items-center justify-center rounded-full border border-border"
                     accessibilityLabel="Cancel photo preview"
                   >
-                    <Ionicons
-                      name="close"
-                      size={22}
-                      color={themeColors.muted}
-                    />
+                    <X size={22} color={themeColors.muted} />
                   </Pressable>
                   <Pressable
                     onPress={edit.handleApproveImage}
                     className="h-11 w-11 items-center justify-center rounded-full bg-secondary-500"
                     accessibilityLabel="Approve product photo"
                   >
-                    <Ionicons
-                      name="checkmark"
-                      size={22}
-                      color={themeColors.white}
-                    />
+                    <Check size={22} color={themeColors.white} />
                   </Pressable>
                 </View>
               ) : (
@@ -197,11 +191,7 @@ const EditVendorProductScreen = () => {
                   <Text className="font-sans text-base text-ink">
                     {edit.selectedCategory?.name || "Choose a category"}
                   </Text>
-                  <Ionicons
-                    name="chevron-down"
-                    size={20}
-                    color={themeColors.muted}
-                  />
+                  <ChevronDown size={20} color={themeColors.muted} />
                 </Pressable>
               </View>
               <View>
@@ -230,11 +220,7 @@ const EditVendorProductScreen = () => {
                   <Text className="font-sans text-base text-ink">
                     {edit.selectedUnit?.name || "Choose a unit"}
                   </Text>
-                  <Ionicons
-                    name="chevron-down"
-                    size={20}
-                    color={themeColors.muted}
-                  />
+                  <ChevronDown size={20} color={themeColors.muted} />
                 </Pressable>
               </View>
               <View>

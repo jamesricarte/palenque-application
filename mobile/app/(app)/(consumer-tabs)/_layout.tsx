@@ -3,7 +3,13 @@ import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import { Tabs } from "expo-router";
 
-import { Ionicons } from "@expo/vector-icons";
+import {
+  Bell,
+  Compass,
+  House,
+  ClipboardList,
+  UserRound,
+} from "lucide-react-native";
 import { useAuth } from "@/src/hooks/useAuth";
 
 export const unstable_settings = { anchor: "home/index" };
@@ -33,10 +39,11 @@ const ConsumerTabsLayout = () => {
           display: !auth.isLoading && !isLoggedIn ? "none" : "flex",
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontFamily: "Poppins-Medium",
           fontWeight: "400",
           marginTop: 3,
+          marginHorizontal: -5,
         },
       }}
     >
@@ -45,9 +52,25 @@ const ConsumerTabsLayout = () => {
         options={{
           title: "Home",
           tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="home-outline"
+            <House
               size={24}
+              strokeWidth={1.5}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="explore/index"
+        options={{
+          title: "Explore",
+          href: isLoggedIn ? undefined : null,
+          tabBarIcon: ({ color }) => (
+            <Compass
+              size={24}
+              strokeWidth={1.5}
               color={
                 typeof color === "number" ? undefined : (color ?? undefined)
               }
@@ -58,12 +81,12 @@ const ConsumerTabsLayout = () => {
       <Tabs.Screen
         name="orders/index"
         options={{
-          title: "My Orders",
+          title: "Orders",
           href: isLoggedIn ? undefined : null,
           tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="cube-outline"
+            <ClipboardList
               size={24}
+              strokeWidth={1.5}
               color={
                 typeof color === "number" ? undefined : (color ?? undefined)
               }
@@ -77,9 +100,9 @@ const ConsumerTabsLayout = () => {
           title: "Notifications",
           href: isLoggedIn ? undefined : null,
           tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="notifications-outline"
+            <Bell
               size={24}
+              strokeWidth={1.5}
               color={
                 typeof color === "number" ? undefined : (color ?? undefined)
               }
@@ -93,9 +116,9 @@ const ConsumerTabsLayout = () => {
           title: "Profile",
           href: isLoggedIn ? undefined : null,
           tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="person-outline"
+            <UserRound
               size={24}
+              strokeWidth={1.5}
               color={
                 typeof color === "number" ? undefined : (color ?? undefined)
               }

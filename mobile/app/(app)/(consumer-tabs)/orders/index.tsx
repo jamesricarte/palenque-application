@@ -1,3 +1,9 @@
+import {
+  Banknote,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
+} from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -10,9 +16,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 import { useOrders } from "@/src/features/app/consumer-tabs/orders/useOrders";
-import CashIcon from "@/src/assets/cashIcon.png";
 import OrdersLoadingSkeleton from "@/src/features/app/consumer-tabs/orders/components/OrdersLoadingSkeleton";
 
 const statusLabelMap = {
@@ -144,11 +148,7 @@ const VendorOrdersScreen = () => {
         ) : orderList.orders.length === 0 && !orderList.loadError ? (
           <View className="items-center justify-center px-4 py-16">
             <View className="items-center justify-center w-20 h-20 rounded-full bg-primary-50">
-              <Ionicons
-                name="basket-outline"
-                size={34}
-                color={themeColors.primary}
-              />
+              <ClipboardList size={34} color={themeColors.primary} />
             </View>
 
             <Text className="mt-5 text-xl font-semibold text-center text-brandBlack-500">
@@ -189,7 +189,8 @@ const VendorOrdersScreen = () => {
                       className={`px-4 py-1 rounded-full ${statusClassNameMap[order.status]}`}
                     >
                       <Text className="font-sans text-sm text-white">
-                        {order.status === "ready" && order.fulfillment === "pickup"
+                        {order.status === "ready" &&
+                        order.fulfillment === "pickup"
                           ? "Ready for pickup"
                           : statusLabelMap[order.status]}
                       </Text>
@@ -316,11 +317,11 @@ const VendorOrdersScreen = () => {
                       <Text className="text-sm font-medium text-primary-500">
                         {isExpanded ? "View Less" : "View More"}
                       </Text>
-                      <Ionicons
-                        name={isExpanded ? "chevron-up" : "chevron-down"}
-                        size={16}
-                        color={themeColors.secondary}
-                      />
+                      {isExpanded ? (
+                        <ChevronUp size={16} color={themeColors.secondary} />
+                      ) : (
+                        <ChevronDown size={16} color={themeColors.secondary} />
+                      )}
                     </Pressable>
                   )}
 
@@ -341,10 +342,10 @@ const VendorOrdersScreen = () => {
                     </Text>
 
                     <View className="flex-row items-center gap-1">
-                      <Image
-                        className="w-6 h-6 rounded-lg opacity-75"
-                        resizeMode="cover"
-                        source={CashIcon}
+                      <Banknote
+                        size={24}
+                        color={themeColors.muted}
+                        opacity={0.75}
                       />
                       <Text className="text-sm font-medium text-white-700">
                         {order.paymentMethod}

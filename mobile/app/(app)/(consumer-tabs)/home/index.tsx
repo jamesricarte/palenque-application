@@ -1,3 +1,11 @@
+import { Ionicons } from "@expo/vector-icons";
+import {
+  ChevronDown,
+  CloudOff,
+  LayoutGrid,
+  MapPin,
+  Search,
+} from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
@@ -9,7 +17,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
@@ -38,11 +45,7 @@ const HomeScreen = () => {
           accessibilityLabel="Choose delivery address"
           className="min-w-0 flex-shrink flex-row items-center gap-2"
         >
-          <Ionicons
-            name="location-outline"
-            size={29}
-            color={themeColors.primary}
-          />
+          <MapPin size={29} color={themeColors.primary} />
           <View className="min-w-0 flex-shrink">
             <Text className="font-sans text-sm text-white-700">
               Delivery to
@@ -54,11 +57,7 @@ const HomeScreen = () => {
               >
                 {home.deliveryLocation}
               </Text>
-              <Ionicons
-                name="chevron-down"
-                size={18}
-                color={themeColors.muted}
-              />
+              <ChevronDown size={18} color={themeColors.muted} />
             </View>
           </View>
         </Pressable>
@@ -114,11 +113,7 @@ const HomeScreen = () => {
               accessibilityLabel="Search market products"
               className="flex-row items-center gap-3 px-4 py-3 mx-4 mt-3 rounded-full bg-surface"
             >
-              <Ionicons
-                name="search-outline"
-                size={24}
-                color={themeColors.muted}
-              />
+              <Search size={24} color={themeColors.muted} />
               <Text className="font-sans text-base text-white-700">
                 Search market products
               </Text>
@@ -128,11 +123,7 @@ const HomeScreen = () => {
               <HomeLoadingSkeleton />
             ) : home.hasError ? (
               <View className="items-center px-6 py-16">
-                <Ionicons
-                  name="cloud-offline-outline"
-                  size={40}
-                  color={themeColors.muted}
-                />
+                <CloudOff size={40} color={themeColors.muted} />
                 <Text className="mt-4 text-lg font-semibold text-brandBlack-500">
                   Unable to load the market
                 </Text>
@@ -169,11 +160,7 @@ const HomeScreen = () => {
                             resizeMode="cover"
                           />
                         ) : (
-                          <Ionicons
-                            name="grid-outline"
-                            size={24}
-                            color={themeColors.primary}
-                          />
+                          <LayoutGrid size={24} color={themeColors.primary} />
                         )}
                       </View>
                       <Text className="mt-2 font-medium text-xs text-brandBlack-500">

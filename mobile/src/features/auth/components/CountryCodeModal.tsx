@@ -1,5 +1,5 @@
+import { Check, X } from "lucide-react-native";
 import { FlatList, Modal, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { themeColors } from "@/src/constants/theme";
 import { CountryFlag } from "@/src/features/auth/components/CountryFlag";
@@ -55,7 +55,7 @@ export function CountryCodeModal({
                 onPress={onClose}
                 className="size-11 items-center justify-center rounded-full bg-surface"
               >
-                <Ionicons name="close" color={themeColors.text} size={20} />
+                <X color={themeColors.text} size={20} />
               </Pressable>
             </View>
             <FlatList
@@ -85,11 +85,7 @@ export function CountryCodeModal({
                       {item.callingCode}
                     </Text>
                     {selected ? (
-                      <Ionicons
-                        name="checkmark"
-                        color={themeColors.primary}
-                        size={20}
-                      />
+                      <Check color={themeColors.primary} size={20} />
                     ) : null}
                   </Pressable>
                 );

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { ShoppingBasket, Store } from "lucide-react-native";
 import { Image, Text, View } from "react-native";
 
 import { supabase } from "@/src/config/supabaseClient";
@@ -13,11 +13,7 @@ export const CheckoutItems = ({ quote }: { quote: OrderQuote }) => (
   <View className="overflow-hidden rounded-lg border border-white-600 bg-white">
     <View className="flex-row items-center gap-3 border-b border-white-600 bg-surface px-4 py-4">
       <View className="h-10 w-10 items-center justify-center rounded-lg bg-secondary-500/10">
-        <Ionicons
-          name="storefront-outline"
-          size={19}
-          color={themeColors.secondary}
-        />
+        <Store size={19} color={themeColors.secondary} />
       </View>
       <View className="flex-1">
         <Text className="text-base font-semibold text-brandBlack-500">
@@ -48,11 +44,7 @@ export const CheckoutItems = ({ quote }: { quote: OrderQuote }) => (
           />
         ) : (
           <View className="h-[60px] w-[60px] items-center justify-center rounded-lg bg-surface">
-            <Ionicons
-              name="basket-outline"
-              size={21}
-              color={themeColors.muted}
-            />
+            <ShoppingBasket size={21} color={themeColors.muted} />
           </View>
         )}
 

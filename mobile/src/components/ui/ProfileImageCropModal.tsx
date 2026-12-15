@@ -1,3 +1,4 @@
+import { Minus, Plus, X } from "lucide-react-native";
 import {
   ActivityIndicator,
   Image,
@@ -6,7 +7,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import { useProfileImageCrop } from "@/src/hooks/modals/useProfileImageCrop";
@@ -48,7 +48,7 @@ export const ProfileImageCropModal = (props: Props) => {
               accessibilityLabel="Cancel crop"
               hitSlop={12}
             >
-              <Ionicons name="close" size={24} color={themeColors.muted} />
+              <X size={24} color={themeColors.muted} />
             </Pressable>
           </View>
 
@@ -92,7 +92,7 @@ export const ProfileImageCropModal = (props: Props) => {
               accessibilityLabel="Zoom out"
               className="h-11 w-11 items-center justify-center rounded-full border border-border"
             >
-              <Ionicons name="remove" size={22} color={themeColors.text} />
+              <Minus size={22} color={themeColors.text} />
             </Pressable>
             <Text className="font-medium text-ink">
               {Math.round(crop.zoom * 100)}%
@@ -103,7 +103,7 @@ export const ProfileImageCropModal = (props: Props) => {
               accessibilityLabel="Zoom in"
               className="h-11 w-11 items-center justify-center rounded-full border border-border"
             >
-              <Ionicons name="add" size={22} color={themeColors.text} />
+              <Plus size={22} color={themeColors.text} />
             </Pressable>
           </View>
           {!!crop.error && (

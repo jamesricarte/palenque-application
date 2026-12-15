@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Circle, CircleDot, ImageIcon } from "lucide-react-native";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -75,11 +75,17 @@ export const CartVendorCard = (props: CartVendorCardProps) => {
             disabled={props.isUpdating}
             onPress={() => props.onSelect(vendorId)}
           >
-            <Ionicons
-              name={props.selected ? "radio-button-on" : "radio-button-off"}
-              size={18}
-              color={props.selected ? themeColors.primary : themeColors.muted}
-            />
+            {props.selected ? (
+              <CircleDot
+                size={18}
+                color={props.selected ? themeColors.primary : themeColors.muted}
+              />
+            ) : (
+              <Circle
+                size={18}
+                color={props.selected ? themeColors.primary : themeColors.muted}
+              />
+            )}
           </Pressable>
         ) : null}
 
@@ -117,11 +123,7 @@ export const CartVendorCard = (props: CartVendorCardProps) => {
                 />
               ) : (
                 <View className="h-[70px] w-[70px] items-center justify-center rounded-lg bg-surface">
-                  <Ionicons
-                    name="image-outline"
-                    size={22}
-                    color={themeColors.muted}
-                  />
+                  <ImageIcon size={22} color={themeColors.muted} />
                 </View>
               )}
               <View className="min-w-0 flex-1">

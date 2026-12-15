@@ -2,7 +2,7 @@ import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import { Tabs } from "expo-router";
 
-import { Ionicons } from "@expo/vector-icons";
+import { House, ShoppingBasket, Store } from "lucide-react-native";
 import { useVendorTabs } from "@/src/features/app/vendor-tabs/useVendorTabs";
 import {
   SafeAreaView,
@@ -20,11 +20,7 @@ const VendorTabsLayout = () => {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-white px-6">
         <View className="items-center">
-          <Ionicons
-            name="storefront-outline"
-            size={40}
-            color={themeColors.primary}
-          />
+          <Store size={40} color={themeColors.primary} />
           <Text className="mt-4 text-center text-lg font-semibold text-ink">
             Store unavailable
           </Text>
@@ -77,10 +73,11 @@ const VendorTabsLayout = () => {
           height: 64 + Math.max(insets.bottom, 14),
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontFamily: "Poppins-Medium",
           fontWeight: "400",
           marginTop: 3,
+          marginHorizontal: -5,
         },
       }}
     >
@@ -89,9 +86,9 @@ const VendorTabsLayout = () => {
         options={{
           title: "Home",
           tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="home-outline"
+            <House
               size={24}
+              strokeWidth={1.5}
               color={
                 typeof color === "number" ? undefined : (color ?? undefined)
               }
@@ -104,9 +101,9 @@ const VendorTabsLayout = () => {
         options={{
           title: "My Products",
           tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="basket-outline"
+            <ShoppingBasket
               size={24}
+              strokeWidth={1.5}
               color={
                 typeof color === "number" ? undefined : (color ?? undefined)
               }
@@ -119,9 +116,9 @@ const VendorTabsLayout = () => {
         options={{
           title: "My Store",
           tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="storefront-outline"
+            <Store
               size={24}
+              strokeWidth={1.5}
               color={
                 typeof color === "number" ? undefined : (color ?? undefined)
               }

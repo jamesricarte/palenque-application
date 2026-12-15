@@ -1,3 +1,5 @@
+import { Ionicons } from "@expo/vector-icons";
+import { ChevronRight, CircleCheck, MapPin, Store } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -11,7 +13,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useProfile } from "@/src/features/app/consumer-tabs/profile/useProfile";
 
-import { Ionicons } from "@expo/vector-icons";
 import { useCartCount } from "@/src/hooks/useCartCount";
 import ProfileLoadingSkeleton from "@/src/features/app/consumer-tabs/profile/components/ProfileLoadingSkeleton";
 
@@ -43,8 +44,8 @@ const ProfileScreen = () => {
               <Ionicons name="bag-outline" size={26} color={themeColors.text} />
 
               {cart.cartCount > 0 && (
-                <View className="absolute items-center justify-center min-w-[20px] h-5 px-1 rounded-full -top-1 -right-1 bg-primary-500">
-                  <Text className="text-[11px] font-semibold text-white">
+                <View className="absolute right-0 items-center justify-center min-w-4 h-4 px-1 rounded-full top-1 bg-danger">
+                  <Text className="text-[10px] font-medium text-white">
                     {cart.cartCount > 99 ? "99+" : cart.cartCount}
                   </Text>
                 </View>
@@ -71,11 +72,7 @@ const ProfileScreen = () => {
                     </Text>
                   </View>
 
-                  <Ionicons
-                    name="chevron-forward"
-                    size={24}
-                    color={themeColors.muted}
-                  />
+                  <ChevronRight size={24} color={themeColors.muted} />
                 </View>
               </Pressable>
 
@@ -95,11 +92,7 @@ const ProfileScreen = () => {
                   <View className="flex-row items-center justify-between">
                     <View className="flex-row items-center gap-3">
                       <View className="items-center justify-center w-10 h-10 rounded-full bg-primary-50">
-                        <Ionicons
-                          name="location-outline"
-                          size={24}
-                          color={themeColors.primary}
-                        />
+                        <MapPin size={24} color={themeColors.primary} />
                       </View>
 
                       <View>
@@ -112,11 +105,7 @@ const ProfileScreen = () => {
                       </View>
                     </View>
 
-                    <Ionicons
-                      name="chevron-forward"
-                      size={24}
-                      color={themeColors.muted}
-                    />
+                    <ChevronRight size={24} color={themeColors.muted} />
                   </View>
                 </Pressable>
 
@@ -131,11 +120,7 @@ const ProfileScreen = () => {
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center gap-3">
                         <View className="items-center justify-center w-10 h-10 rounded-full bg-primary-50">
-                          <Ionicons
-                            name="storefront-outline"
-                            size={24}
-                            color={themeColors.primary}
-                          />
+                          <Store size={24} color={themeColors.primary} />
                         </View>
 
                         <View>
@@ -148,11 +133,7 @@ const ProfileScreen = () => {
                         </View>
                       </View>
 
-                      <Ionicons
-                        name="chevron-forward"
-                        size={24}
-                        color={themeColors.muted}
-                      />
+                      <ChevronRight size={24} color={themeColors.muted} />
                     </View>
                   </Pressable>
                 ) : (
@@ -163,11 +144,7 @@ const ProfileScreen = () => {
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center gap-3">
                         <View className="items-center justify-center w-10 h-10 rounded-full bg-primary-50">
-                          <Ionicons
-                            name="checkmark-circle-outline"
-                            size={24}
-                            color={themeColors.primary}
-                          />
+                          <CircleCheck size={24} color={themeColors.primary} />
                         </View>
 
                         <View>
@@ -180,11 +157,7 @@ const ProfileScreen = () => {
                         </View>
                       </View>
 
-                      <Ionicons
-                        name="chevron-forward"
-                        size={24}
-                        color={themeColors.muted}
-                      />
+                      <ChevronRight size={24} color={themeColors.muted} />
                     </View>
                   </Pressable>
                 )}

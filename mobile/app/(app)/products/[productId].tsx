@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { ChevronRight, ImageIcon } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -71,11 +72,7 @@ const ProductDetailsScreen = () => {
                 />
               ) : (
                 <View className="h-[250px] w-full items-center justify-center rounded-lg bg-surface">
-                  <Ionicons
-                    name="image-outline"
-                    size={36}
-                    color={themeColors.muted}
-                  />
+                  <ImageIcon size={36} color={themeColors.muted} />
                 </View>
               )}
 
@@ -143,11 +140,7 @@ const ProductDetailsScreen = () => {
                       </Text>
                     ) : null}
                   </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={themeColors.muted}
-                  />
+                  <ChevronRight size={16} color={themeColors.muted} />
                 </Pressable>
               ) : null}
             </View>

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Circle, CircleDot, MapPin, Plus } from "lucide-react-native";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -35,7 +35,7 @@ export const CheckoutAddressSelector = (
         disabled={props.disabled || props.loading}
         onPress={props.onAddAddress}
       >
-        <Ionicons name="add-outline" size={18} color={themeColors.primary} />
+        <Plus size={18} color={themeColors.primary} />
         <Text className="text-base font-semibold text-primary-500">
           Add address
         </Text>
@@ -78,15 +78,17 @@ export const CheckoutAddressSelector = (
               accessibilityState={{ checked: selected }}
               onPress={() => props.onSelectAddress(address.id)}
             >
-              <Ionicons
-                name={
-                  selected
-                    ? "radio-button-on-outline"
-                    : "radio-button-off-outline"
-                }
-                size={21}
-                color={selected ? themeColors.primary : themeColors.muted}
-              />
+              {selected ? (
+                <CircleDot
+                  size={21}
+                  color={selected ? themeColors.primary : themeColors.muted}
+                />
+              ) : (
+                <Circle
+                  size={21}
+                  color={selected ? themeColors.primary : themeColors.muted}
+                />
+              )}
               <View className="flex-1 gap-1">
                 <Text className="text-base font-semibold text-brandBlack-500">
                   {address.address_types?.display_name ?? "Saved address"}
@@ -113,7 +115,7 @@ export const CheckoutAddressSelector = (
       </View>
     ) : (
       <View className="flex-row items-center gap-3 rounded-lg border border-white-600 bg-white p-4">
-        <Ionicons name="location-outline" size={22} color={themeColors.muted} />
+        <MapPin size={22} color={themeColors.muted} />
         <Text className="flex-1 font-sans text-base leading-6 text-white-700">
           Add a delivery address to place your order.
         </Text>

@@ -1,3 +1,4 @@
+import { ArrowLeft, Banknote } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -10,9 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 import { useVendorOrders } from "@/src/features/app/orders/useVendorOrders";
-import CashIcon from "@/src/assets/cashIcon.png";
 import VendorOrdersLoadingSkeleton from "@/src/features/app/orders/components/VendorOrdersLoadingSkeleton";
 
 const statusLabelMap = {
@@ -43,7 +42,7 @@ const VendorOrdersScreen = () => {
       {/* Header */}
       <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
         <Pressable className="mr-3" hitSlop={10} onPress={orderList.handleBack}>
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
 
         <Text className="text-xl font-bold text-brandBlack-500">
@@ -200,10 +199,10 @@ const VendorOrdersScreen = () => {
                     </Text>
 
                     <View className="flex-row items-center gap-1">
-                      <Image
-                        className="w-6 h-6 rounded-lg opacity-75"
-                        resizeMode="cover"
-                        source={CashIcon}
+                      <Banknote
+                        size={24}
+                        color={themeColors.muted}
+                        opacity={0.75}
                       />
                       <Text className="text-[15px] font-medium text-white-700">
                         {order.paymentMethod}
@@ -248,7 +247,10 @@ const VendorOrdersScreen = () => {
                           : ""
                       }`}
                       onPress={() =>
-                        orderList.handleAdvanceOrderStatus(order.id, order.status)
+                        orderList.handleAdvanceOrderStatus(
+                          order.id,
+                          order.status,
+                        )
                       }
                       disabled={
                         isProcessing ||

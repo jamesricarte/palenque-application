@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { CircleCheck } from "lucide-react-native";
 import { Redirect } from "expo-router";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { themeColors } from "@/src/constants/theme";
@@ -135,9 +135,8 @@ export default function CompleteProfileScreen() {
               value={completeProfile.verifiedPhone ?? ""}
             />
             <View className="flex-row items-center gap-2 px-4 py-2">
-              <Ionicons
+              <CircleCheck
                 accessible={false}
-                name="checkmark-circle"
                 size={20}
                 color={themeColors.secondary}
               />

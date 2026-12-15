@@ -1,9 +1,16 @@
+import {
+  ArrowLeft,
+  CircleAlert,
+  ImageIcon,
+  Search,
+  ShoppingBasket,
+  Store,
+} from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { usePublicMarketDetails } from "@/src/features/app/public-markets/usePublicMarketDetails";
 import PublicMarketDetailsLoadingSkeleton from "@/src/features/app/public-markets/components/PublicMarketDetailsLoadingSkeleton";
@@ -28,7 +35,7 @@ const PublicMarketDetailsScreen = () => {
 
       <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
         <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
 
         {/* <Text className="flex-1 text-[22px] font-semibold text-black-500">
@@ -37,9 +44,8 @@ const PublicMarketDetailsScreen = () => {
 
         <View className="flex-1">
           <Pressable onPress={handleOpenSearch} className="relative">
-            <Ionicons
+            <Search
               className="absolute z-10 transform -translate-y-1/2 left-4 top-1/2"
-              name="search"
               size={28}
               color={themeColors.muted}
             />
@@ -72,11 +78,7 @@ const PublicMarketDetailsScreen = () => {
                   />
                 ) : (
                   <View className="items-center justify-center w-full h-full bg-surface">
-                    <Ionicons
-                      name="storefront-outline"
-                      size={48}
-                      color={themeColors.primary}
-                    />
+                    <Store size={48} color={themeColors.primary} />
                   </View>
                 )}
               </View>
@@ -123,11 +125,7 @@ const PublicMarketDetailsScreen = () => {
             {isMarketMissing ? (
               <View className="items-center px-4 py-12 mt-6 border rounded-lg border-white-600">
                 <View className="items-center justify-center w-16 h-16 rounded-full bg-surface">
-                  <Ionicons
-                    name="alert-circle-outline"
-                    size={30}
-                    color={themeColors.muted}
-                  />
+                  <CircleAlert size={30} color={themeColors.muted} />
                 </View>
 
                 <Text className="mt-4 text-xl font-semibold text-brandBlack-500">
@@ -147,11 +145,7 @@ const PublicMarketDetailsScreen = () => {
 
                   {topProducts.length === 0 ? (
                     <View className="items-center px-4 py-10 mt-3 border rounded-lg border-white-600">
-                      <Ionicons
-                        name="basket-outline"
-                        size={30}
-                        color={themeColors.muted}
-                      />
+                      <ShoppingBasket size={30} color={themeColors.muted} />
                       <Text className="font-sans mt-3 text-base text-center text-white-700">
                         No products are featured in this market yet.
                       </Text>
@@ -179,8 +173,7 @@ const PublicMarketDetailsScreen = () => {
                                 />
                               ) : (
                                 <View className="items-center justify-center w-full h-full bg-surface">
-                                  <Ionicons
-                                    name="image-outline"
+                                  <ImageIcon
                                     size={32}
                                     color={themeColors.muted}
                                   />
@@ -245,11 +238,7 @@ const PublicMarketDetailsScreen = () => {
 
                   {topVendors.length === 0 ? (
                     <View className="items-center px-4 py-10 mt-3 border rounded-lg border-white-600">
-                      <Ionicons
-                        name="storefront-outline"
-                        size={30}
-                        color={themeColors.muted}
-                      />
+                      <Store size={30} color={themeColors.muted} />
                       <Text className="font-sans mt-3 text-base text-center text-white-700">
                         No vendors are featured in this market yet.
                       </Text>

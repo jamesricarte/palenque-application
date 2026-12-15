@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MapPin, Store } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -46,15 +46,11 @@ export const CartFulfillment = (props: CartFulfillmentProps) => (
     </View>
     {props.showDetails !== false ? (
       <View className="flex-row items-center gap-2">
-        <Ionicons
-          name={
-            props.fulfillment === "pickup"
-              ? "storefront-outline"
-              : "location-outline"
-          }
-          size={16}
-          color={themeColors.muted}
-        />
+        {props.fulfillment === "pickup" ? (
+          <Store size={16} color={themeColors.muted} />
+        ) : (
+          <MapPin size={16} color={themeColors.muted} />
+        )}
         <Text className="flex-1 font-sans text-sm leading-6 text-muted">
           {props.fulfillment === "pickup"
             ? props.pickupLocation

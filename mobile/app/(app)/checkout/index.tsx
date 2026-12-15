@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Banknote, CircleAlert, MapPin } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -95,11 +96,7 @@ const CheckoutScreen = () => {
                 </Text>
                 <View className="flex-row items-start gap-3 rounded-lg border border-white-600 bg-white p-4">
                   <View className="h-10 w-10 items-center justify-center rounded-lg bg-secondary-500/10">
-                    <Ionicons
-                      name="location-outline"
-                      size={20}
-                      color={themeColors.secondary}
-                    />
+                    <MapPin size={20} color={themeColors.secondary} />
                   </View>
                   <View className="flex-1 gap-1">
                     <Text className="text-[18px] font-semibold text-brandBlack-500">
@@ -141,11 +138,7 @@ const CheckoutScreen = () => {
                 Payment
               </Text>
               <View className="flex-row items-center gap-3 rounded-lg border border-white-600 p-4">
-                <Ionicons
-                  name="cash-outline"
-                  size={22}
-                  color={themeColors.secondary}
-                />
+                <Banknote size={22} color={themeColors.secondary} />
                 <Text className="text-base font-medium text-brandBlack-500">
                   {checkout.isDelivery
                     ? "Cash on delivery"
@@ -158,11 +151,7 @@ const CheckoutScreen = () => {
           <View className="gap-3 border-t border-white-600 bg-white px-4 py-5">
             {checkout.isDelivery && !checkout.selectedAddress ? (
               <View className="flex-row items-start gap-2">
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={20}
-                  color={themeColors.danger}
-                />
+                <CircleAlert size={20} color={themeColors.danger} />
                 <Text
                   accessibilityRole="alert"
                   accessibilityLiveRegion="polite"

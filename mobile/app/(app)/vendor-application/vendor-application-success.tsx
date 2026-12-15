@@ -1,6 +1,6 @@
+import { Search } from "lucide-react-native";
 import React from "react";
 import { View, Text, Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -26,7 +26,7 @@ const VendorApplicationSuccessScreen = () => {
         <View className="items-center justify-center flex-1 pb-32">
           <View className="items-center w-full">
             <View className="items-center justify-center mb-8 rounded-full w-36 h-36 bg-secondary-500">
-              <Ionicons name="search-outline" size={72} color="white" />
+              <Search size={72} color="white" />
             </View>
 
             <Text className="font-sans text-lg leading-7 text-center text-white-700">

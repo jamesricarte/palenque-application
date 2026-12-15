@@ -39,12 +39,12 @@ export const useProfileDetails = () => {
         {
           label: "First name",
           value: auth.user?.first_name || "Not provided",
-          icon: "person-outline" as const,
+          icon: "user" as const,
         },
         {
           label: "Last name",
           value: auth.user?.last_name || "Not provided",
-          icon: "people-outline" as const,
+          icon: "users" as const,
         },
       ],
     },
@@ -54,17 +54,17 @@ export const useProfileDetails = () => {
         {
           label: "Email address",
           value: auth.user?.email || "Not provided",
-          icon: "mail-outline" as const,
+          icon: "mail" as const,
         },
         {
           label: "Phone number",
           value: auth.user?.phone || "Not provided",
-          icon: "call-outline" as const,
+          icon: "phone" as const,
         },
         {
           label: "Delivery address",
           value: auth.user?.delivery_address || "Not provided",
-          icon: "location-outline" as const,
+          icon: "location" as const,
         },
       ],
     },

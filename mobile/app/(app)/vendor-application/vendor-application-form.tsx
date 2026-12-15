@@ -1,3 +1,4 @@
+import { ArrowLeft, CalendarDays, ChevronDown } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -9,7 +10,6 @@ import {
   Platform,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -30,7 +30,7 @@ const VendorApplicationFormScreen = () => {
         {/* Header */}
         <View className="flex-row items-center px-4 py-4 border-b border-white-600 bg-white">
           <Pressable onPress={application.handleBack} className="pr-3">
-            <Ionicons name="arrow-back" size={22} color={themeColors.text} />
+            <ArrowLeft size={22} color={themeColors.text} />
           </Pressable>
 
           <Text className="text-lg font-semibold text-brandBlack-500">
@@ -67,11 +67,7 @@ const VendorApplicationFormScreen = () => {
                   {application.formattedBirthDate || "Birthdate"}
                 </Text>
 
-                <Ionicons
-                  name="calendar-outline"
-                  size={18}
-                  color={themeColors.muted}
-                />
+                <CalendarDays size={18} color={themeColors.muted} />
               </Pressable>
             </View>
 
@@ -90,11 +86,7 @@ const VendorApplicationFormScreen = () => {
               >
                 {application.selectedMarket?.name || "Public Market"}
               </Text>
-              <Ionicons
-                name="chevron-down"
-                size={20}
-                color={themeColors.muted}
-              />
+              <ChevronDown size={20} color={themeColors.muted} />
             </Pressable>
 
             {application.error ? (

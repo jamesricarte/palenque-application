@@ -1,3 +1,4 @@
+import { ArrowLeft, CircleX, ImageIcon, Search, X } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -11,7 +12,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { useSearchOverlay } from "@/src/features/app/search/useSearchOverlay";
 import { router } from "expo-router";
@@ -45,11 +45,11 @@ const SearchOverlayScreen = () => {
       {/* Header */}
       <View className="flex-row items-center px-4 pt-2 pb-4 border-b border-white-600 bg-white">
         <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
 
         <View className="flex-row items-center flex-1 px-4 rounded-full bg-surface">
-          <Ionicons name="search" size={22} color={themeColors.muted} />
+          <Search size={22} color={themeColors.muted} />
 
           <TextInput
             value={searchText}
@@ -68,11 +68,7 @@ const SearchOverlayScreen = () => {
               className="ml-2"
               hitSlop={10}
             >
-              <Ionicons
-                name="close-circle"
-                size={20}
-                color={themeColors.muted}
-              />
+              <CircleX size={20} color={themeColors.muted} />
             </Pressable>
           ) : null}
         </View>
@@ -151,11 +147,7 @@ const SearchOverlayScreen = () => {
                         />
                       ) : (
                         <View className="items-center justify-center w-full h-full bg-surface">
-                          <Ionicons
-                            name="image-outline"
-                            size={28}
-                            color={themeColors.muted}
-                          />
+                          <ImageIcon size={28} color={themeColors.muted} />
                         </View>
                       )}
                     </View>
@@ -250,11 +242,7 @@ const SearchOverlayScreen = () => {
                         onPress={() => handleRemoveRecentSearch(item)}
                         hitSlop={10}
                       >
-                        <Ionicons
-                          name="close"
-                          size={22}
-                          color={themeColors.muted}
-                        />
+                        <X size={22} color={themeColors.muted} />
                       </Pressable>
                     </View>
                   ))
@@ -281,8 +269,7 @@ const SearchOverlayScreen = () => {
                       onPress={() => handleSuggestionPress(item)}
                       className="flex-row items-center py-1.5"
                     >
-                      <Ionicons
-                        name="search"
+                      <Search
                         size={18}
                         color={themeColors.muted}
                         style={{ marginRight: 12 }}

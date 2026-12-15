@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MapPin } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -60,11 +60,7 @@ const AddressesScreen = () => {
           ListEmptyComponent={
             !addresses.error ? (
               <View className="items-center gap-3 py-16">
-                <Ionicons
-                  name="location-outline"
-                  size={40}
-                  color={themeColors.muted}
-                />
+                <MapPin size={40} color={themeColors.muted} />
                 <Text className="text-lg font-semibold text-ink">
                   {addresses.userId
                     ? "No saved addresses"

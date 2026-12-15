@@ -1,3 +1,4 @@
+import { ArrowLeft, Banknote, CreditCard } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -10,9 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
-import CashIcon from "@/src/assets/cashIcon.png";
 import { useOrderDetails } from "@/src/features/app/orders/useOrderDetails";
 
 const OrderDetailsScreen = () => {
@@ -20,16 +19,10 @@ const OrderDetailsScreen = () => {
 
   const renderPaymentIcon = () => {
     if (orderDetails?.paymentMethodLabel.startsWith("Cash")) {
-      return (
-        <Image
-          source={CashIcon}
-          className="w-5 h-5 rounded-sm"
-          resizeMode="cover"
-        />
-      );
+      return <Banknote size={20} color={themeColors.text} />;
     }
 
-    return <Ionicons name="card-outline" size={18} color={themeColors.text} />;
+    return <CreditCard size={18} color={themeColors.text} />;
   };
 
   return (
@@ -38,7 +31,7 @@ const OrderDetailsScreen = () => {
 
       <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
         <Pressable onPress={handleBack} className="mr-3" hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={themeColors.text} />
+          <ArrowLeft size={24} color={themeColors.text} />
         </Pressable>
 
         <Text className="text-xl font-bold text-brandBlack-500">

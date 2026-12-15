@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { LocateFixed, MapPin, Search } from "lucide-react-native";
 import {
   ActivityIndicator,
   Pressable,
@@ -37,7 +37,7 @@ export const AddressFormFields = ({
         place your pin.
       </Text>
       <View className="flex-row items-center gap-2 rounded-lg border border-border bg-white px-3">
-        <Ionicons name="search-outline" size={22} color={themeColors.primary} />
+        <Search size={22} color={themeColors.primary} />
         <TextInput
           accessibilityLabel="Search for an address"
           placeholder="Search your address"
@@ -90,11 +90,7 @@ export const AddressFormFields = ({
         {form.locating ? (
           <ActivityIndicator size="small" color={themeColors.primary} />
         ) : (
-          <Ionicons
-            name="locate-outline"
-            size={21}
-            color={themeColors.primary}
-          />
+          <LocateFixed size={21} color={themeColors.primary} />
         )}
         <Text className="text-base font-semibold text-primary-500">
           {form.locating ? "Finding your location…" : "Use my current location"}
@@ -114,11 +110,7 @@ export const AddressFormFields = ({
         </View>
       ) : form.formattedLocation ? (
         <View className="flex-row items-start gap-2 rounded-lg bg-surface p-3">
-          <Ionicons
-            name="location-outline"
-            size={20}
-            color={themeColors.secondary}
-          />
+          <MapPin size={20} color={themeColors.secondary} />
           <Text className="flex-1 font-sans text-sm leading-5 text-ink">
             {form.formattedLocation}
           </Text>

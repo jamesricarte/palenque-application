@@ -1,3 +1,12 @@
+import {
+  ArrowLeftRight,
+  ChevronRight,
+  CircleCheck,
+  MapPin,
+  ClipboardList,
+  ShoppingBasket,
+  UserRound,
+} from "lucide-react-native";
 import { VendorOrderBadge } from "@/src/features/app/vendor-tabs/components/VendorOrderBadge";
 import React from "react";
 import {
@@ -10,7 +19,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 
 import { themeColors } from "@/src/constants/theme";
 import StoreLoadingSkeleton from "@/src/features/app/vendor-tabs/store/components/StoreLoadingSkeleton";
@@ -31,7 +39,7 @@ const MyStoreScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={`Manage orders, ${store.orderCount} orders`}
         >
-          <Ionicons name="cube-outline" size={24} color={themeColors.text} />
+          <ClipboardList size={24} color={themeColors.text} />
           <VendorOrderBadge count={store.orderCount} />
         </Pressable>
       </View>
@@ -88,11 +96,7 @@ const MyStoreScreen = () => {
                         {store.name}
                       </Text>
                       <View className="mt-2 flex-row items-center gap-1 self-start rounded-full bg-secondary-50 px-2 py-1">
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={14}
-                          color={themeColors.secondary}
-                        />
+                        <CircleCheck size={14} color={themeColors.secondary} />
                         <Text className="font-medium text-xs text-secondary-500">
                           Approved vendor
                         </Text>
@@ -101,11 +105,7 @@ const MyStoreScreen = () => {
                   </View>
 
                   <View className="mt-4 flex-row items-start gap-2">
-                    <Ionicons
-                      name="location-outline"
-                      size={18}
-                      color={themeColors.primary}
-                    />
+                    <MapPin size={18} color={themeColors.primary} />
                     <Text className="flex-1 font-medium text-sm leading-5 text-ink">
                       {store.details.marketName}
                     </Text>
@@ -162,11 +162,7 @@ const MyStoreScreen = () => {
                     className="min-h-16 flex-row items-center gap-3 border-b border-border p-4"
                     accessibilityRole="button"
                   >
-                    <Ionicons
-                      name="basket-outline"
-                      size={22}
-                      color={themeColors.primary}
-                    />
+                    <ShoppingBasket size={22} color={themeColors.primary} />
                     <View className="flex-1">
                       <Text className="font-semibold text-base text-ink">
                         My Products
@@ -175,11 +171,7 @@ const MyStoreScreen = () => {
                         Manage your listings
                       </Text>
                     </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={20}
-                      color={themeColors.muted}
-                    />
+                    <ChevronRight size={20} color={themeColors.muted} />
                   </Pressable>
                   <Pressable
                     onPress={store.handleOpenOrders}
@@ -187,11 +179,7 @@ const MyStoreScreen = () => {
                     accessibilityRole="button"
                   >
                     <View className="relative h-8 w-8 items-center justify-center">
-                      <Ionicons
-                        name="cube-outline"
-                        size={22}
-                        color={themeColors.primary}
-                      />
+                      <ClipboardList size={22} color={themeColors.primary} />
                       <VendorOrderBadge count={store.orderCount} />
                     </View>
                     <View className="flex-1">
@@ -202,22 +190,14 @@ const MyStoreScreen = () => {
                         Review and fulfill purchases
                       </Text>
                     </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={20}
-                      color={themeColors.muted}
-                    />
+                    <ChevronRight size={20} color={themeColors.muted} />
                   </Pressable>
                   <Pressable
                     onPress={store.handleOpenProfile}
                     className="min-h-16 flex-row items-center gap-3 p-4"
                     accessibilityRole="button"
                   >
-                    <Ionicons
-                      name="person-outline"
-                      size={22}
-                      color={themeColors.primary}
-                    />
+                    <UserRound size={22} color={themeColors.primary} />
                     <View className="flex-1">
                       <Text className="font-semibold text-base text-ink">
                         My Profile
@@ -226,11 +206,7 @@ const MyStoreScreen = () => {
                         View your account details
                       </Text>
                     </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={20}
-                      color={themeColors.muted}
-                    />
+                    <ChevronRight size={20} color={themeColors.muted} />
                   </Pressable>
                 </View>
               </>
@@ -251,11 +227,7 @@ const MyStoreScreen = () => {
             accessibilityRole="button"
             accessibilityLabel="Switch to shopping"
           >
-            <Ionicons
-              name="swap-horizontal"
-              size={20}
-              color={themeColors.white}
-            />
+            <ArrowLeftRight size={20} color={themeColors.white} />
             <Text className="font-semibold text-base text-white">
               Switch to shopping
             </Text>
