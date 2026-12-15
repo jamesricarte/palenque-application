@@ -1,6 +1,6 @@
 # Palenque design system
 
-The visual reference is the designer's **Home Screen (Full Overview).svg**. Use its clean, light marketplace style across consumer, vendor, authentication, checkout, product, order, profile, search, and application screens.
+The current Home reference is the designer's **Home Screen.svg**, updated December 15, 2026; the earlier **Home Screen (Full Overview).svg** establishes the shared design foundation. Use its clean, light marketplace style across consumer, vendor, authentication, checkout, product, order, profile, search, and application screens.
 
 ## Colors
 
@@ -27,7 +27,7 @@ Use bold 20–26px page headings, semibold 18–20px section headings, 14–16px
 
 Use 16px screen gutters and around 16–24px between related sections. White sections sit against pale gray separators or backgrounds. Product and market imagery is prominent, with compact text beneath it. Cards have thin gray borders and 8px corners; category thumbnails and highlighted vendor cards use thin orange borders. Search fields are pale gray pills. Inputs and buttons generally use 8px corners, consistent padding, and readable touch targets. Keep circular avatars and icon controls circular.
 
-Consumer home follows Home Screen.svg at the existing app scale. Its search pill uses a muted gray icon. The horizontal nearby market cards show a gray pin beside the market location and a green storefront beside the partnered vendor count. Weekly vendor cards have a light gray outline and place the vendor photo beside the name, category, and green market label. The two-column product grid loads more as shoppers scroll. Loading, empty, unavailable, and error states share the same typography and palette.
+Consumer home follows Home Screen.svg at the existing app scale. Its search pill uses a muted gray icon. The horizontal nearby market cards show a gray pin beside the market location and a green storefront beside the partnered vendor count. Popular Vendors cards have a light gray outline and place the vendor photo beside the name, category, and green market label without a leading icon. Home categories use 56px orange-bordered image buttons. Recommended Products uses one column of compact horizontal rows with an 80px product image, name, orange price, category, vendor avatar and name, a green availability pill, and an orange plus control. Rows load more automatically as shoppers scroll. Plus quick-adds one unit, while portion-enabled products open a weight-selection bottom sheet before adding. Nearby Public Markets retains its horizontal cards and adds View all, opening a dedicated nearby-ordered list with large market photos, location, partnered vendor counts, distance where available, and Show more markets. Loading, empty, unavailable, and error states share the same typography and palette.
 
 ## Icons
 
@@ -35,7 +35,7 @@ Use Lucide icons throughout the mobile application, preserving each existing con
 
 ## Explore
 
-Explore is a UI-only discovery preview with local sample content and interactions, without backend or database connections. Use a plain 20px header, the Home-style search field, and a compact sample-content caption. Match Home with 48px orange-bordered image categories, a horizontal market-card strip with 96px images, and a two-column product grid with 2:1 images. Keep Poppins, 16px gutters, 14px card titles, 12px supporting text, 16px prices, white surfaces, pale gray separators, modest corners, and the shared orange and green palette. Avoid extra promotional panels or decorative icon treatments.
+Explore is a UI-only discovery preview with local sample content and interactions, without backend or database connections. Use a plain 20px header, the Home-style search field, and a compact sample-content caption. Retain 48px orange-bordered image categories, a horizontal market-card strip with 96px images, and a two-column product grid with 2:1 images. Keep Poppins, 16px gutters, 14px card titles, 12px supporting text, 16px prices, white surfaces, pale gray separators, modest corners, and the shared orange and green palette. Avoid extra promotional panels or decorative icon treatments.
 
 ## Authentication
 

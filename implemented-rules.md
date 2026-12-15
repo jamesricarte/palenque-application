@@ -45,9 +45,9 @@
 
 - Popular Vendors accepts a completed vendor order whose parent has status pending_payment and payment_status pending, alongside parents with completed status. Preserve this developer-required allowance until the developer explicitly requests a change. Implementing payments alone does not authorize removing or tightening it.
 
-- For stakeholder previews, Popular Vendors This Week currently ranks eligible completed vendor orders across all dates. The Monday–Sunday window is disabled temporarily. This will be updated later, but keep the all-time behavior until the developer explicitly requests the update.
+- For stakeholder previews, Popular Vendors currently ranks eligible completed vendor orders across all dates. The Monday–Sunday window is disabled temporarily. This will be updated later, but keep the all-time behavior until the developer explicitly requests the update.
 
-- Match the consumer Home market and weekly vendor cards to Home Screen.svg at the existing app scale. Show the market's stored location label alongside its pin icon and keep coordinates for nearby ordering. Keep the popular products grid at two columns with automatic pagination, ranking completed purchases first and breaking ties by proximity and recency.
+- Match consumer Home to the December 15 Home Screen.svg at the existing app scale: 56px category thumbnails, Popular Vendors with icon-free green market labels, and Recommended Products in one column of horizontal rows. Keep market cards and their stored location labels/icons, nearby ordering, and automatic product pagination. Preserve existing ranking by completed purchase volume, completed order count, proximity, and recency. View all opens the dedicated nearby public markets screen. Product plus buttons add one unit directly or open a portion-selection modal for portion-enabled products; guests are directed to login. Keep the existing all-time vendor scope and completed/pending-payment parent allowances.
 
 - Offer Photo gallery and Browse files in the shared bottom-sheet style wherever the mobile app lets users upload images. Use Expo's gallery and document pickers, restrict file selection to the image formats accepted by that flow, and validate image contents and existing size limits before uploading. Preserve each flow's current preview, approval, and upload behavior.
 

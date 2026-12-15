@@ -34,6 +34,28 @@ export const fetchHomeProducts = async (
 
   const rows: RankedProduct[] = data ?? [];
   const pageRows = rows.slice(0, productPageSize);
+  const categoryResult = pageRows.length
+    ? await supabase
+        .from("products")
+        .select("id, categories(name)")
+        .in(
+          "id",
+          pageRows.map((product) => product.id),
+        )
+        .overrideTypes<
+          { id: number; categories: { name: string } | null }[],
+          { merge: false }
+        >()
+    : { data: [], error: null };
+
+  if (categoryResult.error) throw categoryResult.error;
+
+  const productCategories = new Map(
+    (categoryResult.data ?? []).map((product) => [
+      product.id,
+      product.categories?.name,
+    ]),
+  );
   const products: HomeProduct[] = pageRows.map((product) => {
     const firstName = product.vendor_first_name ?? "";
     const lastName = product.vendor_last_name ?? "";
@@ -41,6 +63,7 @@ export const fetchHomeProducts = async (
     return {
       id: String(product.id),
       name: product.name,
+      category: productCategories.get(product.id) ?? "Uncategorized",
       vendor: `${firstName} ${lastName}`.trim() || "Market vendor",
       vendorInitials: getInitials(firstName, lastName),
       price: `₱ ${Number(product.price).toFixed(2)}/${product.unit ?? "unit"}`,

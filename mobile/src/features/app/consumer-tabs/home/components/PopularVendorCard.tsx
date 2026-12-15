@@ -1,7 +1,5 @@
-import { MapPin } from "lucide-react-native";
 import { Image, Pressable, Text, View } from "react-native";
 
-import { themeColors } from "@/src/constants/theme";
 import type { HomeVendor } from "@/src/features/app/consumer-tabs/home/homeTypes";
 
 type PopularVendorCardProps = {
@@ -40,7 +38,6 @@ const PopularVendorCard = ({ vendor, onPress }: PopularVendorCardProps) => (
       </Text>
       {vendor.marketName && (
         <View className="flex-row items-start gap-1 mt-2">
-          <MapPin size={14} color={themeColors.secondary} />
           <Text
             className="flex-1 text-xs font-medium text-secondary-500"
             numberOfLines={2}

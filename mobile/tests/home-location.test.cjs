@@ -132,19 +132,29 @@ const mountHome = async ({
       const query = {};
       let range;
 
-      ["select", "eq", "limit", "maybeSingle", "order"].forEach((method) => {
-        query[method] = () => query;
-      });
+      ["select", "eq", "limit", "maybeSingle", "order", "in"].forEach(
+        (method) => {
+          query[method] = () => query;
+        },
+      );
       query.range = (start, end) => {
         range = [start, end];
         return query;
       };
       query.overrideTypes = () =>
-        modalAddressPromise ??
-        Promise.resolve({
-          data: modalAddressRows.slice(range[0], range[1] + 1),
-          error: null,
-        });
+        table === "products"
+          ? Promise.resolve({
+              data: rows.products.map((product) => ({
+                id: product.id,
+                categories: { name: "Seafood" },
+              })),
+              error: null,
+            })
+          : (modalAddressPromise ??
+            Promise.resolve({
+              data: modalAddressRows.slice(range[0], range[1] + 1),
+              error: null,
+            }));
       query.then = (resolve, reject) =>
         Promise.resolve({ data: rows[table], error: null }).then(
           resolve,
@@ -783,4 +793,53 @@ test("saved coordinate validation rejects nonfinite and out-of-range points", ()
     false,
   );
   assert.equal(locationUtils.isCoordinates(null), false);
+});
+
+test("home category metadata preserves the product ranking order", async () => {
+  const rankedRows = [7, 2].map((identifier) => ({
+    id: identifier,
+    name: `Product ${identifier}`,
+    price: 10,
+    unit: "piece",
+    cursor: `cursor-${identifier}`,
+  }));
+  const api = loadTypeScript(
+    "src/features/app/consumer-tabs/home/homeProductsApi.ts",
+    {
+      "@/src/config/supabaseClient": {
+        supabase: {
+          rpc: async () => ({ data: rankedRows, error: null }),
+          from: () => ({
+            select: () => ({
+              in: (column, identifiers) => {
+                assert.equal(column, "id");
+                assert.deepEqual(Array.from(identifiers), [7, 2]);
+
+                return {
+                  overrideTypes: async () => ({
+                    data: [
+                      { id: 2, categories: { name: "Seafood" } },
+                      { id: 7, categories: { name: "Vegetables" } },
+                    ],
+                    error: null,
+                  }),
+                };
+              },
+            }),
+          }),
+        },
+      },
+      "@/src/utils/getInitials": { getInitials: () => "MV" },
+    },
+  );
+  const page = await api.fetchHomeProducts(null);
+
+  assert.deepEqual(
+    Array.from(page.products, (product) => product.id),
+    ["7", "2"],
+  );
+  assert.deepEqual(
+    Array.from(page.products, (product) => product.category),
+    ["Vegetables", "Seafood"],
+  );
 });

@@ -1,3 +1,4 @@
+import type { QuickAddProduct } from "@/src/features/app/consumer-tabs/home/quickAddHomeProduct";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect, type Href } from "expo-router";
 import * as Location from "expo-location";
@@ -60,7 +61,13 @@ export const useHome = () => {
   const addressPageOffset = useRef(0);
   const loadingAddressPage = useRef(false);
   const addressOwnerId = useRef(auth.session?.user.id ?? null);
+  const marketCoordinates = useRef<Coordinates | null>(null);
+  const addingProduct = useRef(false);
 
+  const [portionProduct, setPortionProduct] = useState<QuickAddProduct | null>(
+    null,
+  );
+  const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [popularItems, setPopularItems] = useState<HomeProduct[]>([]);
   const [nearbyMarkets, setNearbyMarkets] = useState<HomeMarket[]>([]);
@@ -298,7 +305,9 @@ export const useHome = () => {
         );
         const applyMarketDistances = (
           locationCoordinates: Coordinates | null,
-        ) =>
+        ) => {
+          marketCoordinates.current = locationCoordinates;
+
           setNearbyMarkets(
             (marketResult.data ?? [])
               .map((market: any) => {
@@ -335,6 +344,7 @@ export const useHome = () => {
               )
               .slice(0, 10),
           );
+        };
         const deviceLocationRequest =
           locationRequest.current ??
           (requestLocation ? getDeviceLocation() : null);
@@ -598,7 +608,60 @@ export const useHome = () => {
     };
   }, [auth.isLoading, fetchHomeData, fetchPopularVendors]);
 
+  const handleAddProduct = async (productId: string) => {
+    if (addingProduct.current) return;
+    if (!auth.session) {
+      router.push("/(auth)/login");
+      return;
+    }
+
+    addingProduct.current = true;
+    setAddingProductId(productId);
+
+    try {
+      const { quickAddHomeProduct } =
+        await import("@/src/features/app/consumer-tabs/home/quickAddHomeProduct");
+      const portionSelection = await quickAddHomeProduct(productId);
+
+      if (portionSelection) {
+        setPortionProduct(portionSelection);
+        return;
+      }
+
+      void cart.fetchCartCount();
+      snackbar.showSnackbar("Added to your cart");
+    } catch (error) {
+      snackbar.showSnackbar(
+        error instanceof Error
+          ? error.message
+          : "Could not add this item. Try again.",
+      );
+    } finally {
+      addingProduct.current = false;
+      setAddingProductId(null);
+    }
+  };
+
   return {
+    addingProductId,
+    portionProduct,
+    handleClosePortionSheet: () => setPortionProduct(null),
+    handlePortionAdded: () => {
+      setPortionProduct(null);
+      void cart.fetchCartCount();
+      snackbar.showSnackbar("Added to your cart");
+    },
+    handleAddProduct,
+    handleOpenMarkets: () =>
+      router.push({
+        pathname: "/(app)/public-markets",
+        params: marketCoordinates.current
+          ? {
+              latitude: String(marketCoordinates.current.latitude),
+              longitude: String(marketCoordinates.current.longitude),
+            }
+          : {},
+      }),
     categories,
     popularItems,
     nearbyMarkets,

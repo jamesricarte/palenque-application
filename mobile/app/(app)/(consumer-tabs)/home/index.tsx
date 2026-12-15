@@ -21,6 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
 import { useHome } from "@/src/features/app/consumer-tabs/home/useHome";
+import { HomeProductPortionSheet } from "@/src/features/app/consumer-tabs/home/components/HomeProductPortionSheet";
 import HomeLoadingSkeleton from "@/src/features/app/consumer-tabs/home/components/HomeLoadingSkeleton";
 import NearbyMarketCard from "@/src/features/app/consumer-tabs/home/components/NearbyMarketCard";
 import PopularProductCard from "@/src/features/app/consumer-tabs/home/components/PopularProductCard";
@@ -43,14 +44,14 @@ const HomeScreen = () => {
           onPress={home.handleOpenDeliveryAddressSheet}
           accessibilityRole="button"
           accessibilityLabel="Choose delivery address"
-          className="min-w-0 flex-shrink flex-row items-center gap-2"
+          className="flex-row items-center flex-shrink min-w-0 gap-2"
         >
           <MapPin size={29} color={themeColors.primary} />
-          <View className="min-w-0 flex-shrink">
+          <View className="flex-shrink min-w-0">
             <Text className="font-sans text-sm text-white-700">
               Delivery to
             </Text>
-            <View className="mt-1 max-w-full flex-row items-center gap-2 self-start">
+            <View className="flex-row items-center self-start max-w-full gap-2 mt-1">
               <Text
                 className="flex-shrink text-base font-medium text-brandBlack-500"
                 numberOfLines={1}
@@ -66,12 +67,12 @@ const HomeScreen = () => {
           onPress={home.handleOpenCart}
           accessibilityRole="button"
           accessibilityLabel={`Shopping bag, ${home.cartCount} items`}
-          className="relative items-center justify-center w-11 h-11 flex-shrink-0"
+          className="relative items-center justify-center flex-shrink-0 w-11 h-11"
           hitSlop={8}
         >
           <Ionicons name="bag-outline" size={28} color={themeColors.text} />
           {home.cartCount > 0 && (
-            <View className="absolute right-0 items-center justify-center min-w-4 h-4 px-1 rounded-full top-1 bg-danger">
+            <View className="absolute right-0 items-center justify-center h-4 px-1 rounded-full min-w-4 top-1 bg-danger">
               <Text className="text-[10px] font-medium text-white">
                 {home.cartCount > 99 ? "99+" : home.cartCount}
               </Text>
@@ -95,14 +96,14 @@ const HomeScreen = () => {
         }
         data={home.popularItems}
         keyExtractor={(product) => product.id}
-        numColumns={2}
-        columnWrapperClassName="justify-between px-4"
         onEndReached={home.handleEndReached}
         onEndReachedThreshold={0.35}
         renderItem={({ item: product }) => (
           <PopularProductCard
             product={product}
             onPress={home.handleOpenProduct}
+            onAdd={home.handleAddProduct}
+            isAdding={home.addingProductId === product.id}
           />
         )}
         ListHeaderComponent={
@@ -163,7 +164,7 @@ const HomeScreen = () => {
                           <LayoutGrid size={24} color={themeColors.primary} />
                         )}
                       </View>
-                      <Text className="mt-2 font-medium text-xs text-brandBlack-500">
+                      <Text className="mt-2 text-xs font-medium text-brandBlack-500">
                         {category.label}
                       </Text>
                     </Pressable>
@@ -178,9 +179,21 @@ const HomeScreen = () => {
                 <View className="h-2 bg-surface" />
 
                 <View className="py-4">
-                  <Text className="px-4 text-lg font-semibold text-brandBlack-500">
-                    Nearby Public Markets
-                  </Text>
+                  <View className="flex-row items-center justify-between gap-2 px-4">
+                    <Text className="flex-1 text-lg font-semibold text-brandBlack-500">
+                      Nearby Public Markets
+                    </Text>
+                    <Pressable
+                      onPress={home.handleOpenMarkets}
+                      accessibilityRole="button"
+                      accessibilityLabel="View all nearby public markets"
+                      className="justify-center min-h-11"
+                    >
+                      <Text className="text-xs font-medium text-primary-500">
+                        View all
+                      </Text>
+                    </Pressable>
+                  </View>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -205,12 +218,12 @@ const HomeScreen = () => {
 
                 <View className="py-4">
                   <Text className="px-4 text-lg font-semibold text-brandBlack-500">
-                    Popular Vendors This Week
+                    Popular Vendors
                   </Text>
                   {home.vendorsError ? (
                     <View className="px-4 pt-3">
                       <Text className="font-sans text-sm text-white-700">
-                        Weekly vendors are unavailable.
+                        Popular vendors are unavailable.
                       </Text>
                       <Pressable
                         onPress={home.fetchPopularVendors}
@@ -229,13 +242,13 @@ const HomeScreen = () => {
                         color={themeColors.primary}
                       />
                       <Text className="flex-1 font-sans text-sm text-white-700">
-                        Finding this week’s market favorites…
+                        Finding market favorites…
                       </Text>
                     </View>
                   ) : home.popularVendors.length === 0 ? (
                     <View className="px-4 pt-3">
                       <Text className="font-sans text-sm text-white-700">
-                        Weekly favorites will appear after the first completed
+                        Popular vendors will appear after the first completed
                         orders.
                       </Text>
                     </View>
@@ -260,7 +273,7 @@ const HomeScreen = () => {
 
                 <View className="px-4 pt-4 pb-3">
                   <Text className="text-lg font-semibold text-brandBlack-500">
-                    Popular Products Near You
+                    Recommended Products
                   </Text>
                 </View>
               </>
@@ -320,6 +333,11 @@ const HomeScreen = () => {
       )}
 
       {/* Modals */}
+      <HomeProductPortionSheet
+        product={home.portionProduct}
+        onClose={home.handleClosePortionSheet}
+        onAdded={home.handlePortionAdded}
+      />
       <DeliveryAddressSheet
         visible={home.addressSheetVisible}
         addresses={home.deliveryAddresses}

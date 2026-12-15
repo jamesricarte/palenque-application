@@ -8,6 +8,7 @@ export type HomeProduct = {
   vendor: string;
   vendorInitials: string;
   price: string;
+  category?: string;
   image: { uri: string } | null;
   vendorAvatar: { uri: string } | null;
 };
