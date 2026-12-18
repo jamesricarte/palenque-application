@@ -245,10 +245,28 @@ begin
         raise exception 'Vendor orders must be isolated by vendor ownership';
     end if;
 
+    update public.vendor_orders set status = 'confirmed' where order_id = (placed ->> 'orderId')::bigint;
+    get diagnostics affected = row_count;
+    if affected <> 1 then
+        raise exception 'Vendor cannot confirm its own order';
+    end if;
+
+    update public.vendor_orders set status = 'preparing' where order_id = (placed ->> 'orderId')::bigint;
+    get diagnostics affected = row_count;
+    if affected <> 1 then
+        raise exception 'Vendor cannot mark its own order as preparing';
+    end if;
+
     update public.vendor_orders set status = 'ready' where order_id = (placed ->> 'orderId')::bigint;
     get diagnostics affected = row_count;
     if affected <> 1 then
-        raise exception 'Vendor cannot update its own fulfillment status';
+        raise exception 'Vendor cannot mark its own order as ready';
+    end if;
+
+    update public.vendor_orders set status = 'completed' where order_id = (placed ->> 'orderId')::bigint;
+    get diagnostics affected = row_count;
+    if affected <> 1 then
+        raise exception 'Vendor cannot complete its own order';
     end if;
 
     reset role;

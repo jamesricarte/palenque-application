@@ -117,11 +117,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const { data, error } = await supabase
-      .from("users")
-      .select()
-      .eq("user_id", userId)
-      .maybeSingle();
+    const { data: profiles, error } = await supabase.rpc("get_my_profile");
+
+    const data = profiles?.[0] ?? null;
 
     if (!mounted.current) return null;
 

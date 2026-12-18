@@ -32,7 +32,24 @@ const requireDatabaseResult = (
 export const createVendorProductsHandler = (
   admin: any,
   cleanupSecret: string,
+  previousCleanupSecrets: string[] = [],
 ) => {
+  const verifyCleanupTokenWithPreviousSecrets = async (
+    token: unknown,
+    vendorId: number,
+    productId: number,
+  ) => {
+    for (const secret of [cleanupSecret, ...previousCleanupSecrets]) {
+      try {
+        return await verifyCleanupToken(token, secret, vendorId, productId);
+      } catch {
+        continue;
+      }
+    }
+
+    return await verifyCleanupToken(token, cleanupSecret, vendorId, productId);
+  };
+
   const serializeProduct = (product: any) => ({
     ...product,
     description: product.description ?? null,
@@ -260,9 +277,8 @@ export const createVendorProductsHandler = (
               "The cleanup request contains unsupported fields.",
             );
 
-          const claim = await verifyCleanupToken(
+          const claim = await verifyCleanupTokenWithPreviousSecrets(
             input.cleanupToken,
-            cleanupSecret,
             vendor.id,
             0,
           );
@@ -310,9 +326,8 @@ export const createVendorProductsHandler = (
             "The cleanup request contains unsupported fields.",
           );
 
-        const claim = await verifyCleanupToken(
+        const claim = await verifyCleanupTokenWithPreviousSecrets(
           input.cleanupToken,
-          cleanupSecret,
           vendor.id,
           productId,
         );

@@ -747,6 +747,10 @@ export declare const supabase: import("@supabase/supabase-js").SupabaseClient<Da
                 vendor_profile_image_path: string;
             }[];
         };
+        get_my_profile: {
+            Args: never;
+            Returns: Database["public"]["Tables"]["users"]["Row"][];
+        };
         get_top_products_by_category: {
             Args: {
                 category_name: string;

@@ -50,6 +50,9 @@ const loadTypeScript = (filename) => {
 const { createVendorProductsHandler } = loadTypeScript(
   path.join(functionDirectory, "handler.ts"),
 );
+const { signCleanupToken } = loadTypeScript(
+  path.join(functionDirectory, "cleanupToken.ts"),
+);
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]).toString(
   "base64",
 );
@@ -65,7 +68,7 @@ const fields = {
   status: "active",
 };
 
-const createBackend = () => {
+const createBackend = (previousCleanupSecrets = []) => {
   const original = {
     id: 1,
     vendor_id: 10,
@@ -320,7 +323,11 @@ const createBackend = () => {
       },
     },
   };
-  const handler = createVendorProductsHandler(admin, "test-cleanup-secret");
+  const handler = createVendorProductsHandler(
+    admin,
+    "test-cleanup-secret",
+    previousCleanupSecrets,
+  );
   const request = async (
     method = "GET",
     body,
@@ -591,6 +598,26 @@ test("old-image cleanup failures return a signed retry scoped to the same authen
   assert.equal(retry.data.committed, true);
   assert.equal(backend.state.files.has(originalPath), false);
   assert.equal(backend.state.uploads.length, 1);
+});
+
+test("pending cleanup tokens signed with the previous secret remain valid", async () => {
+  const backend = createBackend(["previous-cleanup-secret"]);
+  const imagePath = "product-images/vendor-10/pending-cleanup.png";
+  const cleanupToken = await signCleanupToken(
+    { vendorId: 10, productId: 1, imagePath, committed: false },
+    "previous-cleanup-secret",
+  );
+
+  backend.state.files.add(imagePath);
+
+  const result = await backend.request("PATCH", {
+    productId: 1,
+    cleanupToken,
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.data.committed, false);
+  assert.equal(backend.state.files.has(imagePath), false);
 });
 
 test("staged-image cleanup can be retried after a failed edit without claiming the edit succeeded", async () => {

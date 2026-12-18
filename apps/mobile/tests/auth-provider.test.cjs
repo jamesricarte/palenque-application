@@ -84,6 +84,12 @@ async function createHarness(options = {}) {
         return { error: null };
       },
     },
+    rpc(functionName, args) {
+      const request = { functionName, args, response: deferred() };
+      requests.push(request);
+
+      return request.response.promise;
+    },
     from(table) {
       const request = { table, response: deferred() };
       const query = {
@@ -214,7 +220,12 @@ async function createHarness(options = {}) {
     },
     async resolveRequest(index, data, error = null) {
       await renderer.act(async () => {
-        requests[index].response.resolve({ data, error });
+        const resolvedData =
+          requests[index].functionName && data !== null && !Array.isArray(data)
+            ? [data]
+            : data;
+
+        requests[index].response.resolve({ data: resolvedData, error });
       });
     },
     async resolveSessionRefresh(index, session, error = null) {
@@ -254,6 +265,8 @@ test("initial loading waits for account details and normalizes its avatar URL", 
     assert.equal(harness.current.isLoading, true);
     assert.equal(harness.current.user, null);
     assert.equal(harness.requests.length, 1);
+    assert.equal(harness.requests[0].functionName, "get_my_profile");
+    assert.equal(harness.requests[0].args, undefined);
 
     await harness.resolveRequest(0, {
       ...makeProfile(),
@@ -266,6 +279,20 @@ test("initial loading waits for account details and normalizes its avatar URL", 
       harness.current.user.profile_image_url,
       "https://storage.test/profile-images/consumer-one/avatar.jpg",
     );
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("an initial profile RPC error resolves loading and records the profile error", async () => {
+  const harness = await createHarness();
+
+  try {
+    await harness.resolveRequest(0, null, { message: "Network unavailable" });
+
+    assert.equal(harness.current.user, null);
+    assert.equal(harness.current.isLoading, false);
+    assert.match(harness.current.profileError, /Couldn't load/);
   } finally {
     await harness.unmount();
   }
@@ -350,7 +377,8 @@ test("account switching clears old data and rejects a refresh from the previous 
 
     assert.equal(harness.current.user, null);
     assert.equal(harness.current.isLoading, true);
-    assert.equal(harness.requests[2].userId, "consumer-two");
+    assert.equal(harness.requests[2].functionName, "get_my_profile");
+    assert.equal(harness.requests[2].args, undefined);
 
     await harness.resolveRequest(2, makeProfile("consumer-two", "Jose"));
     await harness.resolveRequest(1, makeProfile());

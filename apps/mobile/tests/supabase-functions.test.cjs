@@ -116,10 +116,11 @@ test("missing project configuration fails with a readable error", () => {
   );
 });
 
-test("Edge Functions admin client uses credentials injected for its running project", () => {
+test("Edge Functions admin client uses the injected server secret key without sending it as a bearer token", async () => {
   const environment = {
     SUPABASE_URL: "http://kong:8000",
-    SUPABASE_SERVICE_ROLE_KEY: "runtime-service-key",
+    SUPABASE_SECRET_KEYS: JSON.stringify({ default: "runtime-secret-key" }),
+    SUPABASE_SERVICE_ROLE_KEY: "legacy-service-key",
     _SUPABASE_URL: "https://stale-project.supabase.co",
     _SUPABASE_SERVICE_ROLE_KEY: "stale-service-key",
   };
@@ -128,6 +129,9 @@ test("Edge Functions admin client uses credentials injected for its running proj
   loadTypeScript(
     path.join(projectRoot, "../../supabase/functions/_shared/supabaseAdmin.ts"),
     {
+      Headers,
+      Request,
+      fetch: (...arguments_) => globalThis.fetch(...arguments_),
       Deno: { env: { get: (name) => environment[name] } },
       require() {
         return {
@@ -141,8 +145,120 @@ test("Edge Functions admin client uses credentials injected for its running proj
     },
   );
 
-  assert.deepEqual(configuredArguments, [
+  assert.deepEqual(JSON.parse(JSON.stringify(configuredArguments)), [
     "http://kong:8000",
-    "runtime-service-key",
+    "runtime-secret-key",
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+      global: {},
+    },
   ]);
+
+  const originalFetch = globalThis.fetch;
+  const fetchRequests = [];
+  globalThis.fetch = async (input, init) => {
+    fetchRequests.push({ input, init });
+    return new Response(null, { status: 204 });
+  };
+
+  try {
+    await configuredArguments[2].global.fetch("https://project.supabase.co/rest/v1/probe", {
+      headers: {
+        apikey: "runtime-secret-key",
+        Authorization: "Bearer runtime-secret-key",
+      },
+    });
+    await configuredArguments[2].global.fetch("https://project.supabase.co/auth/v1/user", {
+      headers: {
+        apikey: "runtime-secret-key",
+        Authorization: "Bearer user-access-token",
+      },
+    });
+
+    assert.equal(new Headers(fetchRequests[0].init.headers).get("apikey"), "runtime-secret-key");
+    assert.equal(new Headers(fetchRequests[0].init.headers).has("Authorization"), false);
+    assert.equal(
+      new Headers(fetchRequests[1].init.headers).get("Authorization"),
+      "Bearer user-access-token",
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Edge Functions admin client refuses the legacy service role key", () => {
+  assert.throws(() => {
+    loadTypeScript(
+      path.join(projectRoot, "../../supabase/functions/_shared/supabaseAdmin.ts"),
+      {
+        Deno: {
+          env: {
+            get: (name) =>
+              ({
+                SUPABASE_URL: "http://kong:8000",
+                SUPABASE_SERVICE_ROLE_KEY: "legacy-service-key",
+              })[name],
+          },
+        },
+        require() {
+          return { createClient() {} };
+        },
+      },
+    );
+  }, /Supabase secret keys are missing/);
+});
+
+test("the Supabase REST client sends its secret key only in the apikey header", async () => {
+  const originalFetch = globalThis.fetch;
+  const runtimeSecretKey = "runtime-secret-key";
+  let requestHeaders;
+  globalThis.fetch = async (_input, init) => {
+    requestHeaders = new Headers(init.headers);
+
+    return new Response(JSON.stringify([{ id: 1 }]), {
+      status: 200,
+      headers: {
+        "content-range": "0-0/*",
+        "content-type": "application/json",
+      },
+    });
+  };
+
+  try {
+    const { supabaseAdmin } = loadTypeScript(
+      path.join(projectRoot, "../../supabase/functions/_shared/supabaseAdmin.ts"),
+      {
+        Headers,
+        Request,
+        fetch: (...arguments_) => globalThis.fetch(...arguments_),
+        Deno: {
+          env: {
+            get: (name) =>
+              ({
+                SUPABASE_URL: "https://project.supabase.co",
+                SUPABASE_SECRET_KEYS: JSON.stringify({
+                  default: runtimeSecretKey,
+                }),
+              })[name],
+          },
+        },
+        require(moduleName) {
+          assert.equal(moduleName, "npm:@supabase/supabase-js@2.120.1");
+
+          return require("@supabase/supabase-js");
+        },
+      },
+    );
+
+    const { error } = await supabaseAdmin.from("probe").select("id");
+
+    assert.equal(error, null);
+    assert.equal(requestHeaders.get("apikey"), runtimeSecretKey);
+    assert.equal(requestHeaders.has("Authorization"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
