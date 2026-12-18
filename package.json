@@ -1,11 +1,28 @@
 {
+  "name": "palenque",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "pnpm@11.25.0",
   "scripts": {
-    "supabase:start": "supabase start && npm run storage:restore",
-    "storage:restore": "node ./server/scripts/restore-local-storage.mjs",
-    "storage:migrate-categories": "node ./server/scripts/migrate-category-storage.mjs",
-    "storage:migrate-markets": "node ./server/scripts/migrate-market-storage.mjs"
+    "build": "turbo run build",
+    "dev:admin": "turbo run dev --filter=palenque-admin",
+    "dev:mobile": "turbo run start --filter=mobile",
+    "dev:mobile:android": "turbo run android --filter=mobile",
+    "dev:mobile:ios": "turbo run ios --filter=mobile",
+    "dev:rider": "turbo run start --filter=rider",
+    "dev:server": "turbo run dev --filter=server",
+    "lint": "turbo run lint",
+    "storage:migrate-categories": "node ./apps/server/scripts/migrate-category-storage.mjs",
+    "storage:migrate-markets": "node ./apps/server/scripts/migrate-market-storage.mjs",
+    "storage:restore": "node ./apps/server/scripts/restore-local-storage.mjs",
+    "supabase:start": "supabase start && pnpm storage:restore",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
-    "supabase": "^3.6.0"
+    "supabase": "^3.6.0",
+    "turbo": "^2.10.0"
   }
 }

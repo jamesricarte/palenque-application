@@ -15,11 +15,11 @@ The current Home reference is the designer's **Home Screen.svg**, updated Decemb
 | Cards and primary screen surfaces                          | `#FFFFFF` | `white`                    |
 | Errors and cart badge                                      | `#FB2C36` | `danger`                   |
 
-Native component props use `themeColors` from `mobile/src/constants/theme.ts`. NativeWind color presets in `mobile/tailwind.config.js` match these colors; use named presets rather than raw color literals in screens. Orange and green tint scales support subdued backgrounds and interaction states.
+Native component props use the shared `themeColors` from `packages/design-tokens/`. The mobile app re-exports these tokens from `apps/mobile/src/constants/theme.ts`; NativeWind presets in each app mirror the same palette. Use named presets rather than raw color literals in screens. Orange and green tint scales support subdued backgrounds and interaction states.
 
 ## Typography
 
-Bundle Poppins Regular, Medium, SemiBold, and Bold under `mobile/src/assets/fonts/`, with the included SIL Open Font License. The root layout loads these assets before showing screens. Use `font-sans` for regular body text and input text. Use `font-medium`, `font-semibold`, and `font-bold` for their corresponding Poppins faces; the Tailwind utility overrides select a real bundled face instead of synthesizing its weight.
+Bundle Poppins Regular, Medium, SemiBold, and Bold with the included SIL Open Font License in the mobile and rider apps. Their root layouts load these assets before showing screens. Use `font-sans` for regular body text and input text. Use `font-medium`, `font-semibold`, and `font-bold` for their corresponding Poppins faces; the Tailwind utility overrides select a real bundled face instead of synthesizing its weight.
 
 Use bold 20–26px page headings, semibold 18–20px section headings, 14–16px body text, 12–14px metadata, and 10px tab labels. Keep body text in ink and supporting text in muted gray. Prices are orange and semibold or bold. Use sentence case for labels and clear, compact copy.
 
@@ -52,6 +52,12 @@ The OAuth callback reuses the login market photo and rounded white sheet. A pale
 Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, 24px Lucide outline icons with a 1.5px stroke, and 10px Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, Explore, Orders, Notifications, and Profile, in that order; Orders uses Lucide ClipboardList. Vendor tabs are Home, My Products, and My Store.
 
 Tab bars reserve at least 78px with a minimum of 14px bottom padding, expanded for the device's bottom safe-area inset. Keep content clear of the tab bar and gesture indicator. Detail screens remain outside the tab layouts. Use custom headers and SafeAreaView for screen content, including authentication screens.
+
+## Rider mobile application
+
+The separate Palenque Rider app uses the same Poppins faces, orange/green palette, white cards, pale gray workspace, 16px gutters, and modest 8–12px corners. The initial route opens directly to the rider dashboard with a sample signed-in rider profile. This preview uses local sample content only and does not connect to authentication or the backend.
+
+The dashboard leads with the rider's availability switch, today's earnings/trips/rating, and one active delivery card with pickup and drop-off details. Keep status and route information easy to scan, with orange for active actions and green for ready/positive states. The MVP bottom tabs are Home, Deliveries, Earnings, and Profile, in that order. Use 24px Lucide outline icons with a 1.5px stroke, 10px Poppins Medium labels, square corners, and the same safe-area sizing as the existing mobile tabs.
 
 ## Vendor application admin
 

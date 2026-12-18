@@ -1,6 +1,6 @@
 # Palenque
 
-A brief description of what this project does and who it's for.
+Palenque is a local-market ordering platform with consumer/vendor mobile, rider mobile, admin web, and server applications maintained in one pnpm workspace.
 
 ## Table of Contents
 
@@ -13,11 +13,19 @@ A brief description of what this project does and who it's for.
 
 ## Installation
 
-Instructions on how to install and set up the project (To be added soon).
+Install the workspace dependencies from the repository root with Node.js 22.13 or newer and pnpm 11.25:
+
+```sh
+pnpm install
+```
+
+Applications live under `apps/`, shared packages live under `packages/`, and Supabase migrations, functions, and storage assets remain in `supabase/`. Start an individual application with `pnpm dev:mobile`, `pnpm dev:rider`, `pnpm dev:admin`, or `pnpm dev:server`. Use `pnpm build`, `pnpm typecheck`, `pnpm lint`, and `pnpm test` to run workspace tasks through Turborepo.
+
+The rider application in `apps/rider/` is currently a local UI preview. It opens directly to the rider dashboard and uses sample rider, delivery, and earnings data without authentication or backend connections.
 
 ## Vendor application admin
 
-The React portal lives in `admin/` and uses the same Supabase project as the mobile app. Apply the local migrations, then start the Edge Function and the React development server in separate terminals.
+The React portal lives in `apps/admin/` and uses the same Supabase project as the mobile app. Apply the local migrations, then start the Edge Function and the React development server in separate terminals.
 
 ```sh
 supabase migration up --local
@@ -25,12 +33,11 @@ supabase functions serve admin-vendor-applications
 ```
 
 ```sh
-cp admin/.env.example admin/.env.local
-npm --prefix admin ci
-npm --prefix admin run dev
+cp apps/admin/.env.example apps/admin/.env.local
+pnpm dev:admin
 ```
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `admin/.env.local` using the local API URL and publishable key from `supabase status`. Open [the local admin portal](http://127.0.0.1:5173) and sign in with the SMS code for a provisioned phone account.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/admin/.env.local` using the local API URL and publishable key from `supabase status`. Open [the local admin portal](http://127.0.0.1:5173) and sign in with the SMS code for a provisioned phone account.
 
 An operator with database administration access can assign the existing `admin` role to a registered user's UUID in `public.user_roles`. For SQL Editor provisioning, substitute the verified ID from `public.users` in this statement. Application clients cannot change role assignments or role definitions.
 
@@ -46,7 +53,7 @@ where role.name = 'admin'
   );
 ```
 
-For a hosted rollout, apply the migration to the linked Supabase project, deploy `admin-vendor-applications`, and enable SMS delivery for the provisioned admin phone. Build the portal with `npm --prefix admin run build` using the hosted API URL and publishable key. Serve `admin/dist/` with an SPA fallback to `index.html` so application detail links open directly. Keep the service-role key in the Edge Function environment.
+For a hosted rollout, apply the migration to the linked Supabase project, deploy `admin-vendor-applications`, and enable SMS delivery for the provisioned admin phone. Build the portal with `pnpm --filter palenque-admin build` using the hosted API URL and publishable key. Serve `apps/admin/dist/` with an SPA fallback to `index.html` so application detail links open directly. Keep the service-role key in the Edge Function environment.
 
 The admin portal subscribes to Supabase Realtime Postgres Changes for vendor applications. Apply `20261206030000_admin_vendor_applications_realtime.sql` to enable the publication and administrator read policy. New submissions notify signed-in admins, and application changes refresh the current list and details. The Refresh button remains available when live updates are interrupted.
 
@@ -56,15 +63,15 @@ Use the local Supabase instance for mobile registration and login. Restart an ex
 
 ```sh
 supabase stop
-npm run supabase:start
+pnpm supabase:start
 supabase migration up --local
 ```
 
-`npm run supabase:start` starts the local stack and restores the repository-backed Storage assets after it is ready.
+`pnpm supabase:start` starts the local stack and restores the repository-backed Storage assets after it is ready.
 
 With the `+63` country code selected, enter `9171234567` and verify with `123456`. The other local test numbers and codes are in `[auth.sms.test_otp]` in `supabase/config.toml`. Supabase Auth handles the OTP verification and skips SMS delivery for those numbers. Add or change entries there and restart local Supabase to use them.
 
-The country-code picker reads `public.country_calling_codes` and uses public objects from the `country-flags` bucket. The initial choice is Philippines (`PH`, `+63`). Run `npm run storage:restore` if the repository-backed flag needs to be restored locally.
+The country-code picker reads `public.country_calling_codes` and uses public objects from the `country-flags` bucket. The initial choice is Philippines (`PH`, `+63`). Run `pnpm storage:restore` if the repository-backed flag needs to be restored locally.
 
 For a hosted release, configure a real SMS provider with phone signup and confirmation, apply the auth migrations, and upload the Philippine flag from `supabase/storage-assets/country-flags`. Keep the test OTP map and placeholder credentials in local development. Remove the legacy `generate-otp` and `verify-otp` functions from the hosted project when retiring the old app flow.
 
@@ -74,13 +81,13 @@ Copy the environment templates and fill the root `.env` with the Google web clie
 
 ```sh
 cp .env.example .env
-cp mobile/.env.example mobile/.env.local
+cp apps/mobile/.env.example apps/mobile/.env.local
 supabase stop
-npm run supabase:start
+pnpm supabase:start
 supabase migration up --local
 ```
 
-From `mobile/`, run `npm start`, `npm run android`, `npm run ios`, or `npm run web`. In development, each command updates the host in `EXPO_PUBLIC_SUPABASE_URL` in `.env.local` to this machine's current network IPv4 address while preserving its port. `npm start` clears the Expo cache; the Android and iOS commands target a selected device. The native commands build the app to register `palenque://auth/callback`. The app declares only the `palenque` custom scheme. Rebuild installed native apps after changing this setting; restarting Metro does not update their registered schemes. Start a fresh provider sign-in after a failed or expired attempt instead of reusing a browser callback link. The callback is already allowed by local Supabase. The provider callback uses the HTTPS tunnel.
+The consumer/vendor application is `apps/mobile/`; `pnpm dev:mobile` starts Expo with a cleared cache. Run `pnpm --filter mobile android`, `pnpm --filter mobile ios`, or `pnpm --filter mobile web` to target a device or browser. In development, the mobile commands update the host in `EXPO_PUBLIC_SUPABASE_URL` in `apps/mobile/.env.local` to this machine's current network IPv4 address while preserving its port. The native commands build the app to register `palenque://auth/callback`. The app declares only the `palenque` custom scheme. Rebuild installed native apps after changing this setting; restarting Metro does not update their registered schemes. Start a fresh provider sign-in after a failed or expired attempt instead of reusing a browser callback link. The callback is already allowed by local Supabase. The provider callback uses the HTTPS tunnel.
 
 Social registration pre-fills the provider email and collects first and last names manually. It verifies a mobile number before saving the profile. Returning social users with a verified mobile number sign in after Google or Facebook authorization. An existing mobile-only account with a phone number already in use continues to sign in by phone.
 
@@ -92,10 +99,10 @@ Use the project-local Supabase CLI 3.6.0, which supports the existing configurat
 
 ```sh
 supabase migration up --local
-npm run storage:migrate-categories -- --dry-run
-npm run storage:migrate-categories
-npm run storage:migrate-markets -- --dry-run
-npm run storage:migrate-markets
+pnpm storage:migrate-categories --dry-run
+pnpm storage:migrate-categories
+pnpm storage:migrate-markets --dry-run
+pnpm storage:migrate-markets
 ```
 
 Migration `20261204010000_category_unit_integer_keys.sql` preserves category and unit names and existing product relationships while replacing name-based keys with integer IDs. Migration `20261204020000_lookup_id_column_order.sql` places `id` first in both lookup tables while retaining their data, sequences, constraints, grants, and policies. The storage commands move each category image to `categories/category-images/<id>/<id>.<extension>` and each market image to `markets/market-images/<id>/<id>.<extension>`. They preserve the original bytes, verify SHA-256 hashes before updating database paths, and remove the original objects through the Storage API. Each command saves its own retry journal under ignored `supabase/.temp/` and can be rerun after interruption. They accept only a loopback Supabase URL and use the local runtime service-role key; `LOCAL_SUPABASE_URL` and `LOCAL_SUPABASE_SERVICE_ROLE_KEY` can override local connection settings.
@@ -106,11 +113,11 @@ For a fresh local reset, seeds already reference the new paths. Restore the repo
 
 ```sh
 supabase db reset --local
-npm run storage:restore
+pnpm storage:restore
 ```
 
 A reset replaces local database data; use the migration commands above to keep an existing project's rows.
 
-The seed includes the local accounts, role assignments, approved vendor applications, vendors, and products. The image backups in `supabase/storage-assets/` include product photos at their original Storage paths. After a reset, run `npm run storage:restore` to upload the backed-up files and verify their contents. Use `npm run storage:restore -- --dry-run` to inspect the restore list first.
+The seed includes the local accounts, role assignments, approved vendor applications, vendors, and products. The image backups in `supabase/storage-assets/` include product photos at their original Storage paths. After a reset, run `pnpm storage:restore` to upload the backed-up files and verify their contents. Use `pnpm storage:restore --dry-run` to inspect the restore list first.
 
 Hosted deployment also requires the SQL migration and updated `vendor-products` and `popular-vendors` Edge Functions. Migrate hosted images using separate tooling that performs the same upload, hash verification, database-path update, and original-file cleanup steps. The included storage migration scripts intentionally reject hosted URLs.
