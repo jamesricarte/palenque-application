@@ -64,17 +64,17 @@ const HomeScreen = () => {
         </Pressable>
 
         <Pressable
-          onPress={home.handleOpenCart}
+          onPress={home.handleOpenBasket}
           accessibilityRole="button"
-          accessibilityLabel={`Shopping bag, ${home.cartCount} items`}
+          accessibilityLabel={`Shopping bag, ${home.basketCount} items`}
           className="relative items-center justify-center flex-shrink-0 w-11 h-11"
           hitSlop={8}
         >
           <Ionicons name="bag-outline" size={28} color={themeColors.text} />
-          {home.cartCount > 0 && (
+          {home.basketCount > 0 && (
             <View className="absolute right-0 items-center justify-center h-4 px-1 rounded-full min-w-4 top-1 bg-danger">
               <Text className="text-[10px] font-medium text-white">
-                {home.cartCount > 99 ? "99+" : home.cartCount}
+                {home.basketCount > 99 ? "99+" : home.basketCount}
               </Text>
             </View>
           )}

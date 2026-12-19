@@ -201,3 +201,13 @@
 - Removed `apps/server/.env` from the current branch and added it to `apps/server/.gitignore`. The server client accepts `SUPABASE_PUBLISHABLE_KEY` with the legacy anon-key environment variable as a fallback. Generated server/database types include `get_my_profile()`.
 - Security regression coverage was added or updated in the mobile and Supabase test suites. It was not run as part of the documentation update. The new migration must be applied to each target Supabase database before relying on these database protections; Edge Function changes must also be deployed.
 - The deleted server environment file's credential is still present in earlier Git history because this work does not rewrite history. Treat the exposed service-role credential as compromised and rotate/revoke it. History cleanup and coordinated ref updates remain separate follow-up work.
+
+## Transaction cycle
+
+- Updated recommended product quick add to the outlined bag icon and renamed the mobile cart experience to Basket. Each vendor has its own basket card and checkout action; vendor links open the vendor profile. Removed the intermediate review order route.
+- Added ordered product galleries with up to five photos, cover selection and removal in vendor forms, and a swipeable consumer product gallery. Existing product images remain the cover during migration.
+- Added pickup dates and time windows to checkout and stored them with orders. Delivery still requires a selected address. Pickup location currently opens a coming soon alert.
+- Updated order confirmation with a receipt and links to view the order or continue shopping. Applied the product gallery and pickup migrations locally and refreshed database types.
+- Verified mobile tests, TypeScript, the server build, the Android development build, and the local transactional ordering test.
+- Aligned Basket's Add more items chevron and both Checkout states with the supplied references. Checkout shows the vendor photo, compact item and payment cards, pickup controls, delivery address selection, and a divided order breakdown.
+- Checkout shows a loading indicator until its first delivery address request finishes. Empty address actions appear only after a successful empty result, and failed requests offer a retry.

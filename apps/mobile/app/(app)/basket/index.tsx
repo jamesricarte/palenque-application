@@ -4,42 +4,45 @@ import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { themeColors } from "@/src/constants/theme";
-import CartLoadingSkeleton from "@/src/features/app/cart/components/CartLoadingSkeleton";
-import { CartVendorCard } from "@/src/features/app/cart/components/CartVendorCard";
-import { RemoveCartItemModal } from "@/src/features/app/cart/components/RemoveCartItemModal";
-import { useCart } from "@/src/features/app/cart/useCart";
+import BasketLoadingSkeleton from "@/src/features/app/basket/components/BasketLoadingSkeleton";
+import { BasketVendorCard } from "@/src/features/app/basket/components/BasketVendorCard";
+import { RemoveBasketItemModal } from "@/src/features/app/basket/components/RemoveBasketItemModal";
+import { useBasket } from "@/src/features/app/basket/useBasket";
 import { OrderingHeader } from "@/src/features/app/ordering/components/OrderingHeader";
 
-const CartScreen = () => {
-  const cart = useCart();
+const BasketScreen = () => {
+  const basket = useBasket();
 
   return (
     <SafeAreaView className="flex-1 bg-white">
       <StatusBar style="dark" />
       <OrderingHeader
         compact
-        title={cart.cartCount > 0 ? `My Cart (${cart.cartCount})` : "My Cart"}
-        onBack={cart.handleBack}
+        title={
+          basket.basketCount > 0
+            ? `My Basket (${basket.basketCount})`
+            : "My Basket"
+        }
+        onBack={basket.handleBack}
       />
-      {cart.loading ? (
-        <CartLoadingSkeleton />
+      {basket.loading ? (
+        <BasketLoadingSkeleton />
       ) : (
         <>
           <FlatList
             className="flex-1"
             contentContainerClassName={
-              cart.cartGroups.length === 0 ? "grow" : "px-4 pb-6 pt-5"
+              basket.basketGroups.length === 0 ? "grow" : "px-4 pb-6 pt-4"
             }
-            data={cart.cartGroups}
+            data={basket.basketGroups}
             initialNumToRender={4}
-            keyboardShouldPersistTaps="handled"
             keyExtractor={(group) => String(group.vendorId)}
             alwaysBounceVertical
             refreshControl={
               <RefreshControl
-                enabled={cart.canRefresh}
-                refreshing={cart.refreshing}
-                onRefresh={cart.handleRefresh}
+                enabled={basket.canRefresh}
+                refreshing={basket.refreshing}
+                onRefresh={basket.handleRefresh}
                 tintColor={themeColors.primary}
                 colors={[themeColors.primary]}
               />
@@ -48,21 +51,21 @@ const CartScreen = () => {
               <View className="flex-1 items-center justify-center gap-3 px-8">
                 <View className="h-16 w-16 items-center justify-center rounded-full bg-surface">
                   <Ionicons
-                    name="bag-outline"
-                    size={28}
+                    name="basket-outline"
+                    size={32}
                     color={themeColors.muted}
                   />
                 </View>
                 <Text className="text-center text-lg font-bold text-ink">
-                  {cart.loadError
-                    ? "Couldn’t load your cart"
-                    : cart.isLoggedIn
-                      ? "Your cart is empty"
-                      : "Sign in to see your cart"}
+                  {basket.loadError
+                    ? "Couldn’t load your basket"
+                    : basket.isLoggedIn
+                      ? "Your basket is empty"
+                      : "Sign in to see your basket"}
                 </Text>
-                {!cart.loadError ? (
+                {!basket.loadError ? (
                   <Text className="text-center font-sans text-base leading-6 text-muted">
-                    {cart.isLoggedIn
+                    {basket.isLoggedIn
                       ? "Find something fresh from your local market."
                       : "Sign in to shop from your local vendors."}
                   </Text>
@@ -71,15 +74,15 @@ const CartScreen = () => {
                   accessibilityRole="button"
                   className="mt-2 min-h-14 justify-center rounded-lg bg-primary-500 px-5 py-4"
                   onPress={
-                    cart.loadError
-                      ? cart.handleRefresh
-                      : cart.handleBrowseProducts
+                    basket.loadError
+                      ? basket.handleRefresh
+                      : basket.handleBrowseProducts
                   }
                 >
                   <Text className="text-lg font-semibold text-white">
-                    {cart.loadError
+                    {basket.loadError
                       ? "Try again"
-                      : cart.isLoggedIn
+                      : basket.isLoggedIn
                         ? "Browse products"
                         : "Sign in"}
                   </Text>
@@ -87,46 +90,45 @@ const CartScreen = () => {
               </View>
             }
             ListHeaderComponent={
-              cart.numSelectableVendors > 1 ? (
-                <Text className="mb-3 font-sans text-sm leading-6 text-muted">
-                  Choose a vendor to review your order.
+              basket.basketGroups.length > 0 ? (
+                <Text className="mb-4 font-sans text-sm leading-5 text-muted">
+                  Each vendor is a separate basket and order. Check out one at a
+                  time.
                 </Text>
               ) : undefined
             }
             renderItem={({ item: group }) => (
-              <CartVendorCard
+              <BasketVendorCard
                 group={group}
-                selected={cart.selectedGroup?.vendorId === group.vendorId}
-                isUpdating={cart.pendingItemId !== null}
-                onSelect={cart.handleOpenVendorCart}
-                onOpen={cart.handleOpenVendorCart}
-                onViewVendor={cart.handleViewVendor}
-                onViewItem={cart.handleViewItem}
-                onChangeQuantity={cart.changeQuantity}
-                onRemove={cart.requestRemoval}
+                canCheckout={basket.canCheckout}
+                isUpdating={basket.pendingItemId !== null}
+                onCheckout={basket.handleCheckout}
+                onViewVendor={basket.handleViewVendor}
+                onViewItem={basket.handleViewItem}
+                onChangeQuantity={basket.changeQuantity}
+                onRemove={basket.requestRemoval}
               />
             )}
             showsVerticalScrollIndicator={false}
           />
-          {cart.cartGroups.length > 0 &&
-          (cart.mutationError || cart.loadError) ? (
+          {basket.basketGroups.length > 0 &&
+          (basket.mutationError || basket.loadError) ? (
             <View className="gap-2 border-t border-border bg-white px-4 py-5">
-              {cart.mutationError ? (
+              {basket.mutationError ? (
                 <Text
                   accessibilityRole="alert"
                   className="font-sans text-sm text-danger"
                 >
-                  {cart.mutationError}
+                  {basket.mutationError}
                 </Text>
               ) : null}
-              {cart.loadError ? (
+              {basket.loadError ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={cart.handleRefresh}
-                  className="py-1"
+                  onPress={basket.handleRefresh}
                 >
                   <Text className="text-sm font-semibold text-danger">
-                    Cart update unavailable. Try again
+                    Basket update unavailable. Try again
                   </Text>
                 </Pressable>
               ) : null}
@@ -136,13 +138,13 @@ const CartScreen = () => {
       )}
 
       {/* Modals */}
-      <RemoveCartItemModal
-        name={cart.removalTarget?.name ?? null}
-        onCancel={cart.cancelRemoval}
-        onConfirm={cart.confirmRemoval}
+      <RemoveBasketItemModal
+        name={basket.removalTarget?.name ?? null}
+        onCancel={basket.cancelRemoval}
+        onConfirm={basket.confirmRemoval}
       />
     </SafeAreaView>
   );
 };
 
-export default CartScreen;
+export default BasketScreen;

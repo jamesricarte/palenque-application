@@ -7,7 +7,10 @@ type OrderingClient = {
       error: unknown;
     }>;
   };
-  rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{
+  rpc: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{
     data: unknown;
     error: { code?: string; message: string } | null;
   }>;
@@ -30,7 +33,9 @@ const isInteger = (
   min: number,
   max = Number.MAX_SAFE_INTEGER,
 ) =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= min &&
+  typeof value === "number" &&
+  Number.isSafeInteger(value) &&
+  value >= min &&
   value <= max;
 
 const isQuantity = (value: unknown, min: number) =>
@@ -44,18 +49,23 @@ const isUuid = (value: unknown) =>
   /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
 
 const getOperation = (payload: Record<string, unknown>, userId: string) => {
-  const { action, cartItemId, productId, quantity, portionGrams } = payload;
+  const { action, productId, quantity, portionGrams } = payload;
+  const basketItemId = payload.basketItemId ?? payload.cartItemId;
   const {
     vendorId,
     fulfillment,
     directItem,
     addressId,
+    pickupDate,
+    pickupWindow,
     checkoutKey,
     quoteKey,
   } = payload;
 
   if (
-    action === "add" && isInteger(productId, 1) && isQuantity(quantity, 1) &&
+    action === "add" &&
+    isInteger(productId, 1) &&
+    isQuantity(quantity, 1) &&
     isQuantity(portionGrams, 0)
   ) {
     return {
@@ -70,13 +80,15 @@ const getOperation = (payload: Record<string, unknown>, userId: string) => {
   }
 
   if (
-    action === "update" && isInteger(cartItemId, 1) && isQuantity(quantity, 0)
+    action === "update" &&
+    isInteger(basketItemId, 1) &&
+    isQuantity(quantity, 0)
   ) {
     return {
       name: "change_consumer_cart",
       args: {
         shopper_id: userId,
-        requested_cart_item_id: cartItemId,
+        requested_cart_item_id: basketItemId,
         requested_quantity: quantity,
       },
     };
@@ -87,10 +99,12 @@ const getOperation = (payload: Record<string, unknown>, userId: string) => {
     !isInteger(vendorId, 1) ||
     (fulfillment !== "pickup" && fulfillment !== "delivery") ||
     (directItem !== undefined &&
-      (!isObject(directItem) || !isInteger(directItem.productId, 1) ||
+      (!isObject(directItem) ||
+        !isInteger(directItem.productId, 1) ||
         !isQuantity(directItem.quantity, 1) ||
         !isQuantity(directItem.portionGrams, 0)))
-  ) return null;
+  )
+    return null;
 
   const args = {
     shopper_id: userId,
@@ -107,9 +121,19 @@ const getOperation = (payload: Record<string, unknown>, userId: string) => {
 
   if (
     !isUuid(checkoutKey) ||
-    typeof quoteKey !== "string" || !/^[\da-f]{64}$/.test(quoteKey) ||
-    (addressId !== null && !isInteger(addressId, 1))
-  ) return null;
+    typeof quoteKey !== "string" ||
+    !/^[\da-f]{64}$/.test(quoteKey) ||
+    (addressId !== null && !isInteger(addressId, 1)) ||
+    (fulfillment === "pickup" &&
+      (typeof pickupDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(pickupDate))) ||
+    (fulfillment === "pickup" &&
+      !["06:00-09:00", "09:00-12:00", "13:00-15:00"].includes(
+        String(pickupWindow),
+      )) ||
+    (fulfillment === "delivery" && (pickupDate != null || pickupWindow != null))
+  )
+    return null;
 
   return {
     name: "place_consumer_order",
@@ -118,6 +142,11 @@ const getOperation = (payload: Record<string, unknown>, userId: string) => {
       requested_address_id: addressId,
       requested_checkout_key: checkoutKey,
       expected_quote_key: quoteKey,
+      direct_product_id: isObject(directItem) ? directItem.productId : null,
+      direct_quantity: isObject(directItem) ? directItem.quantity : null,
+      direct_grams: isObject(directItem) ? directItem.portionGrams : 0,
+      requested_pickup_date: pickupDate ?? null,
+      requested_pickup_window: pickupWindow ?? null,
     },
   };
 };
@@ -130,7 +159,8 @@ export const createConsumerOrderingHandler =
     }
 
     try {
-      const token = request.headers.get("authorization")
+      const token = request.headers
+        .get("authorization")
         ?.match(/^Bearer\s+(\S+)$/i)?.[1];
 
       if (!token || !hasAuthenticatedRole(token)) {
@@ -158,17 +188,30 @@ export const createConsumerOrderingHandler =
       const result = await admin.rpc(operation.name, operation.args);
 
       if (result.error?.code === "P0001") {
-        return respond({ error: result.error.message }, 409);
+        return respond(
+          { error: result.error.message.replace(/\bcart\b/gi, "basket") },
+          409,
+        );
       }
 
       if (result.error) throw result.error;
+
+      if (
+        (payload?.action === "add" || payload?.action === "update") &&
+        isObject(result.data)
+      ) {
+        return respond({ basketItemId: result.data.cartItemId });
+      }
 
       return respond(result.data);
     } catch (error) {
       console.error("Consumer ordering request failed", error);
 
-      return respond({
-        error: "Your request could not be completed. Try again.",
-      }, 503);
+      return respond(
+        {
+          error: "Your request could not be completed. Try again.",
+        },
+        503,
+      );
     }
   };

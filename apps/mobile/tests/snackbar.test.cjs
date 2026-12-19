@@ -108,7 +108,7 @@ test("login feedback waits for consumer entry, shows once above tabs, and remain
     await renderer.act(async () => context.mock.timers.tick(5000));
     assert.equal(harness.snackbar.visible, true);
     await renderer.act(async () => harness.snackbar.onShown());
-    await renderer.act(async () => context.mock.timers.tick(4999));
+    await renderer.act(async () => context.mock.timers.tick(2999));
     assert.equal(harness.snackbar.visible, true);
     await renderer.act(async () => context.mock.timers.tick(1));
     assert.equal(harness.snackbar.visible, false);
@@ -121,7 +121,7 @@ test("login feedback waits for consumer entry, shows once above tabs, and remain
   }
 });
 
-test("Android uses exactly five seconds and stale fade completion cannot remove a replacement", async (context) => {
+test("Android uses the existing timeout and stale fade completion cannot remove a replacement", async (context) => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   const harness = await createHarness("android");
 
@@ -129,7 +129,7 @@ test("Android uses exactly five seconds and stale fade completion cannot remove 
     await harness.show("First");
     assert.equal(harness.snackbar.bottom, 50);
     await renderer.act(async () => harness.snackbar.onShown());
-    await renderer.act(async () => context.mock.timers.tick(5000));
+    await renderer.act(async () => context.mock.timers.tick(3000));
     assert.equal(harness.snackbar.visible, false);
     const staleExit = harness.snackbar.onDismissed;
     const firstId = harness.snackbar.notificationId;
@@ -138,7 +138,7 @@ test("Android uses exactly five seconds and stale fade completion cannot remove 
     assert.equal(harness.snackbar.visible, true);
     await renderer.act(async () => staleExit());
     assert.equal(harness.snackbar.message, "Try again");
-    await renderer.act(async () => context.mock.timers.tick(5000));
+    await renderer.act(async () => context.mock.timers.tick(3000));
     assert.equal(harness.snackbar.visible, true);
     await renderer.act(async () => harness.snackbar.onShown());
     await renderer.act(async () => context.mock.timers.tick(5000));

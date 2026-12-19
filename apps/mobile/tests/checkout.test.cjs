@@ -27,6 +27,7 @@ const createCheckout = async (
     selectedDeliveryAddress = null,
     submit = async () => ({ orderId: 28 }),
     loadQuote,
+    loadAddresses,
   } = {},
 ) => {
   const routes = [];
@@ -50,7 +51,10 @@ const createCheckout = async (
       return query;
     },
     order: () => query,
-    limit: async () => ({ data: currentAddresses, error: null }),
+    limit: async () =>
+      loadAddresses
+        ? loadAddresses()
+        : { data: currentAddresses, error: null },
   };
   const mocks = {
     react: React,
@@ -91,6 +95,7 @@ const createCheckout = async (
     },
     "@/src/config/supabaseClient": { supabase: { from: () => query } },
     "@/src/features/app/checkout/address": { checkoutAddressColumns: "id" },
+    "@/src/features/app/checkout/pickupWindows": { pickupWindows: [{ value: "06:00-09:00" }, { value: "09:00-12:00" }, { value: "13:00-15:00" }] },
     "@/src/features/app/ordering/api": {
       getOrderQuote: async (request) => {
         requests.push(request);
@@ -159,8 +164,22 @@ test("pickup proceeds without loading or sending a delivery address", async (con
   assert.equal(app.submitted.length, 1);
   assert.equal(app.submitted[0][1], null);
   assert.equal(app.submitted[0][3], app.quote);
+  assert.match(app.submitted[0][4], /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(app.submitted[0][5], "06:00-09:00");
   assert.equal(app.routes[0].pathname, "/(app)/orders/order-confirmation");
   assert.equal(app.routes[0].params.orderId, "28");
+});
+
+test("pickup submits the selected date and time window", async (context) => {
+  const app = await createCheckout({ vendorId: "2", fulfillment: "pickup" });
+  context.after(app.close);
+  await renderer.act(async () => {
+    app.current.setPickupDate(new Date(2030, 4, 12));
+    app.current.setPickupWindow("09:00-12:00");
+  });
+  await renderer.act(async () => app.current.handlePlaceOrder());
+  assert.equal(app.submitted[0][4], "2030-05-12");
+  assert.equal(app.submitted[0][5], "09:00-12:00");
 });
 
 test("delivery requires an owned saved or newly added address", async (context) => {
@@ -185,6 +204,77 @@ test("delivery requires an owned saved or newly added address", async (context) 
 
   await renderer.act(async () => app.current.handlePlaceOrder());
   assert.equal(app.submitted[0][1], address.id);
+});
+
+test("switching to delivery waits for checkout addresses even when a shared address exists", async (context) => {
+  const address = { id: 6, street_address: "8 Market Road", is_default: true };
+  let finishAddresses;
+  const pendingAddresses = new Promise((resolve) => {
+    finishAddresses = resolve;
+  });
+  const app = await createCheckout(
+    { vendorId: "2", fulfillment: "pickup" },
+    {
+      selectedDeliveryAddress: address,
+      loadAddresses: () => pendingAddresses,
+    },
+  );
+  context.after(app.close);
+
+  await renderer.act(async () => app.current.changeDirectFulfillment("delivery"));
+
+  assert.equal(app.current.addressInitialLoading, true);
+  assert.equal(app.current.addresses.length, 0);
+  assert.equal(app.current.selectedAddress, undefined);
+  assert.equal(app.current.canPlaceOrder, false);
+
+  await renderer.act(async () => finishAddresses({ data: [address], error: null }));
+
+  assert.equal(app.current.addressInitialLoading, false);
+  assert.equal(app.current.selectedAddress, address);
+  assert.equal(app.current.canPlaceOrder, true);
+});
+
+test("an empty delivery result is shown only after the first address fetch completes", async (context) => {
+  let finishAddresses;
+  const pendingAddresses = new Promise((resolve) => {
+    finishAddresses = resolve;
+  });
+  const app = await createCheckout(
+    { vendorId: "2", fulfillment: "delivery" },
+    { loadAddresses: () => pendingAddresses },
+  );
+  context.after(app.close);
+
+  assert.equal(app.current.addressInitialLoading, true);
+  await renderer.act(async () => finishAddresses({ data: [], error: null }));
+  assert.equal(app.current.addressInitialLoading, false);
+  assert.equal(app.current.addresses.length, 0);
+  assert.equal(app.current.addressError, "");
+  assert.equal(app.current.canPlaceOrder, false);
+});
+
+test("failed address loading shows an error instead of an empty result", async (context) => {
+  let fail = true;
+  const app = await createCheckout(
+    { vendorId: "2", fulfillment: "delivery" },
+    {
+      loadAddresses: async () => {
+        if (fail) throw new Error("Connection failed");
+        return { data: [{ id: 6, is_default: true }], error: null };
+      },
+    },
+  );
+  context.after(app.close);
+
+  assert.equal(app.current.addressInitialLoading, false);
+  assert.equal(app.current.addressError, "Saved addresses could not be loaded.");
+
+  fail = false;
+  await renderer.act(async () => app.current.retryAddresses());
+  assert.equal(app.current.addressError, "");
+  assert.equal(app.current.addressInitialLoading, false);
+  assert.equal(app.current.selectedAddress.id, 6);
 });
 
 test("direct checkout preserves portion and reuses its key after a failed request", async (context) => {
@@ -229,7 +319,7 @@ test("direct checkout preserves portion and reuses its key after a failed reques
   assert.equal(app.routes[0].params.orderId, "29");
 });
 
-test("invalid direct checkout cannot fall back to the vendor cart", async (context) => {
+test("invalid direct checkout cannot fall back to the vendor basket", async (context) => {
   const app = await createCheckout({
     vendorId: "2",
     fulfillment: "pickup",

@@ -1,24 +1,22 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { groupCartItems } from "@/src/features/app/cart/groupCartItems";
-import { readCart } from "@/src/features/app/cart/readCart";
-import type { CartItem, CartItemRow } from "@/src/features/app/cart/types";
-import { updateCartItem } from "@/src/features/app/ordering/api";
-import {
-  getDeliveryFee,
-  roundMoney,
-  type Fulfillment,
-} from "@/src/features/app/ordering/pricing";
+import { groupBasketItems } from "@/src/features/app/basket/groupBasketItems";
+import { readBasket } from "@/src/features/app/basket/readBasket";
+import type {
+  BasketItem,
+  BasketItemRow,
+} from "@/src/features/app/basket/types";
+import { updateBasketItem } from "@/src/features/app/ordering/api";
 import { useAuth } from "@/src/hooks/useAuth";
 import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 
-type CartSnapshot = {
+type BasketSnapshot = {
   userId: string | null;
-  rows: CartItemRow[];
+  rows: BasketItemRow[];
 };
 
-export const useCart = (scopedVendorId?: number) => {
+export const useBasket = () => {
   const auth = useAuth();
   const userId = auth.session?.user.id ?? null;
   const requestVersion = useRef(0);
@@ -28,15 +26,13 @@ export const useCart = (scopedVendorId?: number) => {
 
   currentUserId.current = userId;
 
-  const [snapshot, setSnapshot] = useState<CartSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<BasketSnapshot | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [selectedVendorId, setSelectedVendorId] = useState<number | null>(null);
-  const [fulfillment, setFulfillment] = useState<Fulfillment>("pickup");
   const [pendingItemId, setPendingItemId] = useState<number | null>(null);
-  const [removalTarget, setRemovalTarget] = useState<CartItem | null>(null);
+  const [removalTarget, setRemovalTarget] = useState<BasketItem | null>(null);
   const [mutationError, setMutationError] = useState("");
 
-  const fetchCart = useCallback(async () => {
+  const fetchBasket = useCallback(async () => {
     const requestId = ++requestVersion.current;
     const isCurrent = () =>
       requestId === requestVersion.current && currentUserId.current === userId;
@@ -44,7 +40,7 @@ export const useCart = (scopedVendorId?: number) => {
     setLoadError(false);
 
     try {
-      const rows = userId ? await readCart(userId, isCurrent) : [];
+      const rows = userId ? await readBasket(userId, isCurrent) : [];
 
       if (isCurrent()) setSnapshot({ userId, rows });
     } catch {
@@ -58,49 +54,31 @@ export const useCart = (scopedVendorId?: number) => {
   }, [userId]);
 
   const loading = auth.isLoading || !snapshot || snapshot.userId !== userId;
-  const canRefresh =
-    scopedVendorId === undefined && !loading && pendingItemId === null;
+  const canRefresh = !loading && pendingItemId === null;
   const refresh = usePullToRefresh(async () => {
-    if (!mutationLock.current) await fetchCart();
+    if (!mutationLock.current) await fetchBasket();
   }, canRefresh);
 
   useFocusEffect(
     useCallback(() => {
       navigationLock.current = false;
 
-      if (!auth.isLoading) void fetchCart();
+      if (!auth.isLoading) void fetchBasket();
 
       return () => {
         requestVersion.current += 1;
       };
-    }, [auth.isLoading, fetchCart]),
+    }, [auth.isLoading, fetchBasket]),
   );
 
-  const cartGroups = useMemo(
+  const basketGroups = useMemo(
     () =>
       snapshot && snapshot.userId === userId
-        ? groupCartItems(snapshot.rows)
+        ? groupBasketItems(snapshot.rows)
         : [],
     [snapshot, userId],
   );
-  const purchasableGroups = cartGroups.filter((group) => group.vendorAvailable);
-  const selectedGroup =
-    scopedVendorId !== undefined
-      ? cartGroups.find((group) => group.vendorId === scopedVendorId)
-      : (purchasableGroups.find(
-          (group) => group.vendorId === selectedVendorId,
-        ) ??
-        (purchasableGroups.length === 1 ? purchasableGroups[0] : undefined));
-  const subtotal = selectedGroup?.subtotal ?? 0;
-  const deliveryFee = getDeliveryFee(fulfillment);
-  const canCheckout = Boolean(
-    selectedGroup?.vendorAvailable &&
-    !selectedGroup.items.some((item) => item.unavailableReason) &&
-    pendingItemId === null &&
-    !loadError,
-  );
-
-  const updateQuantity = async (item: CartItem, quantity: number) => {
+  const updateQuantity = async (item: BasketItem, quantity: number) => {
     if (mutationLock.current || !userId) return;
 
     mutationLock.current = true;
@@ -108,7 +86,7 @@ export const useCart = (scopedVendorId?: number) => {
     setMutationError("");
 
     try {
-      await updateCartItem(item.id, quantity);
+      await updateBasketItem(item.id, quantity);
 
       setSnapshot((current) => {
         if (current?.userId !== userId) return current;
@@ -127,42 +105,33 @@ export const useCart = (scopedVendorId?: number) => {
         setMutationError(
           error instanceof Error
             ? error.message
-            : "Couldn’t update your cart. Try again.",
+            : "Couldn’t update your basket. Try again.",
         );
       }
     } finally {
-      if (currentUserId.current === userId) await fetchCart();
+      if (currentUserId.current === userId) await fetchBasket();
 
       mutationLock.current = false;
       setPendingItemId(null);
     }
   };
 
-  const handleOpenVendorCart = (vendorId: number) => {
-    if (navigationLock.current || pendingItemId !== null) return;
+  const handleCheckout = (vendorId: number) => {
+    const group = basketGroups.find((entry) => entry.vendorId === vendorId);
+
     if (
-      !cartGroups.some(
-        (group) => group.vendorId === vendorId && group.vendorAvailable,
-      )
+      navigationLock.current ||
+      pendingItemId !== null ||
+      loadError ||
+      !group?.vendorAvailable ||
+      group.items.some((item) => Boolean(item.unavailableReason))
     )
-      return;
-
-    setSelectedVendorId(vendorId);
-    navigationLock.current = true;
-    router.push({
-      pathname: "/(app)/cart/[vendorId]",
-      params: { vendorId: String(vendorId) },
-    });
-  };
-
-  const handleCheckout = () => {
-    if (!canCheckout || !selectedGroup?.vendorId || navigationLock.current)
       return;
 
     navigationLock.current = true;
     router.push({
       pathname: "/(app)/checkout",
-      params: { vendorId: String(selectedGroup.vendorId), fulfillment },
+      params: { vendorId: String(vendorId), fulfillment: "pickup" },
     });
   };
 
@@ -179,21 +148,13 @@ export const useCart = (scopedVendorId?: number) => {
     handleRefresh: refresh.handleRefresh,
     loadError,
     mutationError,
-    fetchCart,
-    cartGroups,
-    cartCount: cartGroups.reduce(
+    fetchBasket,
+    basketGroups,
+    basketCount: basketGroups.reduce(
       (count, group) => count + group.items.length,
       0,
     ),
-    numSelectableVendors: purchasableGroups.length,
-    selectedGroup,
-    selectVendor: setSelectedVendorId,
-    fulfillment,
-    setFulfillment,
-    subtotal,
-    deliveryFee,
-    total: roundMoney(subtotal + deliveryFee),
-    canCheckout,
+    canCheckout: pendingItemId === null && !loadError,
     pendingItemId,
     removalTarget,
     handleBack,
@@ -206,8 +167,7 @@ export const useCart = (scopedVendorId?: number) => {
     handleViewItem: (productId: number) =>
       router.push(`/(app)/products/${productId}`),
     handleCheckout,
-    handleOpenVendorCart,
-    changeQuantity: (item: CartItem, change: number) => {
+    changeQuantity: (item: BasketItem, change: number) => {
       const quantity = item.quantity + change;
 
       if (quantity >= 1 && (change < 0 || item.canIncrease)) {

@@ -12,6 +12,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
+import { getPickupWindowLabel } from "@/src/features/app/checkout/pickupWindows";
+import { formatPickupDate } from "@/src/features/app/orders/orderPresentation";
 import { useOrderDetails } from "@/src/features/app/orders/useOrderDetails";
 
 const OrderDetailsScreen = () => {
@@ -90,6 +92,12 @@ const OrderDetailsScreen = () => {
                 ? "Pickup location"
                 : "Delivery address"}
             </Text>
+
+            {orderDetails.pickupDate ? (
+              <Text className="mb-2 font-sans text-base text-white-700">
+                Pickup date · {formatPickupDate(orderDetails.pickupDate)}{orderDetails.pickupWindow ? ` · ${getPickupWindowLabel(orderDetails.pickupWindow)}` : ""}
+              </Text>
+            ) : null}
 
             {orderDetails.fulfillment === "pickup" ? (
               <Text className="font-sans text-lg text-brandBlack-500">

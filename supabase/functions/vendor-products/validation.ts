@@ -44,6 +44,7 @@ export const validateProductUpdate = (
           "expectedStock",
           "status",
           "image",
+          "images",
         ].includes(key),
     )
   ) {

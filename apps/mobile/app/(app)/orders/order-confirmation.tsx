@@ -1,4 +1,4 @@
-import { Check, MapPin, Store } from "lucide-react-native";
+import { CalendarDays, Check, MapPin, Store } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -17,7 +17,7 @@ const OrderConfirmationScreen = () => {
   const confirmation = useOrderConfirmation();
 
   return (
-    <SafeAreaView className="flex-1 bg-surface">
+    <SafeAreaView className="flex-1 bg-white">
       <StatusBar style="dark" />
       <OrderingHeader title="Order confirmation" />
 
@@ -31,16 +31,18 @@ const OrderConfirmationScreen = () => {
       ) : confirmation.order ? (
         <ScrollView
           className="flex-1"
-          contentContainerClassName="gap-8 px-4 py-8"
+          contentContainerClassName="gap-6 px-4 py-8"
         >
           <View className="items-center gap-2">
-            <View className="mb-6 h-[140px] w-[140px] items-center justify-center rounded-full bg-secondary-500">
-              <Check size={88} color={themeColors.white} />
+            <View className="mb-3 h-24 w-24 items-center justify-center rounded-full bg-secondary-500/10">
+              <View className="h-16 w-16 items-center justify-center rounded-full bg-secondary-500">
+                <Check size={36} color={themeColors.white} />
+              </View>
             </View>
-            <Text className="text-center text-xl font-bold text-brandBlack-500">
-              Order placed
+            <Text className="text-center text-2xl font-bold text-brandBlack-500">
+              Order confirmed
             </Text>
-            <Text className="max-w-[320px] text-center font-sans text-lg leading-7 text-white-700">
+            <Text className="max-w-[320px] text-center font-sans text-base leading-6 text-white-700">
               {confirmation.isPickup
                 ? "Your vendor will prepare your order for pickup."
                 : "Your vendor will prepare your order for delivery."}
@@ -82,6 +84,18 @@ const OrderConfirmationScreen = () => {
                   ) : null}
                 </View>
               </View>
+
+              {confirmation.pickupDate ? (
+                <View className="flex-row items-center gap-3 border-t border-white-600 pt-3">
+                  <CalendarDays size={20} color={themeColors.secondary} />
+                  <Text className="flex-1 font-sans text-base text-brandBlack-500">
+                    Pickup date · {confirmation.pickupDate}
+                    {confirmation.pickupWindow
+                      ? ` · ${confirmation.pickupWindow}`
+                      : ""}
+                  </Text>
+                </View>
+              ) : null}
 
               <View className="flex-row items-center justify-between gap-3 border-t border-white-600 pt-3">
                 <Text className="font-sans text-lg text-white-700">

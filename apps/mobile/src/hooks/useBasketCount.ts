@@ -4,24 +4,24 @@ import { useFocusEffect } from "expo-router";
 import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
 
-export const useCartCount = () => {
+export const useBasketCount = () => {
     const { session } = useAuth();
 
-    const [cartCount, setCartCount] = useState(0);
-    const [isCartCountLoading, setIsCartCountLoading] = useState(true);
+    const [basketCount, setBasketCount] = useState(0);
+    const [isBasketCountLoading, setIsBasketCountLoading] = useState(true);
 
-    const fetchCartCount = useCallback(async () => {
+    const fetchBasketCount = useCallback(async () => {
         const userId = session?.user.id;
 
         try {
-            setIsCartCountLoading(true);
+            setIsBasketCountLoading(true);
 
             if (!userId) {
-                setCartCount(0);
+                setBasketCount(0);
                 return;
             }
 
-            const { data: cartData, error: cartError } = await supabase
+            const { data: basketData, error: basketError } = await supabase
                 .from("carts")
                 .select("id")
                 .eq("user_id", userId)
@@ -29,38 +29,38 @@ export const useCartCount = () => {
                 .limit(1)
                 .maybeSingle();
 
-            if (cartError) throw new Error(cartError.message);
+            if (basketError) throw new Error(basketError.message);
 
-            if (!cartData) {
-                setCartCount(0);
+            if (!basketData) {
+                setBasketCount(0);
                 return;
             }
 
             const { count, error: countError } = await supabase
                 .from("cart_items")
                 .select("id", { count: "exact", head: true })
-                .eq("cart_id", cartData.id);
+                .eq("cart_id", basketData.id);
 
             if (countError) throw new Error(countError.message);
 
-            setCartCount(count ?? 0);
+            setBasketCount(count ?? 0);
         } catch (error) {
-            console.error("Error fetching cart count:", error);
-            setCartCount(0);
+            console.error("Error fetching basket count:", error);
+            setBasketCount(0);
         } finally {
-            setIsCartCountLoading(false);
+            setIsBasketCountLoading(false);
         }
     }, [session?.user.id]);
 
     useFocusEffect(
         useCallback(() => {
-            fetchCartCount();
-        }, [fetchCartCount]),
+            fetchBasketCount();
+        }, [fetchBasketCount]),
     );
 
     return {
-        cartCount,
-        isCartCountLoading,
-        fetchCartCount,
+        basketCount,
+        isBasketCountLoading,
+        fetchBasketCount,
     };
 };

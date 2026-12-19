@@ -1,12 +1,12 @@
 import { Modal, Pressable, Text, View } from "react-native";
 
-type RemoveCartItemModalProps = {
+type RemoveBasketItemModalProps = {
   name: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
-export const RemoveCartItemModal = (props: RemoveCartItemModalProps) => (
+export const RemoveBasketItemModal = (props: RemoveBasketItemModalProps) => (
   <Modal
     animationType="fade"
     onRequestClose={props.onCancel}
@@ -28,7 +28,7 @@ export const RemoveCartItemModal = (props: RemoveCartItemModalProps) => (
           Remove this item?
         </Text>
         <Text className="font-sans text-base text-muted">
-          {props.name} will be removed from your cart.
+          {props.name} will be removed from your basket.
         </Text>
         <View className="mt-2 flex-row gap-2">
           <Pressable

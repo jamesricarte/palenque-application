@@ -8,6 +8,7 @@ export type ProductDetailsRow = {
   stock: number;
   allows_portions: boolean;
   image_path: string | null;
+  image_paths: string[] | null;
   units: { name: string } | null;
   vendors: {
     id: number;

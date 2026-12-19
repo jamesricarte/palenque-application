@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, Images } from "lucide-react-native";
+import { ArrowLeft, ChevronDown } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -7,14 +7,13 @@ import {
   ScrollView,
   Pressable,
   TextInput,
-  Image,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
-import { ImageSourceBottomSheet } from "@/src/components/ui/ImageSourceBottomSheet";
+import { ProductGalleryEditor } from "@/src/features/app/vendor-products/components/ProductGalleryEditor";
 import { useAddProduct } from "@/src/features/app/products/useAddProduct";
 import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
 
@@ -54,22 +53,7 @@ const AddProductScreen = () => {
           Enter product details below.
         </Text>
 
-        {/* Image Picker */}
-        <Pressable
-          onPress={addProduct.handleSelectImage}
-          disabled={addProduct.isSaving}
-          className="items-center justify-center overflow-hidden mb-4 rounded-lg bg-white border border-white-600 h-[150px]"
-        >
-          {addProduct.selectedImage ? (
-            <Image
-              source={{ uri: addProduct.selectedImage }}
-              className="w-full h-full"
-              resizeMode="cover"
-            />
-          ) : (
-            <Images size={28} color={themeColors.muted} />
-          )}
-        </Pressable>
+        <ProductGalleryEditor gallery={addProduct.gallery} disabled={addProduct.isSaving} />
 
         {/* Product Name */}
         <TextInput
@@ -222,11 +206,6 @@ const AddProductScreen = () => {
       </ScrollView>
 
       {/* Modals */}
-      <ImageSourceBottomSheet
-        visible={addProduct.imageSourceOpen}
-        onClose={addProduct.closeImageSource}
-        onSelect={addProduct.handleSelectImageSource}
-      />
       <OptionBottomSheet
         visible={addProduct.categoryOpen}
         title="Select category"

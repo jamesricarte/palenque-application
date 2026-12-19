@@ -13,7 +13,7 @@ The current Home reference is the designer's **Home Screen.svg**, updated Decemb
 | Subtle surface and section separators                      | `#F3F4F6` | `surface`, `brandBlack-50` |
 | Borders and loading placeholders                           | `#E5E7EB` | `border`, `white-600`      |
 | Cards and primary screen surfaces                          | `#FFFFFF` | `white`                    |
-| Errors and cart badge                                      | `#FB2C36` | `danger`                   |
+| Errors and basket badge                                      | `#FB2C36` | `danger`                   |
 
 Native component props use the shared `themeColors` from `packages/design-tokens/`. The mobile app re-exports these tokens from `apps/mobile/src/constants/theme.ts`; NativeWind presets in each app mirror the same palette. Use named presets rather than raw color literals in screens. Orange and green tint scales support subdued backgrounds and interaction states.
 
@@ -31,7 +31,7 @@ Consumer home follows Home Screen.svg at the existing app scale. Its search pill
 
 ## Icons
 
-Use Lucide icons throughout the mobile application, preserving each existing control's icon size, color, and touch target. Use appropriate outline equivalents with the default 2px stroke, except for bottom tab icons, which use a 1.5px stroke to match Home Screen.svg. Retain the original Ionicons cart/bag and basket icons as requested, including `bag-outline` cart controls and the 32px `basket-outline` checkout empty state. Keep Google and Facebook brand assets and country flags, which have no suitable Lucide equivalents.
+Use Lucide icons throughout the mobile application, preserving each existing control's icon size, color, and touch target. Use appropriate outline equivalents with the default 2px stroke, except for bottom tab icons, which use a 1.5px stroke to match Home Screen.svg. Retain the original Ionicons bag and basket icons as requested, including `bag-outline` basket navigation and `bag-add-outline` quick add and the 32px `basket-outline` checkout empty state. Keep Google and Facebook brand assets and country flags, which have no suitable Lucide equivalents.
 
 ## Explore
 
@@ -79,13 +79,13 @@ Add Products displays a persistent Philippine peso symbol at the left of the pri
 
 ## Consumer ordering
 
-Product Details follows the product screen reference with a wide product photo, an availability pill alongside the name and unit price, and the vendor's product description. The vendor card shows the market and a short vendor profile description when available. Portion-enabled products show a segmented 250 g, 500 g, 1 kg, and Custom selector. Show the per-portion price and quantity near the selector, with the subtotal and primary Add to Cart action in a fixed white footer.
+Product Details uses a wide photo gallery with up to five images, smooth horizontal swiping, and page indicators. An availability pill sits alongside the name and unit price. The vendor card links to the vendor profile. Portion-enabled products show a segmented 250 g, 500 g, 1 kg, and Custom selector. Quantity controls use a gray square minus and orange square plus with 44px touch targets. The fixed footer displays the subtotal and Add to Basket.
 
-The cart stacks products beneath their vendor and market heading. Use an orange border and a selection indicator for the vendor going to checkout. Each item has its own quantity control and removal action. The main cart lists vendor groups with selection circles and View links. Opening a group displays a separate vendor-cart review screen with that same group at the top, followed by the pickup and delivery segmented control and Order Summary. Its fixed Checkout action opens the existing checkout. Checkout and confirmation reuse the cart's visual hierarchy, with a location card and readable prices. Confirmation uses the green status color to mark the placed order.
+Basket groups items in bordered cards by vendor. Each header opens the vendor profile, and each card includes quantity controls, removal, Add more items, a subtotal, and Checkout. Checkout opens directly for that vendor.
 
-Product Details and Cart retain the current SVG-based composition and outlined circular quantity controls, scaled to the original application UI. Use centered 20px titles, a 250px product image, 18px prices and action labels, 16px body/control text, 14px metadata, and 16px vertical primary-action padding. Checkout and confirmation retain their existing application scale. Keep 16px gutters, modest corners, Poppins, and the established primary orange.
+Checkout uses a segmented Pickup and Delivery selector. Pickup shows View pickup location, a date picker, and time windows. Delivery shows the saved address selector and the address-required warning when needed. Both modes show an order summary, payment method, breakdown, and a fixed footer with the total and Place order. Confirmation uses a green success indicator and a receipt with View order and Continue shopping actions.
 
-- Product Details and Cart follow the explicit Product Screen.svg control styling, with outlined circular plus/minus visuals sized for the original application scale and at least 44px touch targets. Product details exposes Add to Cart. The checkout footer displays a red address-required message whenever delivery has no selected address.
+Keep centered 20px titles, the 250px product image, 16px gutters, modest corners, Poppins, and the established primary orange.
 
 ## Delivery address management
 

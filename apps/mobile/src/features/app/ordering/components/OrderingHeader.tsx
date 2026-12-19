@@ -7,6 +7,7 @@ import { themeColors } from "@/src/constants/theme";
 type OrderingHeaderProps = {
   title: string;
   compact?: boolean;
+  large?: boolean;
   onBack?: () => void;
   action?: ReactNode;
 };
@@ -14,11 +15,12 @@ type OrderingHeaderProps = {
 export const OrderingHeader = ({
   title,
   compact = false,
+  large = false,
   onBack,
   action,
 }: OrderingHeaderProps) => (
   <View
-    className={`flex-row items-center gap-3 border-b border-border bg-white px-4 ${compact ? "h-[72px]" : "pb-5 pt-2"}`}
+    className={`flex-row items-center gap-3 border-b border-border bg-white px-4 ${compact ? (large ? "h-[72px]" : "h-14") : "pb-5 pt-2"}`}
   >
     {onBack ? (
       <Pressable
@@ -28,12 +30,12 @@ export const OrderingHeader = ({
         hitSlop={10}
         className="min-h-11 w-8 items-start justify-center"
       >
-        <ArrowLeft size={24} color={themeColors.text} />
+        <ArrowLeft size={24} color={compact ? themeColors.muted : themeColors.text} />
       </Pressable>
     ) : null}
     <Text
       accessibilityRole="header"
-      className={`flex-1 font-bold text-ink ${compact ? "text-center text-xl" : "text-xl"}`}
+      className={`flex-1 font-bold text-ink ${compact ? (large ? "text-center text-xl" : "text-center text-base") : "text-xl"}`}
     >
       {title}
     </Text>

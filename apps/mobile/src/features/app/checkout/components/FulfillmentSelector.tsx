@@ -1,7 +1,5 @@
-import { MapPin, Store } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
-import { themeColors } from "@/src/constants/theme";
 import type { Fulfillment } from "@/src/features/app/ordering/pricing";
 
 const fulfillmentOptions = [
@@ -9,25 +7,30 @@ const fulfillmentOptions = [
   { type: "delivery", label: "Delivery" },
 ] as const;
 
-type CartFulfillmentProps = {
+type FulfillmentSelectorProps = {
   fulfillment: Fulfillment;
-  pickupLocation: string | null;
   onChange: (value: Fulfillment) => void;
-  disabled?: boolean;
-  showDetails?: boolean;
+  disabled: boolean;
 };
 
-export const CartFulfillment = (props: CartFulfillmentProps) => (
+export const FulfillmentSelector = (props: FulfillmentSelectorProps) => (
   <View className="gap-2">
-    <Text accessibilityRole="header" className="text-lg font-semibold text-ink">
-      Fulfillment
-    </Text>
+    <View className="gap-0.5">
+      <Text
+        accessibilityRole="header"
+        className="text-lg font-semibold text-ink"
+      >
+        Fulfillment
+      </Text>
+      <Text className="font-sans text-sm text-muted">
+        Choose how you want to receive your order.
+      </Text>
+    </View>
     <View className="flex-row rounded-md bg-border p-0.5">
       {fulfillmentOptions.map((option) => (
         <Pressable
           key={option.type}
           accessibilityRole="radio"
-          aria-checked={props.fulfillment === option.type}
           accessibilityState={{
             checked: props.fulfillment === option.type,
             disabled: props.disabled,
@@ -44,21 +47,5 @@ export const CartFulfillment = (props: CartFulfillmentProps) => (
         </Pressable>
       ))}
     </View>
-    {props.showDetails !== false ? (
-      <View className="flex-row items-center gap-2">
-        {props.fulfillment === "pickup" ? (
-          <Store size={16} color={themeColors.muted} />
-        ) : (
-          <MapPin size={16} color={themeColors.muted} />
-        )}
-        <Text className="flex-1 font-sans text-sm leading-6 text-muted">
-          {props.fulfillment === "pickup"
-            ? props.pickupLocation
-              ? `Pick up at ${props.pickupLocation}.`
-              : "Pick up directly from the vendor."
-            : "Choose or add your delivery address at checkout."}
-        </Text>
-      </View>
-    ) : null}
   </View>
 );

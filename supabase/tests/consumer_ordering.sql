@@ -133,11 +133,20 @@ begin
 
     update public.products set price = 100 where id = portion_product;
     placed := public.place_consumer_order(
-        buyer_id, vendor_ref, 'pickup', null, checkout_ref, quote ->> 'quoteKey'
+        buyer_id, vendor_ref, 'pickup', null, checkout_ref, quote ->> 'quoteKey',
+        null, null, 0, (now() at time zone 'Asia/Manila')::date, '09:00-12:00'
     );
     retry := public.place_consumer_order(
-        buyer_id, vendor_ref, 'pickup', null, checkout_ref, quote ->> 'quoteKey'
+        buyer_id, vendor_ref, 'pickup', null, checkout_ref, quote ->> 'quoteKey',
+        null, null, 0, (now() at time zone 'Asia/Manila')::date, '09:00-12:00'
     );
+    if not exists (
+        select 1 from public.orders where id = (placed ->> 'orderId')::bigint
+        and pickup_date = (now() at time zone 'Asia/Manila')::date
+        and pickup_window = '09:00-12:00'
+    ) then
+        raise exception 'Pickup schedule must be saved with the order';
+    end if;
 
     if placed is distinct from retry
         or (select stock from public.products where id = portion_product) <> 0.5

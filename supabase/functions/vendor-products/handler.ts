@@ -6,6 +6,7 @@ import {
   validateStoragePath,
 } from "./validation.ts";
 import { signCleanupToken, verifyCleanupToken } from "./cleanupToken.ts";
+import { prepareProductGallery } from "./productGallery.ts";
 import { createProduct } from "./createProduct.ts";
 import { productColumns } from "./constants.ts";
 import { hasAuthenticatedRole } from "../_shared/sessionClaims.ts";
@@ -94,23 +95,30 @@ export const createVendorProductsHandler = (
   const removeImage = async (imagePath: string, vendorId: number) => {
     validateStoragePath(imagePath, vendorId);
 
-    const references = await admin
-      .from("products")
-      .select("id", { count: "exact", head: true })
-      .eq("image_path", imagePath)
-      .neq("status", "deleted");
-
-    requireDatabaseResult(
-      references,
-      "Image references could not be checked. Please try again.",
-    );
-
-    if (references.count === null || references.count === undefined)
-      throw new ProductRequestError(
-        503,
+    const references = await Promise.all([
+      admin
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .eq("image_path", imagePath)
+        .neq("status", "deleted"),
+      admin
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .contains("image_paths", [imagePath])
+        .neq("status", "deleted"),
+    ]);
+    for (const reference of references) {
+      requireDatabaseResult(
+        reference,
         "Image references could not be checked. Please try again.",
       );
-    if (references.count > 0) return;
+      if (reference.count === null || reference.count === undefined)
+        throw new ProductRequestError(
+          503,
+          "Image references could not be checked. Please try again.",
+        );
+    }
+    if (references.some((reference) => reference.count > 0)) return;
 
     const result = await admin.storage.from("products").remove([imagePath]);
 
@@ -244,7 +252,7 @@ export const createVendorProductsHandler = (
 
       const declaredLength = Number(request.headers.get("content-length") ?? 0);
 
-      if (declaredLength > 8 * 1024 * 1024)
+      if (declaredLength > 36 * 1024 * 1024)
         throw new ProductRequestError(
           413,
           "This upload is too large. Choose an image up to 5 MB.",
@@ -252,7 +260,7 @@ export const createVendorProductsHandler = (
 
       const bodyText = await request.text();
 
-      if (bodyText.length > 8 * 1024 * 1024)
+      if (bodyText.length > 36 * 1024 * 1024)
         throw new ProductRequestError(
           413,
           "This upload is too large. Choose an image up to 5 MB.",
@@ -376,12 +384,18 @@ export const createVendorProductsHandler = (
             await admin.from("cart_items").delete().eq("product_id", productId),
           );
 
+          for (const path of deletedProduct.image_paths?.length
+            ? deletedProduct.image_paths
+            : deletedProduct.image_path
+              ? [deletedProduct.image_path]
+              : []) {
+            await removeImage(path, vendor.id);
+          }
           if (deletedProduct.image_path) {
-            await removeImage(deletedProduct.image_path, vendor.id);
             requireDatabaseResult(
               await admin
                 .from("products")
-                .update({ image_path: null })
+                .update({ image_path: null, image_paths: [] })
                 .eq("id", productId)
                 .eq("vendor_id", vendor.id)
                 .eq("status", "deleted")
@@ -456,8 +470,62 @@ export const createVendorProductsHandler = (
         options.units,
         product.allows_portions,
       );
-      const updatesStock = input.expectedStock === undefined ||
-        stock !== input.expectedStock || fields.unit !== product.unit;
+      const updatesStock =
+        input.expectedStock === undefined ||
+        stock !== input.expectedStock ||
+        fields.unit !== product.unit;
+      if (input.images !== undefined) {
+        const oldPaths: string[] = product.image_paths?.length
+          ? product.image_paths
+          : product.image_path
+            ? [product.image_path]
+            : [];
+        const gallery = await prepareProductGallery(
+          admin,
+          vendor.id,
+          input.images,
+          oldPaths,
+        );
+        let updated;
+        try {
+          let query = admin
+            .from("products")
+            .update({
+              ...fields,
+              ...(updatesStock ? { stock } : {}),
+              image_path: gallery.paths[0],
+              image_paths: gallery.paths,
+            })
+            .eq("id", productId)
+            .eq("vendor_id", vendor.id)
+            .eq("status", product.status)
+            .eq("unit", product.unit);
+          if (updatesStock)
+            query = query.eq("stock", input.expectedStock ?? product.stock);
+          query = product.image_paths
+            ? query.eq(
+                "image_paths",
+                `{${product.image_paths.map((path: string) => JSON.stringify(path)).join(",")}}`,
+              )
+            : query.is("image_paths", null);
+          updated = requireDatabaseResult(
+            await query.select(productColumns).maybeSingle(),
+          );
+          if (!updated)
+            throw new ProductRequestError(
+              409,
+              "This product changed. Reload it before trying again.",
+            );
+        } catch (error) {
+          await gallery.cleanup();
+          throw error;
+        }
+        for (const path of oldPaths.filter(
+          (path) => !gallery.paths.includes(path),
+        ))
+          await removeImage(path, vendor.id);
+        return respond({ product: serializeProduct(updated) });
+      }
       let newImagePath: string | null = null;
 
       if (input.image !== undefined) {
@@ -516,7 +584,15 @@ export const createVendorProductsHandler = (
           .update({
             ...fields,
             ...(updatesStock ? { stock } : {}),
-            ...(newImagePath ? { image_path: newImagePath } : {}),
+            ...(newImagePath
+              ? {
+                  image_path: newImagePath,
+                  image_paths: [
+                    newImagePath,
+                    ...(product.image_paths ?? []).slice(1),
+                  ],
+                }
+              : {}),
           })
           .eq("id", productId)
           .eq("vendor_id", vendor.id)

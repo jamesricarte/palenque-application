@@ -53,6 +53,8 @@ export type OrderDetailsData = {
   statusMessage: string;
   fulfillment: Fulfillment;
   pickupMarketName: string | null;
+  pickupDate: string | null;
+  pickupWindow: string | null;
   vendorNameSnapshot: string | null;
   deliveryAddress: DeliveryAddress | null;
   vendorGroups: OrderDetailsVendorGroup[];
@@ -200,6 +202,8 @@ export const useOrderDetails = () => {
             shipping_address_id,
             fulfillment,
             pickup_market_name,
+            pickup_date,
+            pickup_window,
             vendor_name_snapshot,
             delivery_address_snapshot,
             delivery_fee,
@@ -340,6 +344,8 @@ export const useOrderDetails = () => {
         statusMessage: getStatusMessage(status, fulfillment),
         fulfillment,
         pickupMarketName: order.pickup_market_name ?? null,
+        pickupDate: order.pickup_date ?? null,
+        pickupWindow: order.pickup_window ?? null,
         vendorNameSnapshot: order.vendor_name_snapshot ?? null,
         deliveryAddress: fulfillment === "delivery" && addressData
           ? {

@@ -29,6 +29,15 @@ const getAuthorization = async () => {
 
 const getClientProduct = (product: VendorProduct): VendorProduct => ({
   ...product,
+  imageUrls: (product.image_paths?.length
+    ? product.image_paths
+    : product.image_path
+      ? [product.image_path]
+      : []
+  ).map(
+    (path) =>
+      supabase.storage.from("products").getPublicUrl(path).data.publicUrl,
+  ),
   imageUrl: product.image_path
     ? supabase.storage.from("products").getPublicUrl(product.image_path).data
         .publicUrl

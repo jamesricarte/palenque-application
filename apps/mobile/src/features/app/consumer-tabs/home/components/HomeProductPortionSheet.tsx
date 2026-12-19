@@ -97,7 +97,7 @@ export const HomeProductPortionSheet = (props: Props) => {
             contentContainerClassName="gap-4 px-4 pb-2"
           >
             <Text className="font-sans text-sm text-muted">
-              Choose the weight to add to your cart.{" "}
+              Choose the weight to add to your basket.{" "}
               {portion.stockGrams.toLocaleString("en-PH")} g available.
             </Text>
             <PortionSelector
@@ -129,7 +129,7 @@ export const HomeProductPortionSheet = (props: Props) => {
               <Text className="font-semibold text-base text-white">
                 {portion.isAdding
                   ? "Adding…"
-                  : `Add to cart · ${formatMoney(portion.price)}`}
+                  : `Add to basket · ${formatMoney(portion.price)}`}
               </Text>
             </Pressable>
           </ScrollView>

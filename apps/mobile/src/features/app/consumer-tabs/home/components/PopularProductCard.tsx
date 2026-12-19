@@ -1,4 +1,5 @@
-import { ImageIcon, Plus } from "lucide-react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { ImageIcon } from "lucide-react-native";
 import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
@@ -86,7 +87,7 @@ const PopularProductCard = ({
       <Pressable
         onPress={() => onAdd(product.id)}
         accessibilityRole="button"
-        accessibilityLabel={`Add ${product.name} to cart`}
+        accessibilityLabel={`Add ${product.name} to basket`}
         accessibilityState={{ disabled: isAdding, busy: isAdding }}
         disabled={isAdding}
         className="h-11 w-11 items-end justify-center"
@@ -95,7 +96,7 @@ const PopularProductCard = ({
           {isAdding ? (
             <ActivityIndicator size="small" color={themeColors.white} />
           ) : (
-            <Plus size={20} color={themeColors.white} />
+            <Ionicons name="bag-add-outline" size={20} color={themeColors.white} />
           )}
         </View>
       </Pressable>

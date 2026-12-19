@@ -6,7 +6,7 @@ import * as Location from "expo-location";
 import { supabase } from "@/src/config/supabaseClient";
 import { supabaseFunctions } from "@/src/config/supabaseFunctions";
 import { useAuth } from "@/src/hooks/useAuth";
-import { useCartCount } from "@/src/hooks/useCartCount";
+import { useBasketCount } from "@/src/hooks/useBasketCount";
 import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { useSelectedDeliveryAddress } from "@/src/hooks/useSelectedDeliveryAddress";
@@ -44,7 +44,7 @@ type ProductPagination = {
 
 export const useHome = () => {
   const auth = useAuth();
-  const cart = useCartCount();
+  const basket = useBasketCount();
   const snackbar = useSnackbar();
   const selectedDeliveryAddress = useSelectedDeliveryAddress();
   const hasLoaded = useRef(false);
@@ -587,7 +587,7 @@ export const useHome = () => {
     const [homeLoaded, vendorsLoaded] = await Promise.all([
       fetchHomeData(false),
       fetchPopularVendors(),
-      cart.fetchCartCount(),
+      basket.fetchBasketCount(),
       selectedDeliveryAddress.refreshAddress().catch(() => null),
     ]);
 
@@ -628,8 +628,8 @@ export const useHome = () => {
         return;
       }
 
-      void cart.fetchCartCount();
-      snackbar.showSnackbar("Added to your cart");
+      void basket.fetchBasketCount();
+      snackbar.showSnackbar("Added to your basket");
     } catch (error) {
       snackbar.showSnackbar(
         error instanceof Error
@@ -648,8 +648,8 @@ export const useHome = () => {
     handleClosePortionSheet: () => setPortionProduct(null),
     handlePortionAdded: () => {
       setPortionProduct(null);
-      void cart.fetchCartCount();
-      snackbar.showSnackbar("Added to your cart");
+      void basket.fetchBasketCount();
+      snackbar.showSnackbar("Added to your basket");
     },
     handleAddProduct,
     handleOpenMarkets: () =>
@@ -695,7 +695,7 @@ export const useHome = () => {
     moreProductsError,
     isLoggedIn: !!auth.session,
     authLoading: auth.isLoading,
-    cartCount: cart.cartCount,
+    basketCount: basket.basketCount,
     fetchHomeData,
     fetchPopularVendors,
     handleEndReached,
@@ -728,7 +728,7 @@ export const useHome = () => {
       router.push(auth.session ? "/(app)/addresses" : "/(auth)/login");
     },
     handleOpenSearch: () => router.push("/(app)/search"),
-    handleOpenCart: () => router.push("/(app)/cart"),
+    handleOpenBasket: () => router.push("/(app)/basket"),
     handleOpenCategory: (categoryName: string) =>
       router.push({
         pathname: "/(app)/categories/[categoryName]",

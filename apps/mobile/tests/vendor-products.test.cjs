@@ -124,7 +124,7 @@ const createBackend = (previousCleanupSecrets = []) => {
     failProductUpdate: false,
     failProductInsert: false,
     failImageUpload: false,
-    failCartCleanup: false,
+    failBasketCleanup: false,
   };
   const admin = {
     auth: {
@@ -157,7 +157,11 @@ const createBackend = (previousCleanupSecrets = []) => {
           return query;
         },
         eq(column, value) {
-          filters.push((row) => row[column] === value);
+          filters.push((row) => column === "image_paths" && typeof value === "string" && value.startsWith("{") ? JSON.stringify(row[column]) === JSON.stringify(JSON.parse("[" + value.slice(1, -1) + "]")) : row[column] === value);
+          return query;
+        },
+        contains(column, value) {
+          filters.push((row) => (row[column] ?? (row.image_path ? [row.image_path] : [])).includes(value[0]));
           return query;
         },
         neq(column, value) {
@@ -165,7 +169,7 @@ const createBackend = (previousCleanupSecrets = []) => {
           return query;
         },
         is(column, value) {
-          filters.push((row) => row[column] === value);
+          filters.push((row) => column === "image_paths" && typeof value === "string" && value.startsWith("{") ? JSON.stringify(row[column]) === JSON.stringify(JSON.parse("[" + value.slice(1, -1) + "]")) : row[column] === value);
           return query;
         },
         order() {
@@ -229,11 +233,11 @@ const createBackend = (previousCleanupSecrets = []) => {
           if (
             table === "cart_items" &&
             operation === "delete" &&
-            state.failCartCleanup
+            state.failBasketCleanup
           )
             return Promise.resolve({
               data: null,
-              error: new Error("Cart cleanup unavailable"),
+              error: new Error("Basket cleanup unavailable"),
             }).then(resolve, reject);
 
           let rows =
@@ -645,7 +649,7 @@ test("staged-image cleanup can be retried after a failed edit without claiming t
   assert.equal(backend.state.tables.products[0].image_path, originalPath);
 });
 
-test("removal preserves historical order items while removing cart references and images", async () => {
+test("removal preserves historical order items while removing basket references and images", async () => {
   const backend = createBackend();
   const result = await backend.request("DELETE", { productId: 1 });
 
@@ -978,4 +982,29 @@ test("failed creation removes staged images and signed cleanup is retryable only
   backend.state.failImageUpload = true;
   assert.equal((await backend.request("POST", input)).status, 503);
   assert.equal(backend.state.tables.products.length, 2);
+});
+
+test("product galleries preserve order, enforce five photos and remove unused files", async () => {
+  const backend = createBackend();
+  const { status, ...createFields } = fields;
+  const image = { base64: png, contentType: "image/png" };
+  const created = await backend.request("POST", { ...createFields, images: [image, image, image] });
+  assert.equal(created.status, 201);
+  const paths = created.data.product.image_paths;
+  assert.equal(paths.length, 3);
+  assert.equal(created.data.product.image_path, paths[0]);
+  assert.equal(new Set(paths).size, 3);
+  const updated = await backend.request("PATCH", {
+    ...fields, productId: created.data.product.id,
+    images: [{ path: paths[2] }, { path: paths[0] }, image],
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.product.image_path, paths[2]);
+  assert.equal(updated.data.product.image_paths.length, 3);
+  assert.equal(backend.state.files.has(paths[1]), false);
+  const rejected = await backend.request("POST", { ...createFields, images: Array(6).fill(image) });
+  assert.equal(rejected.status, 400);
+  const removed = await backend.request("DELETE", { productId: created.data.product.id });
+  assert.equal(removed.status, 200);
+  for (const path of updated.data.product.image_paths) assert.equal(backend.state.files.has(path), false);
 });

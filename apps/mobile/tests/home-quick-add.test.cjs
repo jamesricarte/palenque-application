@@ -44,7 +44,7 @@ const setup = (overrides = {}, queryError = null, addError = null) => {
       "@/src/config/supabaseClient": { supabase: { from: () => query } },
       "@/src/features/app/ordering/pricing": pricing,
       "@/src/features/app/ordering/api": {
-        addCartItem: async (...args) => {
+        addBasketItem: async (...args) => {
           calls.push(args);
           if (addError) throw addError;
         },
@@ -53,12 +53,12 @@ const setup = (overrides = {}, queryError = null, addError = null) => {
   );
   return { ...actions, calls };
 };
-test("quick add submits one whole selling unit through the cart API", async () => {
+test("quick add submits one whole selling unit through the basket API", async () => {
   const actions = setup();
   assert.equal(await actions.quickAddHomeProduct("7"), null);
   assert.deepEqual(actions.calls, [[7, 1, 0]]);
 });
-test("portion products return current product for selection without mutating cart", async () => {
+test("portion products return current product for selection without mutating basket", async () => {
   const actions = setup({ allows_portions: true, stock: 0.1 });
   const product = await actions.quickAddHomeProduct("7");
   assert.equal(product.id, 7);
@@ -109,7 +109,7 @@ test("portion sheet initializes limited stock, validates custom weight, and coal
       react: React,
       "@/src/features/app/ordering/pricing": pricing,
       "@/src/features/app/ordering/api": {
-        addCartItem: (...args) => {
+        addBasketItem: (...args) => {
           calls.push(args);
           return request;
         },
@@ -170,7 +170,7 @@ test("portion failures preserve custom input for retry and reopening resets the 
       react: React,
       "@/src/features/app/ordering/pricing": pricing,
       "@/src/features/app/ordering/api": {
-        addCartItem: async () => {
+        addBasketItem: async () => {
           attempts += 1;
           if (attempts === 1) throw new Error("Insufficient stock");
         },

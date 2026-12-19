@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Banknote, CircleAlert, MapPin } from "lucide-react-native";
+import { CircleAlert } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -11,9 +11,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { themeColors } from "@/src/constants/theme";
-import { CartFulfillment } from "@/src/features/app/cart/components/CartFulfillment";
+import { FulfillmentSelector } from "@/src/features/app/checkout/components/FulfillmentSelector";
 import { CheckoutAddressSelector } from "@/src/features/app/checkout/components/CheckoutAddressSelector";
+import { CheckoutPickup } from "@/src/features/app/checkout/components/CheckoutPickup";
 import { CheckoutItems } from "@/src/features/app/checkout/components/CheckoutItems";
+import { CheckoutPaymentMethod } from "@/src/features/app/checkout/components/CheckoutPaymentMethod";
 import { useCheckout } from "@/src/features/app/checkout/useCheckout";
 import { OrderingHeader } from "@/src/features/app/ordering/components/OrderingHeader";
 import { OrderingTotals } from "@/src/features/app/ordering/components/OrderingTotals";
@@ -23,24 +25,14 @@ const CheckoutScreen = () => {
   const checkout = useCheckout();
 
   return (
-    <SafeAreaView className="flex-1 bg-surface">
+    <SafeAreaView className="flex-1 bg-white">
       <StatusBar style="dark" />
       <OrderingHeader
+        compact
+        large
         title="Checkout"
         onBack={checkout.isPlacingOrder ? undefined : checkout.handleBack}
       />
-
-      {checkout.directCheckout ? (
-        <View className="px-4 pt-4">
-          <CartFulfillment
-            fulfillment={checkout.isDelivery ? "delivery" : "pickup"}
-            pickupLocation={null}
-            onChange={checkout.changeDirectFulfillment}
-            disabled={checkout.quoteLoading || checkout.isPlacingOrder}
-            showDetails={false}
-          />
-        </View>
-      ) : null}
 
       {checkout.loading ? (
         <View
@@ -76,11 +68,20 @@ const CheckoutScreen = () => {
             className="flex-1"
             contentContainerClassName="gap-5 px-4 pb-6 pt-4"
           >
+            <View>
+              <FulfillmentSelector
+                fulfillment={checkout.isDelivery ? "delivery" : "pickup"}
+                onChange={checkout.changeDirectFulfillment}
+                disabled={checkout.quoteLoading || checkout.isPlacingOrder}
+              />
+            </View>
             {checkout.isDelivery ? (
               <CheckoutAddressSelector
                 addresses={checkout.addresses}
                 selectedAddress={checkout.selectedAddress}
+                phone={checkout.phone}
                 loading={checkout.addressLoading}
+                initialLoading={checkout.addressInitialLoading}
                 error={checkout.addressError}
                 hasMore={checkout.hasMoreAddresses}
                 disabled={checkout.isPlacingOrder}
@@ -90,32 +91,28 @@ const CheckoutScreen = () => {
                 onMore={checkout.loadMoreAddresses}
               />
             ) : (
-              <View className="gap-3">
-                <Text className="text-[18px] font-semibold text-brandBlack-500">
-                  Pickup location
-                </Text>
-                <View className="flex-row items-start gap-3 rounded-lg border border-white-600 bg-white p-4">
-                  <View className="h-10 w-10 items-center justify-center rounded-lg bg-secondary-500/10">
-                    <MapPin size={20} color={themeColors.secondary} />
-                  </View>
-                  <View className="flex-1 gap-1">
-                    <Text className="text-[18px] font-semibold text-brandBlack-500">
-                      {checkout.quote.marketName || checkout.quote.vendorName}
-                    </Text>
-                    <Text className="font-sans text-sm leading-6 text-white-700">
-                      Pick up from {checkout.quote.vendorName} once your order
-                      is ready.
-                    </Text>
-                  </View>
-                </View>
-              </View>
+              <CheckoutPickup
+                date={checkout.pickupDate}
+                onDateChange={checkout.setPickupDate}
+                window={checkout.pickupWindow}
+                onWindowChange={checkout.setPickupWindow}
+                disabled={checkout.isPlacingOrder}
+              />
             )}
 
             <View className="gap-3">
-              <Text className="text-[18px] font-semibold text-brandBlack-500">
-                Order summary
+              <Text className="text-[18px] font-semibold text-ink">
+                Order Summary
               </Text>
               <CheckoutItems quote={checkout.quote} />
+            </View>
+
+            <CheckoutPaymentMethod isDelivery={checkout.isDelivery} />
+
+            <View className="gap-3">
+              <Text className="text-[18px] font-semibold text-ink">
+                Order Breakdown
+              </Text>
               {checkout.quoteLoading ? (
                 <Text
                   accessibilityLiveRegion="polite"
@@ -132,23 +129,9 @@ const CheckoutScreen = () => {
                 />
               )}
             </View>
-
-            <View className="gap-3">
-              <Text className="text-[18px] font-semibold text-brandBlack-500">
-                Payment
-              </Text>
-              <View className="flex-row items-center gap-3 rounded-lg border border-white-600 p-4">
-                <Banknote size={22} color={themeColors.secondary} />
-                <Text className="text-base font-medium text-brandBlack-500">
-                  {checkout.isDelivery
-                    ? "Cash on delivery"
-                    : "Pay in cash at pickup"}
-                </Text>
-              </View>
-            </View>
           </ScrollView>
 
-          <View className="gap-3 border-t border-white-600 bg-white px-4 py-5">
+          <View className="gap-3 border-t border-border bg-white px-4 py-5">
             {checkout.isDelivery && !checkout.selectedAddress ? (
               <View className="flex-row items-start gap-2">
                 <CircleAlert size={20} color={themeColors.danger} />
@@ -182,23 +165,31 @@ const CheckoutScreen = () => {
               </View>
             ) : null}
 
-            <Pressable
-              className={`min-h-14 items-center justify-center rounded-lg bg-primary-500 px-4 py-4 ${checkout.canPlaceOrder ? "" : "opacity-50"}`}
-              disabled={!checkout.canPlaceOrder || checkout.isPlacingOrder}
-              onPress={checkout.handlePlaceOrder}
-              accessibilityRole="button"
-              accessibilityState={{ busy: checkout.isPlacingOrder }}
-            >
-              {checkout.isPlacingOrder ? (
-                <ActivityIndicator size="small" color={themeColors.white} />
-              ) : (
-                <Text className="text-lg font-semibold text-white">
-                  {checkout.quoteLoading
-                    ? "Updating order…"
-                    : `Place order · ${formatMoney(checkout.quote.total)}`}
+            <View className="flex-row items-center gap-3">
+              <View className="gap-0.5">
+                <Text className="font-sans text-sm text-muted">
+                  Total amount
                 </Text>
-              )}
-            </Pressable>
+                <Text className="text-lg font-bold text-ink">
+                  {formatMoney(checkout.quote.total)}
+                </Text>
+              </View>
+              <Pressable
+                className={`min-h-14 flex-1 items-center justify-center rounded-lg bg-primary-500 px-4 py-4 ${checkout.canPlaceOrder ? "" : "opacity-50"}`}
+                disabled={!checkout.canPlaceOrder || checkout.isPlacingOrder}
+                onPress={checkout.handlePlaceOrder}
+                accessibilityRole="button"
+                accessibilityState={{ busy: checkout.isPlacingOrder }}
+              >
+                {checkout.isPlacingOrder ? (
+                  <ActivityIndicator size="small" color={themeColors.white} />
+                ) : (
+                  <Text className="text-lg font-semibold text-white">
+                    {checkout.quoteLoading ? "Updating order…" : "Place Order"}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
           </View>
         </>
       )}

@@ -15,3 +15,10 @@ export const formatOrderUnit = (
   portionGrams > 0
     ? `Per ${formatPortion(portionGrams)} portion`
     : `Per ${unit ?? "unit"}`;
+
+export const formatPickupDate = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("en-PH", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });

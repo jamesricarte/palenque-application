@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import { router } from "expo-router";
 
 import { supabase } from "@/src/config/supabaseClient";
+import { useProductGallery } from "@/src/features/app/vendor-products/useProductGallery";
 import { useAuth } from "@/src/hooks/useAuth";
 import type { ProductOption } from "@/src/features/app/vendor-products/types";
 import { createVendorProduct } from "@/src/features/app/vendor-products/api";
@@ -17,6 +18,7 @@ import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 export const useAddProduct = () => {
   const auth = useAuth();
+  const gallery = useProductGallery();
   const savingLock = useRef(false);
   const imageSelectionLock = useRef(false);
 
@@ -157,7 +159,7 @@ export const useAddProduct = () => {
         return;
       }
 
-      if (!selectedImage) {
+      if (!gallery.images.length && !selectedImage) {
         Alert.alert("Image required", "Please select a product image.");
         return;
       }
@@ -229,10 +231,16 @@ export const useAddProduct = () => {
         price: numericPrice,
         unit: unit.id,
         stock: Number(stock),
-        image: {
-          base64: selectedImage.base64,
-          contentType: selectedImage.contentType,
-        },
+        ...(gallery.images.length
+          ? { images: gallery.requestImages() }
+          : selectedImage
+            ? {
+                image: {
+                  base64: selectedImage.base64,
+                  contentType: selectedImage.contentType,
+                },
+              }
+            : {}),
       });
 
       Alert.alert("Product saved", "Your product has been saved successfully.");
@@ -264,6 +272,7 @@ export const useAddProduct = () => {
   };
 
   return {
+    gallery,
     productName,
     description,
     allowsPortions,

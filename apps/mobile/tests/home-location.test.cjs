@@ -211,10 +211,10 @@ const mountHome = async ({
           isLoading: false,
         }),
       },
-      "@/src/hooks/useCartCount": {
-        useCartCount: () => ({
-          cartCount: 0,
-          fetchCartCount: async () => {
+      "@/src/hooks/useBasketCount": {
+        useBasketCount: () => ({
+          basketCount: 0,
+          fetchBasketCount: async () => {
             cartRefreshes += 1;
           },
         }),

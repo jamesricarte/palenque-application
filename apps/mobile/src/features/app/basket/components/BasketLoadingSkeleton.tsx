@@ -2,7 +2,7 @@ import { View } from "react-native";
 
 import Skeleton from "@/src/components/ui/skeleton/Skeleton";
 
-const CartLoadingSkeleton = ({
+const BasketLoadingSkeleton = ({
   showSummary = false,
 }: {
   showSummary?: boolean;
@@ -58,4 +58,4 @@ const CartLoadingSkeleton = ({
   );
 };
 
-export default CartLoadingSkeleton;
+export default BasketLoadingSkeleton;

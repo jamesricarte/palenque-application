@@ -1,7 +1,7 @@
-import { CircleMinus, CirclePlus } from "lucide-react-native";
-import { Pressable, Text, View } from "react-native";
+import { Minus, Plus } from "lucide-react-native";
 
 import { themeColors } from "@/src/constants/theme";
+import { Pressable, Text, View } from "react-native";
 
 type QuantityStepperProps = {
   quantity: number;
@@ -24,9 +24,11 @@ export const QuantityStepper = (props: QuantityStepperProps) => (
       accessibilityState={{ disabled: props.decreaseDisabled }}
       disabled={props.decreaseDisabled}
       onPress={props.onDecrease}
-      className={`h-11 w-11 items-center justify-center ${props.decreaseDisabled ? "opacity-50" : ""}`}
+      className="h-11 w-11 items-center justify-center"
     >
-      <CircleMinus size={28} color={themeColors.border} />
+      <View className="h-7 w-7 items-center justify-center rounded-md bg-border">
+        <Minus size={17} color={themeColors.muted} />
+      </View>
     </Pressable>
     <Text
       accessibilityLabel={`Quantity ${props.quantity}`}
@@ -44,9 +46,13 @@ export const QuantityStepper = (props: QuantityStepperProps) => (
       accessibilityState={{ disabled: props.increaseDisabled }}
       disabled={props.increaseDisabled}
       onPress={props.onIncrease}
-      className={`h-11 w-11 items-center justify-center ${props.increaseDisabled ? "opacity-50" : ""}`}
+      className="h-11 w-11 items-center justify-center"
     >
-      <CirclePlus size={28} color={themeColors.primary} />
+      <View
+        className={`h-7 w-7 items-center justify-center rounded-md bg-primary-500 ${props.increaseDisabled ? "opacity-50" : ""}`}
+      >
+        <Plus size={18} color={themeColors.white} />
+      </View>
     </Pressable>
   </View>
 );

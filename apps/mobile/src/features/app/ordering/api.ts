@@ -2,6 +2,7 @@ import axios from "axios";
 
 import { supabase } from "@/src/config/supabaseClient";
 import { supabaseFunctions } from "@/src/config/supabaseFunctions";
+import type { PickupWindow } from "@/src/features/app/checkout/pickupWindows";
 import type { Fulfillment } from "@/src/features/app/ordering/pricing";
 
 type DirectItem = {
@@ -74,22 +75,22 @@ const requestOrdering = async <Result>(payload: Record<string, unknown>) => {
   }
 };
 
-export const addCartItem = (
+export const addBasketItem = (
   productId: number,
   quantity: number,
   portionGrams: number,
 ) =>
-  requestOrdering<{ cartItemId: number }>({
+  requestOrdering<{ basketItemId: number }>({
     action: "add",
     productId,
     quantity,
     portionGrams,
   });
 
-export const updateCartItem = (cartItemId: number, quantity: number) =>
-  requestOrdering<{ cartItemId: number }>({
+export const updateBasketItem = (basketItemId: number, quantity: number) =>
+  requestOrdering<{ basketItemId: number }>({
     action: "update",
-    cartItemId,
+    basketItemId,
     quantity,
   });
 
@@ -101,11 +102,15 @@ export const placeOrder = (
   addressId: number | null,
   checkoutKey: string,
   quote: OrderQuote,
+  pickupDate: string | null,
+  pickupWindow: PickupWindow | null,
 ) =>
   requestOrdering<PlacedOrder>({
     action: "place",
     ...request,
     addressId,
+    pickupDate,
+    pickupWindow,
     checkoutKey,
     quoteKey: quote.quoteKey,
   });

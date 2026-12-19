@@ -13,12 +13,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useProfile } from "@/src/features/app/consumer-tabs/profile/useProfile";
 
-import { useCartCount } from "@/src/hooks/useCartCount";
+import { useBasketCount } from "@/src/hooks/useBasketCount";
 import ProfileLoadingSkeleton from "@/src/features/app/consumer-tabs/profile/components/ProfileLoadingSkeleton";
 
 const ProfileScreen = () => {
   const profile = useProfile();
-  const cart = useCartCount();
+  const basket = useBasketCount();
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-surface">
@@ -37,16 +37,16 @@ const ProfileScreen = () => {
             </Text>
 
             <Pressable
-              onPress={profile.onPressCart}
+              onPress={profile.onPressBasket}
               className="relative items-center justify-center w-10 h-10"
               hitSlop={10}
             >
               <Ionicons name="bag-outline" size={26} color={themeColors.text} />
 
-              {cart.cartCount > 0 && (
+              {basket.basketCount > 0 && (
                 <View className="absolute right-0 items-center justify-center min-w-4 h-4 px-1 rounded-full top-1 bg-danger">
                   <Text className="text-[10px] font-medium text-white">
-                    {cart.cartCount > 99 ? "99+" : cart.cartCount}
+                    {basket.basketCount > 99 ? "99+" : basket.basketCount}
                   </Text>
                 </View>
               )}

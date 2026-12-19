@@ -13,6 +13,10 @@ import {
   type OrderQuote,
   type OrderRequest,
 } from "@/src/features/app/ordering/api";
+import {
+  pickupWindows,
+  type PickupWindow,
+} from "@/src/features/app/checkout/pickupWindows";
 import type { Fulfillment } from "@/src/features/app/ordering/pricing";
 import { useAuth } from "@/src/hooks/useAuth";
 import { useSelectedDeliveryAddress } from "@/src/hooks/useSelectedDeliveryAddress";
@@ -35,22 +39,30 @@ export const useCheckout = () => {
     quantity?: string;
     portionGrams?: string;
   }>();
-  const { session, isLoading: isAuthLoading } = useAuth();
+  const { session, user, isLoading: isAuthLoading } = useAuth();
   const deliveryAddress = useSelectedDeliveryAddress();
   const userId = session?.user.id;
   const { vendorId, fulfillment, productId, quantity, portionGrams } = params;
 
   const [directFulfillment, setDirectFulfillment] = useState<Fulfillment>();
+  const [pickupDate, setPickupDate] = useState(() => new Date());
+  const [pickupWindow, setPickupWindow] = useState<PickupWindow>(
+    pickupWindows[0].value,
+  );
   const [quote, setQuote] = useState<OrderQuote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(true);
   const [quoteError, setQuoteError] = useState("");
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [addresses, setAddresses] = useState<CheckoutAddress[]>([]);
+  const [addressOwnerId, setAddressOwnerId] = useState<string | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(
     null,
   );
   const [addressLoading, setAddressLoading] = useState(true);
-  const [addressError, setAddressError] = useState("");
+  const [addressError, setAddressError] = useState<{
+    ownerId: string;
+    message: string;
+  } | null>(null);
   const [addressAttempt, setAddressAttempt] = useState(0);
   const [addressLimit, setAddressLimit] = useState(addressPageSize);
   const [hasMoreAddresses, setHasMoreAddresses] = useState(false);
@@ -75,7 +87,10 @@ export const useCheckout = () => {
       quantity === undefined &&
       portionGrams === undefined
     ) {
-      return { vendorId: parsedVendorId, fulfillment };
+      return {
+        vendorId: parsedVendorId,
+        fulfillment: directFulfillment ?? fulfillment,
+      };
     }
 
     const parsedProductId = positiveInteger(productId);
@@ -110,11 +125,15 @@ export const useCheckout = () => {
   ]);
 
   const isDelivery = request?.fulfillment === "delivery";
-  const displayedAddresses =
-    deliveryAddress.selectedAddress &&
-    !addresses.some(
-      (address) => address.id === deliveryAddress.selectedAddressId,
-    )
+  const hasLoadedAddresses = Boolean(userId && addressOwnerId === userId);
+  const currentAddressError =
+    addressError && addressError.ownerId === userId ? addressError.message : "";
+  const displayedAddresses = !hasLoadedAddresses
+    ? []
+    : deliveryAddress.selectedAddress &&
+        !addresses.some(
+          (address) => address.id === deliveryAddress.selectedAddressId,
+        )
       ? [deliveryAddress.selectedAddress, ...addresses]
       : addresses;
   const selectedAddress = displayedAddresses.find(
@@ -126,7 +145,12 @@ export const useCheckout = () => {
     userId &&
     !quoteLoading &&
     !quoteError &&
-    (!isDelivery || (selectedAddress && !addressLoading && !addressError)),
+    (!isDelivery ||
+      (hasLoadedAddresses &&
+        selectedAddress &&
+        !addressLoading &&
+        !deliveryAddress.isLoading &&
+        !currentAddressError)),
   );
 
   useEffect(() => {
@@ -178,7 +202,7 @@ export const useCheckout = () => {
       if (!isDelivery || !userId || deliveryAddress.isLoading) return;
 
       setAddressLoading(true);
-      setAddressError("");
+      setAddressError(null);
 
       const loadAddresses = async () => {
         let preferredAddress: CheckoutAddress | null;
@@ -187,7 +211,10 @@ export const useCheckout = () => {
           preferredAddress = await deliveryAddress.refreshAddress();
         } catch {
           if (active) {
-            setAddressError("Saved addresses could not be loaded.");
+            setAddressError({
+              ownerId: userId,
+              message: "Saved addresses could not be loaded.",
+            });
             setAddressLoading(false);
           }
 
@@ -196,19 +223,38 @@ export const useCheckout = () => {
 
         if (!active) return;
 
-        const { data, error } = await supabase
-          .from("addresses")
-          .select(checkoutAddressColumns)
-          .eq("owner_type", "user")
-          .eq("owner_id", userId)
-          .order("is_default", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(addressLimit + 1);
+        let result;
+
+        try {
+          result = await supabase
+            .from("addresses")
+            .select(checkoutAddressColumns)
+            .eq("owner_type", "user")
+            .eq("owner_id", userId)
+            .order("is_default", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(addressLimit + 1);
+        } catch {
+          if (active) {
+            setAddressError({
+              ownerId: userId,
+              message: "Saved addresses could not be loaded.",
+            });
+            setAddressLoading(false);
+          }
+
+          return;
+        }
 
         if (!active) return;
 
+        const { data, error } = result;
+
         if (error) {
-          setAddressError("Saved addresses could not be loaded.");
+          setAddressError({
+            ownerId: userId,
+            message: "Saved addresses could not be loaded.",
+          });
           setAddressLoading(false);
           return;
         }
@@ -220,6 +266,7 @@ export const useCheckout = () => {
 
         setHasMoreAddresses((data?.length ?? 0) > addressLimit);
         setAddresses(saved);
+        setAddressOwnerId(userId);
         setSelectedAddressId((current) =>
           saved.some((address) => address.id === current) ||
           (current !== null && current === preferredAddress?.id)
@@ -251,7 +298,7 @@ export const useCheckout = () => {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace("/(app)/cart");
+      router.replace("/(app)/basket");
     }
   };
 
@@ -270,6 +317,10 @@ export const useCheckout = () => {
         isDelivery ? (selectedAddress?.id ?? null) : null,
         checkoutKey.current,
         quote,
+        isDelivery
+          ? null
+          : `${pickupDate.getFullYear()}-${String(pickupDate.getMonth() + 1).padStart(2, "0")}-${String(pickupDate.getDate()).padStart(2, "0")}`,
+        isDelivery ? null : pickupWindow,
       );
 
       router.replace({
@@ -290,12 +341,18 @@ export const useCheckout = () => {
 
   return {
     userId,
+    phone: user?.phone,
     loading: isAuthLoading || (quoteLoading && !quote),
     isDelivery,
     directCheckout: Boolean(request?.directItem),
+    pickupDate,
+    setPickupDate,
+    pickupWindow,
+    setPickupWindow,
     addresses: displayedAddresses,
     addressLoading: addressLoading || deliveryAddress.isLoading,
-    addressError,
+    addressInitialLoading: !hasLoadedAddresses && !currentAddressError,
+    addressError: currentAddressError,
     hasMoreAddresses,
     quote,
     quoteError,
@@ -308,7 +365,7 @@ export const useCheckout = () => {
     handlePlaceOrder,
     changeDirectFulfillment: (mode: Fulfillment) => {
       if (
-        !request?.directItem ||
+        !request ||
         request.fulfillment === mode ||
         quoteLoading ||
         placing.current
@@ -323,7 +380,11 @@ export const useCheckout = () => {
       setSelectedAddressId(id);
       setOrderError("");
     },
-    retryAddresses: () => setAddressAttempt((attempt) => attempt + 1),
+    retryAddresses: () => {
+      setAddressError(null);
+      setAddressLoading(true);
+      setAddressAttempt((attempt) => attempt + 1);
+    },
     loadMoreAddresses: () =>
       setAddressLimit((limit) => limit + addressPageSize),
     refreshOrder: () => {

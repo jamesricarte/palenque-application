@@ -1,4 +1,4 @@
-export type CartItemRow = {
+export type BasketItemRow = {
   id: number;
   added_at: string;
   product_id: number;
@@ -26,7 +26,7 @@ export type CartItemRow = {
   } | null;
 };
 
-export type CartItem = {
+export type BasketItem = {
   id: number;
   productId: number;
   name: string;
@@ -42,7 +42,7 @@ export type CartItem = {
   canView: boolean;
 };
 
-export type CartGroup = {
+export type BasketGroup = {
   vendorId: number | null;
   vendorName: string;
   vendorMarket: string | null;
@@ -50,5 +50,5 @@ export type CartGroup = {
   vendorInitials: string;
   vendorAvailable: boolean;
   subtotal: number;
-  items: CartItem[];
+  items: BasketItem[];
 };

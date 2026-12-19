@@ -338,6 +338,8 @@ export type Database = {
                     order_number: string;
                     payment_method: Database["public"]["Enums"]["payment_method_enum"];
                     payment_status: Database["public"]["Enums"]["payment_status_enum"];
+                    pickup_date: string | null;
+                    pickup_window: string | null;
                     pickup_market_name: string | null;
                     shipping_address_id: number | null;
                     status: Database["public"]["Enums"]["orders_status_enum"];
@@ -356,6 +358,8 @@ export type Database = {
                     order_number: string;
                     payment_method: Database["public"]["Enums"]["payment_method_enum"];
                     payment_status: Database["public"]["Enums"]["payment_status_enum"];
+                    pickup_date?: string | null;
+                    pickup_window?: string | null;
                     pickup_market_name?: string | null;
                     shipping_address_id?: number | null;
                     status: Database["public"]["Enums"]["orders_status_enum"];
@@ -373,6 +377,8 @@ export type Database = {
                     order_number?: string;
                     payment_method?: Database["public"]["Enums"]["payment_method_enum"];
                     payment_status?: Database["public"]["Enums"]["payment_status_enum"];
+                    pickup_date?: string | null;
+                    pickup_window?: string | null;
                     pickup_market_name?: string | null;
                     shipping_address_id?: number | null;
                     status?: Database["public"]["Enums"]["orders_status_enum"];
@@ -429,6 +435,7 @@ export type Database = {
                     created_at: string;
                     description: string | null;
                     id: number;
+                    image_paths: string[];
                     image_path: string | null;
                     name: string;
                     price: number;
@@ -444,6 +451,7 @@ export type Database = {
                     created_at?: string;
                     description?: string | null;
                     id?: number;
+                    image_paths?: string[];
                     image_path?: string | null;
                     name: string;
                     price: number;
@@ -458,6 +466,7 @@ export type Database = {
                     created_at?: string;
                     description?: string | null;
                     id?: number;
+                    image_paths?: string[];
                     image_path?: string | null;
                     name?: string;
                     price?: number;
@@ -891,6 +900,29 @@ export type Database = {
                     requested_address_id: number;
                     requested_checkout_key: string;
                     requested_fulfillment: string;
+                    requested_vendor_id: number;
+                    shopper_id: string;
+                } | {
+                    direct_grams: number;
+                    direct_product_id: number;
+                    direct_quantity: number;
+                    expected_quote_key: string;
+                    requested_address_id: number;
+                    requested_checkout_key: string;
+                    requested_fulfillment: string;
+                    requested_pickup_date: string;
+                    requested_vendor_id: number;
+                    shopper_id: string;
+                } | {
+                    direct_grams: number;
+                    direct_product_id: number;
+                    direct_quantity: number;
+                    expected_quote_key: string;
+                    requested_address_id: number;
+                    requested_checkout_key: string;
+                    requested_fulfillment: string;
+                    requested_pickup_date: string;
+                    requested_pickup_window: string;
                     requested_vendor_id: number;
                     shopper_id: string;
                 };

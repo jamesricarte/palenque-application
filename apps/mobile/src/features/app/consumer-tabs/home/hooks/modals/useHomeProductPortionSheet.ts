@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { QuickAddProduct } from "@/src/features/app/consumer-tabs/home/quickAddHomeProduct";
-import { addCartItem } from "@/src/features/app/ordering/api";
+import { addBasketItem } from "@/src/features/app/ordering/api";
 import {
   getBaseWeightGrams,
   getPortionPrice,
@@ -54,7 +54,7 @@ export const useHomeProductPortionSheet = (
     setAddError("");
 
     try {
-      await addCartItem(product.id, 1, grams);
+      await addBasketItem(product.id, 1, grams);
       onAdded();
     } catch (failure) {
       setAddError(

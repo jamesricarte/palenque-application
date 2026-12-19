@@ -29,15 +29,11 @@
 - Let vendors enable portions on kilogram and 500 g listings. Price each portion by weight, rounded to centavos. All portions of a listing share its available stock.
 - Check out one vendor per order. Use cash at pickup or on delivery and charge the existing ₱50 delivery fee on delivery orders only. Delivery requires a saved address owned by the buyer.
 
-- Keep all ordering and vendor product screens at the original mobile UI scale and use the established brand orange primary-500. Product Screen.svg and Cart Screen.svg guide layout. The additional cart inspiration image does not define the app’s colors, typography, or control sizing.
-
-- Match Product Screen.svg explicitly for product details and cart control styling, including outlined circular quantity buttons. Keep the authored content in reference blank areas. Product details offers Add to Cart only. Show an address-required warning above Place order whenever Delivery has no selected address.
-
-- Preserve the current product/cart UI composition and outlined quantity-button style while matching the original screen scaling from Git. Use the original text, image, spacing, and button sizes.
-
-- Keep fulfillment, Order Summary, and Checkout on the selected vendor’s separate cart-review screen. Main cart retains vendor groups, selection circles, and View links. Opening a group selects it and opens its review.
-
-- In the main cart, tapping a vendor selection circle opens Review order immediately, using the same action as the vendor group header.
+- Match the Transaction Cycle design at the existing mobile UI scale. Use Poppins, 16px gutters, the established primary orange, and the shared color tokens.
+- Product Details supports up to five uncropped product photos with swipe navigation and page indicators. Use square orange plus and gray minus quantity buttons with at least 44px touch targets. Product Details offers Add to Basket.
+- Basket groups products by vendor. The vendor chevron opens the vendor profile, and each group has its own Checkout action that opens Checkout directly. Remove the intermediate Review order screen and selection controls.
+- Checkout offers Pickup and Delivery. Pickup records the chosen date and time window and shows a coming soon alert for View pickup location. Delivery requires a saved address. Keep the address-required warning above Place order when no delivery address is selected.
+- Order confirmation uses a green success indicator and a receipt with order details, View order, and Continue shopping actions.
 
 - Manage consumer delivery addresses through Profile’s My Address screen. Checkout Add address opens that screen and reloads owned addresses on return.
 - Use Google Maps on web, Android, and iOS, with debounced Places (New) search and explicit suggestion selection before recentering. Keep server geocoding credentials out of client bundles. Google Geocoding is primary, with Places Details and LocationIQ available when that service fails.
@@ -45,7 +41,7 @@
 - Let consumers set or clear the default delivery address in Add and Edit address. Replacing an existing default requires a custom confirmation that identifies the previous default; cancellation preserves the unsaved form. Apply the replacement atomically on the server and confirm again if another address became the default before saving.
 - Keep the consumer's chosen delivery address locally per account, including after sign-out. Home displays its barangay, city, and province, and its address sheet lets the consumer choose another saved address. Without a local choice, select the default address or the earliest added address. Show "No location" and an Add address action when none exists. Checkout initially uses this same choice for Delivery, including when it is outside the first address page. Preserve a valid manual checkout choice during refresh and recalculate the fallback when a chosen address is removed. Home's nearby and distance calculations continue to use device location with the existing fallback.
 
-- Sort cart vendor groups by their most recently added cart item first, with cart item ID breaking timestamp ties. Preserve product order within each vendor group.
+- Sort basket vendor groups by their most recently added basket item first, with basket item ID breaking timestamp ties. Preserve product order within each vendor group.
 
 - Vendor order badges count New orders with pending status, matching the Vendor Orders New tab.
 
@@ -59,7 +55,7 @@
 
 - Product images from either source must stay uncropped. Profile images from either source must offer square cropping, then require avatar preview approval before upload. Canceling or leaving My Profile resets the preview. Confirm removal and delete its stored image.
 
-- Use Lucide icons throughout mobile screens and shared components, preserving existing icon sizing and behavior. Retain the original Ionicons cart/bag and basket icons as requested, including the 32px checkout empty-state basket, along with Google/Facebook brand assets and country flags where Lucide has no suitable equivalent. Match both bottom tab bars to the Home Screen.svg reference with 24px outline icons using a 1.5px stroke and smaller 10px Poppins Medium labels. Consumer tabs are Home, Explore, Orders, Notifications, and Profile, in that order. Use ClipboardList for the consumer Orders tab.
+- Use Lucide icons throughout mobile screens and shared components, preserving existing icon sizing and behavior. Retain the original Ionicons bag and basket icons as requested, including the 32px checkout empty-state basket, along with Google/Facebook brand assets and country flags where Lucide has no suitable equivalent. Match both bottom tab bars to the Home Screen.svg reference with 24px outline icons using a 1.5px stroke and smaller 10px Poppins Medium labels. Consumer tabs are Home, Explore, Orders, Notifications, and Profile, in that order. Use ClipboardList for the consumer Orders tab.
 - Keep Explore as a UI-only discovery preview with local sample content and interactions, without backend or database connections. Match the existing consumer design system and neighboring tab screen scale.
 
 - Keep local server environment files such as `apps/server/.env` ignored and out of version control. Use placeholder-only environment examples; never put Supabase service-role or secret keys in app bundles, committed environment files, or client-side configuration.

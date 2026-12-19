@@ -1,5 +1,5 @@
 import { supabase } from "@/src/config/supabaseClient";
-import { addCartItem } from "@/src/features/app/ordering/api";
+import { addBasketItem } from "@/src/features/app/ordering/api";
 import { getBaseWeightGrams } from "@/src/features/app/ordering/pricing";
 
 export type QuickAddProduct = {
@@ -45,7 +45,7 @@ export const quickAddHomeProduct = async (productId: string) => {
 
   if (allowsPortions) return product;
 
-  await addCartItem(numericId, 1, 0);
+  await addBasketItem(numericId, 1, 0);
 
   return null;
 };

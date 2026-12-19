@@ -26,7 +26,7 @@ const loadModule = (filename, mocks = {}) => {
   return module.exports;
 };
 
-const grouping = loadModule("features/app/cart/groupCartItems.ts", {
+const grouping = loadModule("features/app/basket/groupBasketItems.ts", {
   "@/src/config/supabaseClient": {},
   "@/src/features/app/ordering/pricing": loadModule(
     "features/app/ordering/pricing.ts",
@@ -62,12 +62,12 @@ test("a vendor's newest addition determines its position without rearranging its
   ];
 
   assert.deepEqual(
-    Array.from(grouping.groupCartItems(rows), (group) => group.vendorId),
+    Array.from(grouping.groupBasketItems(rows), (group) => group.vendorId),
     [30, 20, 10],
   );
 
   rows.push(cartRow(4, 10, "2026-12-12T04:00:00Z"));
-  const groups = grouping.groupCartItems(rows);
+  const groups = grouping.groupBasketItems(rows);
 
   assert.deepEqual(
     Array.from(groups, (group) => group.vendorId),
@@ -92,12 +92,12 @@ test("addition timestamps take precedence over IDs and equal timestamps have sta
   ];
 
   assert.deepEqual(
-    Array.from(grouping.groupCartItems(rows), (group) => group.vendorId),
+    Array.from(grouping.groupBasketItems(rows), (group) => group.vendorId),
     [20, 10, 30],
   );
 });
 
-test("new additions on later cart pages still move their vendor group first", async () => {
+test("new additions on later basket pages still move their vendor group first", async () => {
   const rows = Array.from({ length: 101 }, (_, index) =>
     cartRow(index + 1, 20, "2026-12-12T02:00:00Z"),
   );
@@ -129,7 +129,7 @@ test("new additions on later cart pages still move their vendor group first", as
       error: null,
     }),
   };
-  const reader = loadModule("features/app/cart/readCart.ts", {
+  const reader = loadModule("features/app/basket/readBasket.ts", {
     "@/src/config/supabaseClient": {
       supabase: {
         from: (table) =>
@@ -145,13 +145,13 @@ test("new additions on later cart pages still move their vendor group first", as
       },
     },
   });
-  const savedRows = await reader.readCart("buyer", () => true);
+  const savedRows = await reader.readBasket("buyer", () => true);
 
   assert.equal(savedRows.length, 102);
   assert.match(selectedColumns, /\badded_at\b/);
   assert.deepEqual(cursors, [0, 100]);
   assert.deepEqual(
-    Array.from(grouping.groupCartItems(savedRows), (group) => group.vendorId),
+    Array.from(grouping.groupBasketItems(savedRows), (group) => group.vendorId),
     [10, 20],
   );
 });

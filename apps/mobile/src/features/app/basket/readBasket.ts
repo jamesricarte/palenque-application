@@ -1,19 +1,19 @@
 import { supabase } from "@/src/config/supabaseClient";
-import type { CartItemRow } from "@/src/features/app/cart/types";
+import type { BasketItemRow } from "@/src/features/app/basket/types";
 
 const pageSize = 100;
 
-export const readCart = async (userId: string, isCurrent: () => boolean) => {
-  const cart = await supabase
+export const readBasket = async (userId: string, isCurrent: () => boolean) => {
+  const basket = await supabase
     .from("carts")
     .select("id")
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (cart.error) throw cart.error;
-  if (!cart.data || !isCurrent()) return [];
+  if (basket.error) throw basket.error;
+  if (!basket.data || !isCurrent()) return [];
 
-  const rows: CartItemRow[] = [];
+  const rows: BasketItemRow[] = [];
   let lastId = 0;
 
   while (isCurrent()) {
@@ -28,11 +28,11 @@ export const readCart = async (userId: string, isCurrent: () => boolean) => {
         )
       `,
       )
-      .eq("cart_id", cart.data.id)
+      .eq("cart_id", basket.data.id)
       .gt("id", lastId)
       .order("id")
       .limit(pageSize)
-      .overrideTypes<CartItemRow[], { merge: false }>();
+      .overrideTypes<BasketItemRow[], { merge: false }>();
 
     if (page.error) throw page.error;
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 
+import { useProductGallery } from "@/src/features/app/vendor-products/useProductGallery";
 import { useAuth } from "@/src/hooks/useAuth";
 import {
   getVendorProduct,
@@ -35,6 +36,7 @@ const emptyForm: ProductForm = {
 
 export const useEditVendorProduct = () => {
   const auth = useAuth();
+  const gallery = useProductGallery();
   const params = useLocalSearchParams<{ productId?: string | string[] }>();
   const productId = Number(
     Array.isArray(params.productId) ? params.productId[0] : params.productId,
@@ -61,7 +63,8 @@ export const useEditVendorProduct = () => {
   const selectedUnit = units.find((unit) => unit.id === form.unit) ?? null;
   const canOfferPortions = isPortionUnit(selectedUnit?.name);
   const hasChanges =
-    !!product && hasProductChanges(form, product, !!approvedImage);
+    !!product &&
+    hasProductChanges(form, product, !!approvedImage || gallery.changed);
   const validationError = validateProductForm(form, categories, units);
   const canSave =
     canManage && hasChanges && !validationError && !pendingImage && !saving;
@@ -82,6 +85,15 @@ export const useEditVendorProduct = () => {
       if (requestId !== requestVersion.current) return;
 
       setProduct(response.product);
+      gallery.initialize(
+        response.product.image_paths?.length
+          ? response.product.image_paths
+          : response.product.image_path
+            ? [response.product.image_path]
+            : [],
+        response.product.imageUrls ??
+          (response.product.imageUrl ? [response.product.imageUrl] : []),
+      );
       setForm(getProductForm(response.product));
       setCategories(response.categories);
       setUnits(response.units);
@@ -100,7 +112,7 @@ export const useEditVendorProduct = () => {
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [auth.session?.user.id, productId]);
+  }, [auth.session?.user.id, productId, gallery.initialize]);
 
   useEffect(() => {
     if (!auth.isLoading) void fetchProduct();
@@ -197,6 +209,7 @@ export const useEditVendorProduct = () => {
         stock: Number(form.stock),
         expectedStock: Number(product.stock),
         status: form.status,
+        ...(gallery.changed ? { images: gallery.requestImages() } : {}),
         ...(approvedImage
           ? {
               image: {
@@ -227,6 +240,7 @@ export const useEditVendorProduct = () => {
   };
 
   return {
+    gallery,
     product,
     form,
     categories,

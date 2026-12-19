@@ -15,6 +15,8 @@ export type VendorProduct = {
   stock: number;
   status: VendorProductStatus;
   image_path: string | null;
+  image_paths?: string[] | null;
+  imageUrls?: string[];
   created_at: string;
   imageUrl: string | null;
 };
@@ -30,6 +32,7 @@ export type UpdateVendorProductInput = {
   stock: number;
   expectedStock?: number;
   status: "active" | "disabled";
+  images?: ({ path: string } | { base64: string; contentType: "image/jpeg" | "image/png" | "image/webp" })[];
   image?: {
     base64: string;
     contentType: "image/jpeg" | "image/png" | "image/webp";
@@ -59,5 +62,5 @@ export type CreateVendorProductInput = Omit<
   UpdateVendorProductInput,
   "productId" | "status" | "image" | "expectedStock"
 > & {
-  image: NonNullable<UpdateVendorProductInput["image"]>;
+  image?: NonNullable<UpdateVendorProductInput["image"]>;
 };

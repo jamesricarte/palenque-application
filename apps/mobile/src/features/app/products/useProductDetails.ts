@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 
 import { supabase } from "@/src/config/supabaseClient";
-import { addCartItem } from "@/src/features/app/ordering/api";
+import { addBasketItem } from "@/src/features/app/ordering/api";
 import {
   getBaseWeightGrams,
   getPortionPrice,
@@ -14,7 +14,7 @@ import type {
   ProductDetailsRow,
 } from "@/src/features/app/products/types";
 import { useAuth } from "@/src/hooks/useAuth";
-import { useCartCount } from "@/src/hooks/useCartCount";
+import { useBasketCount } from "@/src/hooks/useBasketCount";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { getInitials } from "@palenque/shared-utils";
 
@@ -23,7 +23,7 @@ const maximumQuantity = 2147483647;
 export const useProductDetails = () => {
   const params = useLocalSearchParams<{ productId: string }>();
   const auth = useAuth();
-  const cart = useCartCount();
+  const basket = useBasketCount();
   const snackbar = useSnackbar();
   const productId = Number(params.productId);
   const mutationLock = useRef(false);
@@ -65,7 +65,7 @@ export const useProductDetails = () => {
             .from("products")
             .select(
               `
-              id, name, description, price, stock, allows_portions, image_path,
+              id, name, description, price, stock, allows_portions, image_path, image_paths,
               units(name),
               vendors(id, description, vendor_status, markets(name), users(first_name, last_name, profile_image_path))
             `,
@@ -193,7 +193,7 @@ export const useProductDetails = () => {
     else router.replace("/(app)/(consumer-tabs)/home");
   };
 
-  const handleAddToCart = async () => {
+  const handleAddToBasket = async () => {
     if (!product || !canPurchase || mutationLock.current) return;
     if (!auth.session) {
       router.push("/(auth)/login");
@@ -206,9 +206,9 @@ export const useProductDetails = () => {
     Keyboard.dismiss();
 
     try {
-      await addCartItem(product.id, quantity, portionGrams);
-      void cart.fetchCartCount();
-      snackbar.showSnackbar("Added to your cart");
+      await addBasketItem(product.id, quantity, portionGrams);
+      void basket.fetchBasketCount();
+      snackbar.showSnackbar("Added to your basket");
     } catch (error) {
       setAddError(
         error instanceof Error
@@ -240,7 +240,16 @@ export const useProductDetails = () => {
     isAdding,
     canPurchase,
     addError,
-    cartCount: cart.cartCount,
+    basketCount: basket.basketCount,
+    productImages: (product?.image_paths?.length
+      ? product.image_paths
+      : product?.image_path
+        ? [product.image_path]
+        : []
+    ).map(
+      (path) =>
+        supabase.storage.from("products").getPublicUrl(path).data.publicUrl,
+    ),
     productImage: product?.image_path
       ? supabase.storage.from("products").getPublicUrl(product.image_path).data
           .publicUrl
@@ -266,10 +275,10 @@ export const useProductDetails = () => {
     changeQuantity,
     handleBack,
     handleRetry: () => setRetryKey((current) => current + 1),
-    handleOpenCart: () => router.push("/(app)/cart"),
+    handleOpenBasket: () => router.push("/(app)/basket"),
     handleOpenVendor: () => {
       if (vendor) router.push(`/(app)/vendors/${vendor.id}`);
     },
-    handleAddToCart,
+    handleAddToBasket,
   };
 };

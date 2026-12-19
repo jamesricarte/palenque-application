@@ -1,5 +1,8 @@
 import { supabase } from "@/src/config/supabaseClient";
-import type { CartGroup, CartItemRow } from "@/src/features/app/cart/types";
+import type {
+  BasketGroup,
+  BasketItemRow,
+} from "@/src/features/app/basket/types";
 import {
   getBaseWeightGrams,
   getPortionPrice,
@@ -7,8 +10,8 @@ import {
 } from "@/src/features/app/ordering/pricing";
 import { getInitials } from "@palenque/shared-utils";
 
-export const groupCartItems = (rows: CartItemRow[]): CartGroup[] => {
-  const groups = new Map<number | null, CartGroup>();
+export const groupBasketItems = (rows: BasketItemRow[]): BasketGroup[] => {
+  const groups = new Map<number | null, BasketGroup>();
   const latestItems = new Map<number | null, { addedAt: number; id: number }>();
   const productUsage = new Map<number, number>();
   const lines = rows.map((row) => {

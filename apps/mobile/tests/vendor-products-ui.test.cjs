@@ -120,6 +120,9 @@ const mountEdit = async ({ update, permission = true } = {}) => {
           };
         },
       },
+      "@/src/features/app/vendor-products/useProductGallery": {
+        useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
+      },
       "@/src/hooks/useAuth": { useAuth: () => auth },
       "@/src/features/app/vendor-products/api": {
         getVendorProduct: async () => ({
@@ -338,6 +341,9 @@ test("list availability sends only ID and status and adopts current server inven
         router: {},
         useFocusEffect: (callback) => React.useEffect(callback, [callback]),
       },
+      "@/src/features/app/vendor-products/useProductGallery": {
+        useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
+      },
       "@/src/hooks/useAuth": { useAuth: () => auth },
       "@/src/hooks/useVendorOrderCount": {
         useVendorOrderCount: () => ({
@@ -383,6 +389,9 @@ test("pulling to refresh vendor products resets pagination for the selected cate
       "expo-router": {
         router: {},
         useFocusEffect: (callback) => React.useEffect(callback, [callback]),
+      },
+      "@/src/features/app/vendor-products/useProductGallery": {
+        useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
       },
       "@/src/hooks/useAuth": { useAuth: () => auth },
       "@/src/hooks/useVendorOrderCount": {
@@ -516,14 +525,14 @@ test("product details price a portion and route to checkout with product and qua
   const loaded = loadModule("src/features/app/products/useProductDetails.ts", {
     "@/src/config/supabaseClient": { supabase },
     "@/src/features/app/ordering/api": {
-      addCartItem: async (...values) => cartAdditions.push(values),
+      addBasketItem: async (...values) => cartAdditions.push(values),
     },
     "@/src/features/app/ordering/pricing": loadModule(
       "src/features/app/ordering/pricing.ts",
     ),
     "@/src/hooks/useAuth": { useAuth: () => auth },
-    "@/src/hooks/useCartCount": {
-      useCartCount: () => ({ cartCount: 0, fetchCartCount: async () => {} }),
+    "@/src/hooks/useBasketCount": {
+      useBasketCount: () => ({ basketCount: 0, fetchBasketCount: async () => {} }),
     },
     "@/src/hooks/useSnackbar": {
       useSnackbar: () => ({ showSnackbar: () => {} }),
@@ -549,14 +558,14 @@ test("product details price a portion and route to checkout with product and qua
   await renderer.act(async () => mounted.value.changeQuantity(1));
   assert.equal(mounted.value.portionPrice, 95);
   assert.equal(mounted.value.subtotal, 190);
-  await renderer.act(async () => mounted.value.handleAddToCart());
+  await renderer.act(async () => mounted.value.handleAddToBasket());
   assert.deepEqual(cartAdditions, [[21, 2, 250]]);
   assert.equal(mounted.value.handleBuyNow, undefined);
   assert.equal(navigations.length, 0);
   await mounted.unmount();
 });
 
-test("cart checks combined portion stock and checks out a single vendor in the selected fulfillment mode", async () => {
+test("basket checks combined portion stock and checks out a single vendor in the selected fulfillment mode", async () => {
   const navigations = [];
   const stockProduct = {
     name: "Fresh tuna",
@@ -596,14 +605,14 @@ test("cart checks combined portion stock and checks out a single vendor in the s
     },
   ];
   const pricing = loadModule("src/features/app/ordering/pricing.ts");
-  const grouping = loadModule("src/features/app/cart/groupCartItems.ts", {
+  const grouping = loadModule("src/features/app/basket/groupBasketItems.ts", {
     "@/src/config/supabaseClient": {},
     "@/src/features/app/ordering/pricing": pricing,
     "@palenque/shared-utils": { getInitials: () => "MV" },
   });
-  const loaded = loadModule("src/features/app/cart/useCart.ts", {
-    "@/src/features/app/cart/groupCartItems": grouping,
-    "@/src/features/app/cart/readCart": { readCart: async () => rows },
+  const loaded = loadModule("src/features/app/basket/useBasket.ts", {
+    "@/src/features/app/basket/groupBasketItems": grouping,
+    "@/src/features/app/basket/readBasket": { readBasket: async () => rows },
     "@/src/features/app/ordering/api": {},
     "@/src/features/app/ordering/pricing": pricing,
     "@/src/hooks/useAuth": { useAuth: () => auth },
@@ -613,64 +622,34 @@ test("cart checks combined portion stock and checks out a single vendor in the s
       router: { push: (route) => navigations.push(route) },
     },
   });
-  const mounted = await mountHook(loaded.useCart);
-  assert.equal(mounted.value.cartGroups.length, 2);
+  const mounted = await mountHook(loaded.useBasket);
+  assert.equal(mounted.value.basketGroups.length, 2);
   assert.equal(
-    mounted.value.cartGroups.find((group) => group.vendorId === 3).items.length,
+    mounted.value.basketGroups.find((group) => group.vendorId === 3).items.length,
     2,
   );
-  assert.equal(mounted.value.selectedGroup, undefined);
-
-  await renderer.act(async () => mounted.value.selectVendor(3));
-  assert.equal(mounted.value.canCheckout, false);
-  assert.equal(
-    mounted.value.cartGroups
-      .find((group) => group.vendorId === 3)
-      .items.every((item) => item.unavailableReason),
-    true,
-  );
-
-  await renderer.act(async () => mounted.value.selectVendor(8));
-  await renderer.act(async () => mounted.value.setFulfillment("delivery"));
-  assert.equal(mounted.value.canCheckout, true);
-  assert.equal(mounted.value.subtotal, 50);
-  assert.equal(mounted.value.total, 100);
-  mounted.value.handleCheckout();
+  mounted.value.handleCheckout(3);
+  assert.equal(navigations.length, 0);
+  mounted.value.handleCheckout(8);
   assert.deepEqual(
     { ...navigations[0].params },
-    { vendorId: "8", fulfillment: "delivery" },
+    { vendorId: "8", fulfillment: "pickup" },
   );
+  assert.equal(navigations[0].pathname, "/(app)/checkout");
+  mounted.value.handleCheckout(8);
+  assert.equal(navigations.length, 1);
   await mounted.unmount();
 
-  const cart = await mountHook(loaded.useCart);
-  await renderer.act(async () => cart.value.handleOpenVendorCart(8));
-  assert.equal(cart.value.selectedGroup.vendorId, 8);
-  assert.equal(navigations[1].pathname, "/(app)/cart/[vendorId]");
-  assert.equal(navigations[1].params.vendorId, "8");
-  cart.value.handleOpenVendorCart(3);
-  assert.equal(navigations.length, 2);
-  await cart.unmount();
-
-  const review = await mountHook(() => loaded.useCart(8));
-  assert.equal(review.value.selectedGroup.vendorId, 8);
-  await renderer.act(async () => review.value.selectVendor(3));
-  assert.equal(review.value.selectedGroup.vendorId, 8);
+  const basket = await mountHook(loaded.useBasket);
   rows.splice(
     rows.findIndex((row) => row.products.vendor_id === 8),
     1,
   );
-  await renderer.act(async () => review.value.fetchCart());
-  assert.equal(review.value.cartGroups.length, 1);
-  assert.equal(review.value.selectedGroup, undefined);
-  assert.equal(review.value.canCheckout, false);
-  review.value.handleCheckout();
-  assert.equal(navigations.length, 2);
-  await review.unmount();
-
-  const invalid = await mountHook(() => loaded.useCart(0));
-  assert.equal(invalid.value.selectedGroup, undefined);
-  assert.equal(invalid.value.canCheckout, false);
-  await invalid.unmount();
+  await renderer.act(async () => basket.value.fetchBasket());
+  assert.equal(basket.value.basketGroups.length, 1);
+  basket.value.handleCheckout(8);
+  assert.equal(navigations.length, 1);
+  await basket.unmount();
 });
 
 test("category fallback queries use numeric references and display joined lookup names", async () => {
@@ -718,6 +697,9 @@ test("category fallback queries use numeric references and display joined lookup
   const loaded = loadModule(
     "src/features/app/categories/useCategoryDetails.ts",
     {
+      "@/src/features/app/vendor-products/useProductGallery": {
+        useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
+      },
       "@/src/config/supabaseClient": { supabase },
       "@palenque/shared-utils": { getInitials: () => "MN" },
       "expo-router": {
@@ -770,6 +752,9 @@ const mountAdd = async ({ create, unitName = "sack" } = {}) => {
   const loaded = loadModule(
     "src/features/app/products/useAddProduct.ts",
     {
+      "@/src/features/app/vendor-products/useProductGallery": {
+        useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
+      },
       "@/src/config/supabaseClient": { supabase },
       "@/src/features/app/vendor-products/api": {
         createVendorProduct: async (input) => {

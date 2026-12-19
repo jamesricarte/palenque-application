@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ChevronRight, ImageIcon } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -19,6 +19,7 @@ import { QuantityStepper } from "@/src/features/app/ordering/components/Quantity
 import { formatMoney } from "@/src/features/app/ordering/pricing";
 import { PortionSelector } from "@/src/features/app/products/components/PortionSelector";
 import ProductDetailsLoadingSkeleton from "@/src/features/app/products/components/ProductDetailsLoadingSkeleton";
+import { ProductImageGallery } from "@/src/features/app/products/components/ProductImageGallery";
 import { useProductDetails } from "@/src/features/app/products/useProductDetails";
 
 const ProductDetailsScreen = () => {
@@ -33,16 +34,16 @@ const ProductDetailsScreen = () => {
         onBack={details.handleBack}
         action={
           <Pressable
-            accessibilityLabel={`My cart, ${details.cartCount} items`}
+            accessibilityLabel={`My basket, ${details.basketCount} items`}
             accessibilityRole="button"
             className="relative h-11 w-11 items-center justify-center"
-            onPress={details.handleOpenCart}
+            onPress={details.handleOpenBasket}
           >
             <Ionicons name="bag-outline" size={26} color={themeColors.text} />
-            {details.cartCount > 0 ? (
+            {details.basketCount > 0 ? (
               <View className="absolute -right-1 -top-1 min-w-[18px] items-center rounded-full bg-primary-500 px-1">
                 <Text className="text-[11px] font-semibold leading-[18px] text-white">
-                  {details.cartCount > 99 ? "99+" : details.cartCount}
+                  {details.basketCount > 99 ? "99+" : details.basketCount}
                 </Text>
               </View>
             ) : null}
@@ -63,18 +64,7 @@ const ProductDetailsScreen = () => {
             showsVerticalScrollIndicator={false}
           >
             <View className="gap-3 px-4 pb-5 pt-2">
-              {details.productImage ? (
-                <Image
-                  accessibilityLabel={details.product.name}
-                  className="h-[250px] w-full rounded-lg bg-surface"
-                  resizeMode="cover"
-                  source={{ uri: details.productImage }}
-                />
-              ) : (
-                <View className="h-[250px] w-full items-center justify-center rounded-lg bg-surface">
-                  <ImageIcon size={36} color={themeColors.muted} />
-                </View>
-              )}
+              <ProductImageGallery images={details.productImages} name={details.product.name} />
 
               <View className="flex-row items-start justify-between gap-3">
                 <View className="min-w-0 flex-1">
@@ -231,13 +221,13 @@ const ProductDetailsScreen = () => {
                 }}
                 className={`min-h-14 min-w-[120px] flex-1 items-center justify-center rounded-md bg-primary-500 px-4 py-4 ${!details.canPurchase || details.isAdding ? "opacity-60" : ""}`}
                 disabled={!details.canPurchase || details.isAdding}
-                onPress={details.handleAddToCart}
+                onPress={details.handleAddToBasket}
               >
                 {details.isAdding ? (
                   <ActivityIndicator size="small" color={themeColors.white} />
                 ) : (
                   <Text className="text-lg font-semibold text-white">
-                    Add to Cart
+                    Add to Basket
                   </Text>
                 )}
               </Pressable>

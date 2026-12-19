@@ -84,8 +84,8 @@ export const useProfile = () => {
     ),
   );
 
-  const onPressCart = () => {
-    if (!loggingOut.current) router.push("/(app)/cart");
+  const onPressBasket = () => {
+    if (!loggingOut.current) router.push("/(app)/basket");
   };
 
   const onPressViewProfile = () => {
@@ -132,7 +132,7 @@ export const useProfile = () => {
       ? false
       : auth.isLoading || Boolean(sessionUserId && !hasLoadedVendorApproval),
     loggingOut: logoutSnapshot !== null,
-    onPressCart,
+    onPressBasket,
     onPressViewProfile,
     onPressMyAddress,
     onPressBecomeVendor,

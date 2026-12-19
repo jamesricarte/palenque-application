@@ -1,14 +1,7 @@
-import {
-  ArrowLeft,
-  Check,
-  ChevronDown,
-  ImageIcon,
-  X,
-} from "lucide-react-native";
+import { ArrowLeft, ChevronDown } from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -23,7 +16,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { themeColors } from "@/src/constants/theme";
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
-import { ImageSourceBottomSheet } from "@/src/components/ui/ImageSourceBottomSheet";
+import { ProductGalleryEditor } from "@/src/features/app/vendor-products/components/ProductGalleryEditor";
 import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
 import { useEditVendorProduct } from "@/src/features/app/vendor-products/edit/useEditVendorProduct";
 import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
@@ -79,71 +72,7 @@ const EditVendorProductScreen = () => {
             showsVerticalScrollIndicator={false}
             contentContainerClassName="gap-4 p-4 pb-8"
           >
-            <View className="rounded-lg border border-border bg-white p-4">
-              <Text className="mb-3 text-base font-semibold text-ink">
-                Product photo
-              </Text>
-              <View className="overflow-hidden rounded-lg bg-surface">
-                {edit.imageUri ? (
-                  <Image
-                    source={{ uri: edit.imageUri }}
-                    className="h-48 w-full"
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View className="h-48 items-center justify-center">
-                    <ImageIcon size={40} color={themeColors.muted} />
-                  </View>
-                )}
-              </View>
-              {edit.pendingImage ? (
-                <View className="mt-3 flex-row items-center justify-between gap-3">
-                  <Text className="flex-1 font-sans text-sm text-muted">
-                    Use this photo?
-                  </Text>
-                  <Pressable
-                    onPress={edit.handleCancelImage}
-                    className="h-11 w-11 items-center justify-center rounded-full border border-border"
-                    accessibilityLabel="Cancel photo preview"
-                  >
-                    <X size={22} color={themeColors.muted} />
-                  </Pressable>
-                  <Pressable
-                    onPress={edit.handleApproveImage}
-                    className="h-11 w-11 items-center justify-center rounded-full bg-secondary-500"
-                    accessibilityLabel="Approve product photo"
-                  >
-                    <Check size={22} color={themeColors.white} />
-                  </Pressable>
-                </View>
-              ) : (
-                <View className="mt-3 flex-row flex-wrap items-center justify-between gap-3">
-                  <Pressable
-                    onPress={edit.handlePickImage}
-                    disabled={edit.saving}
-                    className="py-2"
-                  >
-                    <Text className="text-sm font-medium text-primary-500">
-                      Choose a new photo
-                    </Text>
-                  </Pressable>
-                  {edit.approvedImage && (
-                    <Pressable
-                      onPress={edit.handleRestoreImage}
-                      disabled={edit.saving}
-                      className="py-2"
-                    >
-                      <Text className="font-sans text-sm text-muted">
-                        Keep original
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
-              )}
-              <Text className="mt-2 font-sans text-xs leading-5 text-muted">
-                JPEG, PNG, or WebP. Up to 5 MB.
-              </Text>
-            </View>
+            <ProductGalleryEditor gallery={edit.gallery} disabled={edit.saving || !edit.canManage} />
             <View className="gap-4 rounded-lg border border-border bg-white p-4">
               <Text className="text-base font-semibold text-ink">
                 Product information
@@ -311,11 +240,6 @@ const EditVendorProductScreen = () => {
         </KeyboardAvoidingView>
       )}
       {/* Modals */}
-      <ImageSourceBottomSheet
-        visible={edit.imageSourceOpen}
-        onClose={edit.closeImageSource}
-        onSelect={edit.handleSelectImageSource}
-      />
       <OptionBottomSheet
         visible={edit.categoryOpen && !edit.saving}
         title="Select category"
