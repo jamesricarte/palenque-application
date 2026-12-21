@@ -1,11 +1,13 @@
-import { ArrowLeft, Banknote } from "lucide-react-native";
+import VendorOrderConfirmationModal from "@/src/features/app/orders/components/VendorOrderConfirmationModal";
+import { ArrowLeft, ClipboardList } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
+import { router } from "expo-router";
+import VendorOrderCard from "@/src/features/app/orders/components/VendorOrderCard";
 import {
   View,
   Text,
   Pressable,
-  Image,
   RefreshControl,
   ScrollView,
 } from "react-native";
@@ -14,26 +16,20 @@ import { StatusBar } from "expo-status-bar";
 import { useVendorOrders } from "@/src/features/app/orders/useVendorOrders";
 import VendorOrdersLoadingSkeleton from "@/src/features/app/orders/components/VendorOrdersLoadingSkeleton";
 
-const statusLabelMap = {
-  pending: "New",
-  confirmed: "Confirmed",
-  preparing: "Preparing",
-  ready: "Ready",
-  completed: "Completed",
-  cancelled: "Cancelled",
-} as const;
-
-const statusClassNameMap = {
-  pending: "bg-secondary-500",
-  confirmed: "bg-secondary-500",
-  preparing: "bg-secondary-500",
-  ready: "bg-secondary-500",
-  completed: "bg-brandBlack-400",
-  cancelled: "bg-red-500",
+const emptyStateCopy = {
+  All: ["No orders yet", "Orders from customers will appear here."],
+  New: ["No new orders", "Orders waiting for your confirmation will appear here."],
+  Confirmed: ["No confirmed orders", "Accepted orders will appear here until you start preparing them."],
+  Preparing: ["No orders being prepared", "Orders you are preparing will appear here."],
+  Ready: ["No orders ready yet", "Orders ready for pickup or delivery will appear here."],
+  "Picked up": ["No orders in transit", "Orders collected by a rider will appear here."],
+  Completed: ["No completed orders yet", "Orders will appear here after pickup or delivery is complete."],
+  Cancelled: ["No cancelled orders", "Cancelled orders will appear here."],
 } as const;
 
 const VendorOrdersScreen = () => {
   const orderList = useVendorOrders();
+  const [emptyTitle, emptyDescription] = emptyStateCopy[orderList.activeTab];
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -113,170 +109,49 @@ const VendorOrdersScreen = () => {
         {orderList.loading ? (
           <VendorOrdersLoadingSkeleton />
         ) : orderList.orders.length === 0 && !orderList.loadError ? (
-          <View className="items-center justify-center py-12">
-            <Text className="font-sans text-base text-white-700">
-              No orders found.
+          <View className="items-center justify-center px-4 py-16">
+            <View className="h-20 w-20 items-center justify-center rounded-full bg-primary-50">
+              <ClipboardList size={34} color={themeColors.primary} />
+            </View>
+            <Text className="mt-5 text-center text-xl font-semibold text-brandBlack-500">
+              {emptyTitle}
+            </Text>
+            <Text className="mt-3 text-center font-sans text-base leading-6 text-white-700">
+              {emptyDescription}
             </Text>
           </View>
         ) : (
           <View className="gap-4">
             {orderList.orders.map((order) => {
-              const isProcessing = orderList.processingOrderId === order.id;
-
               return (
-                <View
+                <VendorOrderCard
                   key={order.id}
-                  className="p-4 bg-white border rounded-lg border-white-600"
-                >
-                  {/* Top Row */}
-                  <View className="flex-row items-start justify-between mb-6">
-                    <View className="flex-1 pr-3">
-                      <Text className="mb-1 text-xl font-medium text-brandBlack-500">
-                        Order #{order.orderNumber}
-                      </Text>
-                      <Text className="font-sans mt-1 text-lg text-white-700">
-                        {order.customerName} ·{" "}
-                        {order.fulfillment === "pickup" ? "Pickup" : "Delivery"}
-                      </Text>
-                    </View>
-
-                    <View
-                      className={`px-4 py-[6px] rounded-full ${statusClassNameMap[order.status]}`}
-                    >
-                      <Text className="font-sans text-[12px] text-white">
-                        {statusLabelMap[order.status]}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Products */}
-                  <View className="gap-3 mb-4">
-                    {order.orderItems.map((item) => (
-                      <View key={item.id} className="flex-row items-center">
-                        {item.image ? (
-                          <Image
-                            source={{ uri: item.image }}
-                            className="w-[52px] h-[52px] rounded-lg"
-                            resizeMode="cover"
-                          />
-                        ) : (
-                          <View className="w-[52px] h-[52px] rounded-lg bg-surface" />
-                        )}
-
-                        <View className="flex-1 ml-3">
-                          <Text className="text-base font-medium text-brandBlack-500">
-                            {item.name}
-                          </Text>
-                          <Text className="font-sans text-[13px] text-white-700">
-                            {item.unit}
-                          </Text>
-                          <Text className="font-sans text-base text-primary-500">
-                            {item.priceLabel}
-                          </Text>
-                        </View>
-
-                        <Text className="font-sans text-base text-white-700">
-                          Qty:{item.quantity}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  {/* Total */}
-                  <View className="flex-row items-center justify-between mb-4">
-                    <Text className="text-lg font-medium text-brandBlack-500">
-                      Total Amount:
-                    </Text>
-                    <Text className="text-lg font-medium text-primary-500">
-                      {order.totalAmount}
-                    </Text>
-                  </View>
-
-                  {/* Date and Payment */}
-                  <View className="flex-row items-center justify-between mb-5">
-                    <Text className="text-[15px] font-medium text-white-700">
-                      {order.createdAt}
-                    </Text>
-
-                    <View className="flex-row items-center gap-1">
-                      <Banknote
-                        size={24}
-                        color={themeColors.muted}
-                        opacity={0.75}
-                      />
-                      <Text className="text-[15px] font-medium text-white-700">
-                        {order.paymentMethod}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Buttons */}
-                  {order.status === "pending" ? (
-                    <View className="flex-row gap-3">
-                      <Pressable
-                        className={`items-center justify-center flex-1 py-2 rounded-lg bg-primary-500 ${
-                          isProcessing ? "opacity-70" : ""
-                        }`}
-                        onPress={() => orderList.handleAcceptOrder(order.id)}
-                        disabled={isProcessing}
-                      >
-                        <Text className="text-base font-semibold text-white">
-                          Accept Order
-                        </Text>
-                      </Pressable>
-
-                      <Pressable
-                        className={`items-center justify-center flex-1 py-2 bg-white border rounded-lg border-white-600 ${
-                          isProcessing ? "opacity-70" : ""
-                        }`}
-                        onPress={() => orderList.handleDeclineOrder(order.id)}
-                        disabled={isProcessing}
-                      >
-                        <Text className="font-sans text-base text-brandBlack-500">
-                          Decline Order
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <Pressable
-                      className={`items-center justify-center py-2 rounded-lg bg-primary-500 ${
-                        isProcessing ||
-                        order.status === "completed" ||
-                        order.status === "cancelled"
-                          ? "opacity-70"
-                          : ""
-                      }`}
-                      onPress={() =>
-                        orderList.handleAdvanceOrderStatus(
-                          order.id,
-                          order.status,
-                        )
-                      }
-                      disabled={
-                        isProcessing ||
-                        order.status === "completed" ||
-                        order.status === "cancelled"
-                      }
-                    >
-                      <Text className="text-base font-semibold text-white">
-                        {order.status === "confirmed"
-                          ? "Start Preparing"
-                          : order.status === "preparing"
-                            ? "Done Preparing"
-                            : order.status === "ready"
-                              ? "Complete Order"
-                              : order.status === "cancelled"
-                                ? "Order Cancelled"
-                                : "Order Completed"}
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
+                  order={order}
+                  orderList={orderList}
+                  onPress={() => router.push({ pathname: "/(app)/orders/vendor-details", params: { id: order.id } })}
+                />
               );
             })}
           </View>
         )}
+        {orderList.hasMore && (
+          <Pressable onPress={orderList.handleLoadMore} className="items-center py-4">
+            <Text className="font-medium text-primary-500">Load more orders</Text>
+          </Pressable>
+        )}
       </ScrollView>
+
+      {/* Modals */}
+      {orderList.confirmation && (
+        <VendorOrderConfirmationModal
+          action={orderList.confirmation.action}
+          alreadyPaid={orderList.confirmation.alreadyPaid}
+          busy={orderList.processingOrderId !== null}
+          error={orderList.actionError}
+          onClose={orderList.closeConfirmation}
+          onConfirm={orderList.confirmOrderAction}
+        />
+      )}
     </SafeAreaView>
   );
 };

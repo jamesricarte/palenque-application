@@ -6,7 +6,7 @@ import {
   Phone,
   ShieldCheck,
 } from "lucide-react-native";
-import { ScrollView, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import useProfile from "@/src/features/profile/useProfile";
@@ -31,18 +31,25 @@ const ProfileScreen = () => {
         </View>
 
         <View className="items-center rounded-xl border border-white-600 bg-white p-5">
-          <View className="h-20 w-20 items-center justify-center rounded-full border-2 border-primary-100 bg-primary-50">
-            <Text className="text-2xl font-bold text-primary-500">
-              {profile.rider.initials}
-            </Text>
-          </View>
+          {profile.rider.avatar ? (
+            <Image
+              source={{ uri: profile.rider.avatar }}
+              className="h-20 w-20 rounded-full"
+            />
+          ) : (
+            <View className="h-20 w-20 items-center justify-center rounded-full border-2 border-primary-100 bg-primary-50">
+              <Text className="text-2xl font-bold text-primary-500">
+                {profile.rider.initials}
+              </Text>
+            </View>
+          )}
           <Text className="mt-3 text-lg font-semibold text-brandBlack-500">
             {profile.rider.firstName} {profile.rider.lastName}
           </Text>
           <View className="mt-1 flex-row items-center gap-1">
             <BadgeCheck size={15} color={themeColors.secondary} />
             <Text className="font-sans text-xs text-secondary-600">
-              Verified rider
+              Rider account
             </Text>
           </View>
           <Text className="mt-3 font-sans text-xs text-white-700">
@@ -76,7 +83,7 @@ const ProfileScreen = () => {
                 Service area
               </Text>
               <Text className="mt-0.5 text-sm font-medium text-brandBlack-500">
-                Legazpi City, Albay
+                {profile.rider.serviceArea}
               </Text>
             </View>
           </View>
@@ -111,6 +118,21 @@ const ProfileScreen = () => {
             </Text>
           </View>
         </View>
+        <View className="mt-5 flex-row items-center justify-between rounded-lg border border-white-600 bg-white p-4">
+          <Text className="font-medium text-brandBlack-500">
+            Available for deliveries
+          </Text>
+          <Switch
+            value={profile.isOnline}
+            onValueChange={profile.setAvailability}
+          />
+        </View>
+        <Pressable
+          onPress={profile.logout}
+          className="mt-4 items-center rounded-lg border border-white-600 bg-white p-4"
+        >
+          <Text className="font-medium text-primary-500">Sign out</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

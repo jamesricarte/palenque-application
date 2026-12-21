@@ -10,18 +10,58 @@ import { supabase } from "@/src/config/supabaseClient";
 import { useAuth } from "@/src/hooks/useAuth";
 import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { requestVendorDelivery } from "@/src/features/app/orders/vendorDeliveryApi";
+import { getPickupWindowLabel } from "@/src/features/app/checkout/pickupWindows";
+import { getInitials } from "@palenque/shared-utils";
 
-const orderTabs = ["New", "Confirmed", "Preparing", "Ready", "Completed", "Cancelled"];
+const orderTabs = ["All", "New", "Confirmed", "Preparing", "Ready", "Picked up", "Completed", "Cancelled"] as const;
+
+type OrderTab = typeof orderTabs[number];
 
 type VendorOrderStatus =
     | "pending"
     | "confirmed"
     | "preparing"
     | "ready"
+    | "picked_up"
     | "completed"
     | "cancelled";
+
+const statusByTab: Record<Exclude<OrderTab, "All">, VendorOrderStatus> = {
+    New: "pending",
+    Confirmed: "confirmed",
+    Preparing: "preparing",
+    Ready: "ready",
+    "Picked up": "picked_up",
+    Completed: "completed",
+    Cancelled: "cancelled",
+};
+
+type VendorDelivery = {
+    rider_id: string | null;
+    accepted_at: string | null;
+    picked_up_at: string | null;
+    delivered_at: string | null;
+    rider: {
+        first_name: string | null;
+        last_name: string | null;
+        phone: string | null;
+        profile_image_path: string | null;
+        profileImageUrl?: string;
+        vehicle: string | null;
+        plate_number: string | null;
+        service_area: string | null;
+    } | null;
+};
+
+export type VendorOrderAction = "confirmed" | "cancelled" | "preparing" | "ready" | "completed" | "paid";
+
+type OrderConfirmation = {
+    orderId: string;
+    action: VendorOrderAction;
+    alreadyPaid: boolean;
+};
 
 type VendorOrderItem = {
     id: string;
@@ -32,20 +72,33 @@ type VendorOrderItem = {
     image: string;
 };
 
-type VendorOrderCard = {
+export type VendorOrderCard = {
     id: string;
     orderNumber: string;
     customerName: string;
+    customerInitials: string;
+    customerImage: string;
+    customerPhone: string;
     status: VendorOrderStatus;
     totalAmount: string;
+    payableTotal: string;
+    deliveryFee: string;
+    pickupMarket: string;
     createdAt: string;
     paymentMethod: string;
+    paymentStatus: string;
     fulfillment: Fulfillment;
     orderItems: VendorOrderItem[];
+    deliveryAssigned: boolean | null;
+    deliveryAddress: string;
+    pickupDate: string;
+    pickupWindow: string;
+    actualPickupAt: string;
+    delivery: VendorDelivery | null;
 };
 
 type VendorOrdersSnapshot = {
-    vendorId: string | null;
+    key: string;
     orders: VendorOrderCard[];
     loadError: boolean;
 };
@@ -56,7 +109,7 @@ const getSingleRelation = <T>(value: T | T[] | null | undefined): T | null => {
     return Array.isArray(value) ? value[0] ?? null : value;
 };
 
-const formatCreatedAt = (value: string | null | undefined) => {
+export const formatVendorOrderTime = (value: string | null | undefined) => {
     if (!value) return "Unknown date";
 
     const date = new Date(value);
@@ -77,58 +130,84 @@ const formatCreatedAt = (value: string | null | undefined) => {
     return `${dateLabel}, ${timeLabel}`;
 };
 
-export const useVendorOrders = () => {
+export const useVendorOrders = (selectedOrderId?: string) => {
     const auth = useAuth();
     const vendorId = auth.vendorData?.id ?? null;
     const requestVersion = useRef(0);
     const currentVendorId = useRef(vendorId);
+    const currentRequestKey = useRef("");
 
-    const [activeTab, setActiveTab] = useState("New");
+    const submitting = useRef(false);
+
+    const [confirmation, setConfirmation] = useState<OrderConfirmation | null>(null);
+    const [actionError, setActionError] = useState("");
+    const [pageSize, setPageSize] = useState(20);
+    const [activeTab, setActiveTabState] = useState<OrderTab>("All");
     const [snapshot, setSnapshot] = useState<VendorOrdersSnapshot | null>(null);
     const [processingOrderId, setProcessingOrderId] = useState<string | null>(
         null,
     );
 
-    const currentSnapshot = snapshot?.vendorId === vendorId ? snapshot : null;
+    const snapshotKey = JSON.stringify([vendorId, selectedOrderId, activeTab]);
+    const requestKey = `${snapshotKey}:${pageSize}`;
+    const currentSnapshot = snapshot?.key === snapshotKey ? snapshot : null;
     const loading = auth.isLoading || !currentSnapshot;
 
+    const setActiveTab = (tab: OrderTab) => {
+        if (activeTab === tab) return;
+
+        requestVersion.current += 1;
+        setSnapshot(null);
+        setActiveTabState(tab);
+        setPageSize(20);
+    };
+
     currentVendorId.current = vendorId;
+    currentRequestKey.current = requestKey;
 
     const handleBack = () => {
         if (router.canGoBack()) router.back();
     };
 
     const fetchVendorOrders = useCallback(async () => {
-        if (auth.isLoading || currentVendorId.current !== vendorId) return;
+        if (auth.isLoading || currentRequestKey.current !== requestKey) return;
 
         const requestId = ++requestVersion.current;
         const isCurrentRequest = () =>
             requestId === requestVersion.current &&
-            currentVendorId.current === vendorId;
+            currentRequestKey.current === requestKey;
 
         try {
             if (!vendorId) {
-                setSnapshot({ vendorId, orders: [], loadError: false });
+                setSnapshot({ key: snapshotKey, orders: [], loadError: false });
                 return;
             }
 
-            const { data, error } = await supabase
+            let query = supabase
                 .from("vendor_orders")
                 .select(`
                     id,
                     status,
                     subtotal,
+                    actual_pickup_at,
                     order_id,
                     orders (
                         id,
                         order_number,
                         total_amount,
+                        delivery_fee,
+                        pickup_market_name,
                         payment_method,
+                        payment_status,
                         fulfillment,
                         created_at,
+                        delivery_address_snapshot,
+                        pickup_date,
+                        pickup_window,
                         users (
                             first_name,
-                            last_name
+                            last_name,
+                            profile_image_path
                         )
                     ),
                     order_items (
@@ -147,15 +226,62 @@ export const useVendorOrders = () => {
                 .eq("vendor_id", Number(vendorId))
                 .order("id", { ascending: false });
 
+            if (!selectedOrderId && activeTab !== "All") {
+                query = query.eq("status", statusByTab[activeTab]);
+            }
+
+            if (selectedOrderId) query = query.eq("id", Number(selectedOrderId));
+
+            const { data, error } = await query.range(0, pageSize - 1);
+
             if (!isCurrentRequest()) return;
             if (error) throw new Error(error.message);
+
+            const trackedOrders = (data ?? []).filter((item: any) =>
+                getSingleRelation(item.orders)?.fulfillment === "delivery" &&
+                (item.status === "ready" || Boolean(selectedOrderId)),
+            );
+            const assignmentEntries = await Promise.all(
+                trackedOrders.map(async (item) => {
+                    try {
+                        const result = await requestVendorDelivery<{
+                            delivery: VendorDelivery | null;
+                            customerPhone?: string | null;
+                        }>({
+                            action: "detail",
+                            vendorOrderId: item.id,
+                            includeRider: Boolean(selectedOrderId),
+                            includeCustomerPhone: Boolean(selectedOrderId),
+                        });
+
+                        const rider = result.delivery?.rider;
+
+                        if (rider?.profile_image_path) {
+                            rider.profileImageUrl = supabase.storage.from("users")
+                                .getPublicUrl(rider.profile_image_path).data.publicUrl;
+                        }
+
+                        return [String(item.id), result] as const;
+                    } catch {
+                        return [String(item.id), undefined] as const;
+                    }
+                }),
+            );
+            const assignments = Object.fromEntries(assignmentEntries);
+
+            if (!isCurrentRequest()) return;
 
             const mappedOrders = (data ?? []).map<VendorOrderCard>((vendorOrder: any) => {
                 const order = getSingleRelation(vendorOrder?.orders);
                 const customer = getSingleRelation(order?.users);
-                const firstName = customer?.first_name ?? "Unknown";
-                const lastName = customer?.last_name ?? "Customer";
+                const firstName = customer?.first_name?.trim() ?? "";
+                const lastName = customer?.last_name?.trim() ?? "";
                 const customerName = `${firstName} ${lastName}`.trim();
+                const customerImage = customer?.profile_image_path
+                    ? supabase.storage.from("users")
+                        .getPublicUrl(customer.profile_image_path).data.publicUrl
+                    : "";
+                const deliveryDetails = assignments[String(vendorOrder.id)];
                 const orderItems = (Array.isArray(vendorOrder?.order_items)
                     ? vendorOrder.order_items
                     : []).map((item: any) => {
@@ -188,31 +314,48 @@ export const useVendorOrders = () => {
                     orderNumber: order?.order_number ??
                         `ORD-${vendorOrder.order_id}`,
                     customerName: customerName || "Unknown Customer",
+                    customerInitials: customerName ? getInitials(firstName, lastName) : "C",
+                    customerImage,
+                    customerPhone: deliveryDetails?.customerPhone ?? "",
                     status: (vendorOrder?.status ?? "pending") as VendorOrderStatus,
                     totalAmount: formatMoney(
                         Number(vendorOrder?.subtotal ?? order?.total_amount ?? 0),
                     ),
-                    createdAt: formatCreatedAt(order?.created_at),
+                    payableTotal: formatMoney(Number(order?.total_amount ?? 0)),
+                    deliveryFee: formatMoney(Number(order?.delivery_fee ?? 0)),
+                    pickupMarket: order?.pickup_market_name ?? "",
+                    createdAt: formatVendorOrderTime(order?.created_at),
                     paymentMethod: formatOrderPayment(order?.payment_method),
+                    paymentStatus: order?.payment_status ?? "pending",
                     fulfillment: order?.fulfillment === "pickup"
                         ? "pickup"
                         : "delivery",
                     orderItems,
+                    deliveryAssigned: Object.hasOwn(assignments, String(vendorOrder.id)) && deliveryDetails === undefined
+                        ? null
+                        : Boolean(deliveryDetails?.delivery?.rider_id),
+                    delivery: deliveryDetails?.delivery ?? null,
+                    deliveryAddress: order?.delivery_address_snapshot ? ["street_address", "barangay", "city", "province", "postal_code"].map((field) => order.delivery_address_snapshot[field]).filter(Boolean).join(", ") : "",
+                    pickupDate: order?.pickup_date ? new Date(`${order.pickup_date}T12:00:00`).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" }) : "",
+                    pickupWindow: order?.pickup_window ? getPickupWindowLabel(order.pickup_window) : "",
+                    actualPickupAt: vendorOrder.actual_pickup_at
+                        ? formatVendorOrderTime(vendorOrder.actual_pickup_at)
+                        : "",
                 };
             });
 
-            setSnapshot({ vendorId, orders: mappedOrders, loadError: false });
+            setSnapshot({ key: snapshotKey, orders: mappedOrders, loadError: false });
         } catch (error) {
             if (!isCurrentRequest()) return;
 
             console.error("Error fetching vendor orders:", error);
             setSnapshot((current) => ({
-                vendorId,
-                orders: current?.vendorId === vendorId ? current.orders : [],
+                key: snapshotKey,
+                orders: current?.key === snapshotKey ? current.orders : [],
                 loadError: true,
             }));
         }
-    }, [auth.isLoading, vendorId]);
+    }, [auth.isLoading, vendorId, pageSize, selectedOrderId, activeTab, requestKey, snapshotKey]);
 
     const refresh = usePullToRefresh(
         fetchVendorOrders,
@@ -229,224 +372,70 @@ export const useVendorOrders = () => {
         }, [fetchVendorOrders]),
     );
 
-    const updateOrderStatus = useCallback(
-        async (
-            orderId: string,
-            nextStatus: VendorOrderStatus,
-            successTitle: string,
-            successMessage: string,
-        ) => {
-            if (!vendorId || currentVendorId.current !== vendorId) return;
+    const openConfirmation = (orderId: string, action: VendorOrderAction) => {
+        const order = currentSnapshot?.orders.find((item) => item.id === orderId);
 
-            try {
-                setProcessingOrderId(orderId);
+        if (!order || submitting.current) return;
 
-                const { error } = await supabase
-                    .from("vendor_orders")
-                    .update({ status: nextStatus })
-                    .eq("id", Number(orderId));
+        setActionError("");
+        setConfirmation({ orderId, action, alreadyPaid: order.paymentStatus === "paid" });
+    };
 
-                if (error) throw new Error(error.message);
-                if (currentVendorId.current !== vendorId) return;
+    const closeConfirmation = () => {
+        if (!submitting.current) setConfirmation(null);
+    };
 
-                setSnapshot((current) =>
-                    current?.vendorId === vendorId
-                        ? {
-                            ...current,
-                            orders: current.orders.map((order) =>
-                                order.id === orderId
-                                    ? { ...order, status: nextStatus }
-                                    : order,
-                            ),
-                        }
-                        : current,
-                );
+    const confirmOrderAction = async (pickedUpAt?: Date) => {
+        if (!confirmation || !vendorId || submitting.current) return;
 
-                Alert.alert(successTitle, successMessage);
-                await fetchVendorOrders();
-            } catch (error: any) {
-                if (currentVendorId.current !== vendorId) return;
+        const { orderId, action, alreadyPaid } = confirmation;
 
-                console.error("Error updating vendor order status:", error);
-                Alert.alert(
-                    "Error",
-                    error?.message || "Failed to update order status.",
-                );
-            } finally {
-                setProcessingOrderId(null);
+        submitting.current = true;
+        setProcessingOrderId(orderId);
+        setActionError("");
+
+        try {
+            await requestVendorDelivery({
+                action: action === "paid" ? "paid" : "status",
+                vendorOrderId: Number(orderId),
+                ...(action !== "paid" ? { status: action } : {}),
+                ...(action === "completed" ? { paid: !alreadyPaid, pickedUpAt: pickedUpAt?.toISOString() } : {}),
+            });
+
+            if (currentVendorId.current !== vendorId) return;
+
+            setConfirmation(null);
+            await fetchVendorOrders();
+        } catch (error) {
+            if (currentVendorId.current === vendorId) {
+                setActionError(error instanceof Error ? error.message : "Could not update this order.");
             }
-        },
-        [fetchVendorOrders, vendorId],
-    );
-
-    const handleAcceptOrder = useCallback((orderId: string) => {
-        Alert.alert(
-            "Accept Order",
-            "Are you sure you want to accept this order?",
-            [
-                {
-                    text: "Cancel",
-                    style: "cancel",
-                },
-                {
-                    text: "Accept",
-                    onPress: () =>
-                        updateOrderStatus(
-                            orderId,
-                            "confirmed",
-                            "Order Accepted",
-                            "The order has been confirmed.",
-                        ),
-                },
-            ],
-        );
-    }, [updateOrderStatus]);
-
-    const handleDeclineOrder = useCallback((orderId: string) => {
-        Alert.alert(
-            "Decline Order",
-            "Are you sure you want to decline this order?",
-            [
-                {
-                    text: "Cancel",
-                    style: "cancel",
-                },
-                {
-                    text: "Decline",
-                    style: "destructive",
-                    onPress: () =>
-                        updateOrderStatus(
-                            orderId,
-                            "cancelled",
-                            "Order Declined",
-                            "The order has been declined.",
-                        ),
-                },
-            ],
-        );
-    }, [updateOrderStatus]);
-
-    const handleAdvanceOrderStatus = useCallback(
-        (orderId: string, currentStatus: VendorOrderStatus) => {
-            if (currentStatus === "confirmed") {
-                Alert.alert(
-                    "Start Preparing",
-                    "Are you sure you want to start preparing this order?",
-                    [
-                        {
-                            text: "Cancel",
-                            style: "cancel",
-                        },
-                        {
-                            text: "Confirm",
-                            onPress: () =>
-                                updateOrderStatus(
-                                    orderId,
-                                    "preparing",
-                                    "Order Updated",
-                                    "The order is now being prepared.",
-                                ),
-                        },
-                    ],
-                );
-
-                return;
-            }
-
-            if (currentStatus === "preparing") {
-                Alert.alert(
-                    "Done Preparing",
-                    "Are you sure this order is ready?",
-                    [
-                        {
-                            text: "Cancel",
-                            style: "cancel",
-                        },
-                        {
-                            text: "Confirm",
-                            onPress: () =>
-                                updateOrderStatus(
-                                    orderId,
-                                    "ready",
-                                    "Order Updated",
-                                    "The order has been marked as ready.",
-                                ),
-                        },
-                    ],
-                );
-
-                return;
-            }
-
-            if (currentStatus === "ready") {
-                Alert.alert(
-                    "Complete Order",
-                    "Are you sure you want to mark this order as completed?",
-                    [
-                        {
-                            text: "Cancel",
-                            style: "cancel",
-                        },
-                        {
-                            text: "Confirm",
-                            onPress: () =>
-                                updateOrderStatus(
-                                    orderId,
-                                    "completed",
-                                    "Order Completed",
-                                    "The order has been marked as completed.",
-                                ),
-                        },
-                    ],
-                );
-            }
-        },
-        [updateOrderStatus],
-    );
-
-    const filteredOrders = useMemo(() => {
-        const orders = currentSnapshot?.orders ?? [];
-
-        if (activeTab === "New") {
-            return orders.filter((order) => order.status === "pending");
+        } finally {
+            submitting.current = false;
+            setProcessingOrderId(null);
         }
+    };
 
-        if (activeTab === "Preparing") {
-            return orders.filter((order) => order.status === "preparing");
-        }
-
-        if (activeTab === "Confirmed") {
-            return orders.filter((order) => order.status === "confirmed");
-        }
-
-        if (activeTab === "Ready") {
-            return orders.filter((order) => order.status === "ready");
-        }
-
-        if (activeTab === "Completed") {
-            return orders.filter((order) => order.status === "completed");
-        }
-
-        if (activeTab === "Cancelled") {
-            return orders.filter((order) => order.status === "cancelled");
-        }
-
-        return orders;
-    }, [activeTab, currentSnapshot]);
+    const orders = currentSnapshot?.orders ?? [];
 
     return {
+        hasMore: !selectedOrderId && (currentSnapshot?.orders.length ?? 0) >= pageSize,
+        handleLoadMore: () => setPageSize((current) => current + 20),
         activeTab,
         setActiveTab,
         orderTabs,
-        orders: filteredOrders,
+        orders,
+        allOrders: orders,
         loading,
         loadError: currentSnapshot?.loadError ?? false,
         refreshing: refresh.refreshing,
         handleRefresh: refresh.handleRefresh,
         processingOrderId,
         handleBack,
-        handleAcceptOrder,
-        handleDeclineOrder,
-        handleAdvanceOrderStatus,
+        openConfirmation,
+        closeConfirmation,
+        confirmOrderAction,
+        confirmation,
+        actionError,
     };
 };

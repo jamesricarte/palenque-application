@@ -27,6 +27,7 @@ type OrderStatus =
     | "confirmed"
     | "preparing"
     | "ready"
+    | "picked_up"
     | "completed"
     | "cancelled";
 
@@ -76,6 +77,7 @@ const statusPriority: Record<OrderStatus, number> = {
     confirmed: 2,
     preparing: 3,
     ready: 4,
+    picked_up: 4.5,
     completed: 5,
     cancelled: 6,
 };
@@ -110,6 +112,7 @@ const getSlowestStatus = (
             status === "confirmed" ||
             status === "preparing" ||
             status === "ready" ||
+            status === "picked_up" ||
             status === "completed" ||
             status === "cancelled",
     );
@@ -149,11 +152,11 @@ export const useOrders = () => {
         router.push(`/orders/${id}`);
     };
 
-    const toggleOrderExpansion = (orderId: string) => {
+    const toggleOrderExpansion = (id: string) => {
         setExpandedOrderIds((current) =>
-            current.includes(orderId)
-                ? current.filter((id) => id !== orderId)
-                : [...current, orderId],
+            current.includes(id)
+                ? current.filter((orderId) => orderId !== id)
+                : [...current, id]
         );
     };
 

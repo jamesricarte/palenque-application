@@ -1,16 +1,20 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Tabs } from "expo-router";
-import {
-  ClipboardList,
-  LayoutDashboard,
-  UserRound,
-  WalletCards,
-} from "lucide-react-native";
+import { Redirect, Tabs } from "expo-router";
+import { ClipboardList, House, UserRound } from "lucide-react-native";
 
 import { themeColors } from "@palenque/design-tokens";
 
+import useAuth from "@/src/hooks/useAuth";
+
 const RiderTabsLayout = () => {
+  const auth = useAuth();
   const insets = useSafeAreaInsets();
+
+  if (auth.loading) return null;
+
+  if (auth.profileError && !auth.enrolled) return <Redirect href="/" />;
+
+  if (!auth.session || !auth.enrolled) return <Redirect href="/login" />;
 
   return (
     <Tabs
@@ -44,7 +48,7 @@ const RiderTabsLayout = () => {
         options={{
           title: "Home",
           tabBarIcon: ({ color }) => (
-            <LayoutDashboard size={24} strokeWidth={1.5} color={color} />
+            <House size={24} strokeWidth={1.5} color={color} />
           ),
         }}
       />
@@ -54,15 +58,6 @@ const RiderTabsLayout = () => {
           title: "Deliveries",
           tabBarIcon: ({ color }) => (
             <ClipboardList size={24} strokeWidth={1.5} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="earnings/index"
-        options={{
-          title: "Earnings",
-          tabBarIcon: ({ color }) => (
-            <WalletCards size={24} strokeWidth={1.5} color={color} />
           ),
         }}
       />

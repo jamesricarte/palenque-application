@@ -102,3 +102,13 @@ Add Products, Edit Product, and My Profile open the shared option bottom sheet w
 ## My Profile
 
 Use the established white header, pale workspace, thin border cards, Poppins typography, orange actions, and 16px gutters. Center a large circular avatar and the account name in the first card. Image selection opens the shared source sheet, then the square crop editor for either source. Show the cropped image in the avatar with compact icon buttons to approve or cancel before uploading. Offer a separate Remove action when an image exists, confirmed in a dimmed-backdrop modal. Present personal and contact details in grouped white cards with small orange icon surfaces.
+
+## Rider deliveries and vendor orders
+
+Use the consumer order presentation for vendor and rider orders with white bordered cards, Poppins typography, green status pills, vendor avatars, 52px product thumbnails, quantity labels, and readable delivery locations. Details open outside the tab navigator. Vendor orders waiting for a rider show three dots pulsing in sequence. Rider Home shows availability, delivery requests, and daily delivery counts.
+
+Use the same status action styling for vendor pickup and delivery orders. Show full product rows vertically. Consumer order cards and rider cards past New request show one product by default. Vendor order cards and rider cards with New request show up to three. Use View more and View less when the card has additional products. On rider delivery cards, put the date and time near the bottom, followed by the address and status actions. Match filtered empty states and loading skeletons to consumer Orders.
+
+Use a white bordered card for the consumer order summary, with a divider before the totals and a separate white payment card. In rider delivery details, show the order number, date and time, then status. Use matching pickup and drop-off rows with the avatar beside the name and address.
+
+Use custom confirmation dialogs with a dimmed backdrop, a bordered Cancel action, and a brand action to confirm the change. The pickup completion dialog opens with the device's current date and time and offers a control to restore the current time. Separate scheduled pickup from actual pickup in vendor order details. Show rider assignment and delivery milestones alongside the order details.

@@ -18,6 +18,7 @@ type VendorOrderStatus =
   | "confirmed"
   | "preparing"
   | "ready"
+    | "picked_up"
   | "completed"
   | "cancelled";
 
@@ -69,6 +70,7 @@ const statusPriority: Record<VendorOrderStatus, number> = {
   confirmed: 2,
   preparing: 3,
   ready: 4,
+  picked_up: 4.5,
   completed: 5,
   cancelled: 6,
 };
@@ -109,6 +111,7 @@ const getSlowestStatus = (
       status === "confirmed" ||
       status === "preparing" ||
       status === "ready" ||
+      status === "picked_up" ||
       status === "completed" ||
       status === "cancelled",
   );
@@ -144,6 +147,7 @@ const getStatusMessage = (
       ? "Your order is ready for pickup."
       : "Your order is ready for delivery.";
   }
+  if (status === "picked_up") return "Your rider has picked up your order.";
   if (status === "completed") return "Your order has been completed.";
 
   return "This order has been cancelled.";

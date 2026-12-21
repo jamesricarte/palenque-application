@@ -783,7 +783,14 @@ SELECT pg_catalog.setval('"public"."products_id_seq"', 24, true);
 -- Name: roles_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('"public"."roles_id_seq"', 3, true);
+SELECT pg_catalog.setval(
+    '"public"."roles_id_seq"',
+    GREATEST(
+        (SELECT max(id) FROM public.roles),
+        (SELECT last_value FROM public.roles_id_seq)
+    ),
+    true
+);
 
 
 --

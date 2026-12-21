@@ -1,9 +1,4 @@
-import {
-  Banknote,
-  ChevronDown,
-  ChevronUp,
-  ClipboardList,
-} from "lucide-react-native";
+import { Banknote, ClipboardList } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
@@ -18,12 +13,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useOrders } from "@/src/features/app/consumer-tabs/orders/useOrders";
 import OrdersLoadingSkeleton from "@/src/features/app/consumer-tabs/orders/components/OrdersLoadingSkeleton";
+import OrderProductsToggle from "@/src/features/app/orders/components/OrderProductsToggle";
 
 const statusLabelMap = {
   pending: "Pending",
   confirmed: "Confirmed",
   preparing: "Preparing",
   ready: "Ready",
+  picked_up: "Picked up",
   completed: "Completed",
   cancelled: "Cancelled",
 } as const;
@@ -33,13 +30,14 @@ const statusClassNameMap = {
   confirmed: "bg-secondary-500",
   preparing: "bg-secondary-500",
   ready: "bg-secondary-500",
+  picked_up: "bg-secondary-500",
   completed: "bg-brandBlack-400",
   cancelled: "bg-red-500",
 } as const;
 
 const emptyStateCopyMap = {
   All: {
-    title: "No market orders yet",
+    title: "No orders yet",
     description:
       "Fresh finds from your favorite wet market vendors will appear here once you place an order.",
   },
@@ -79,12 +77,12 @@ const VendorOrdersScreen = () => {
       <StatusBar style="dark" />
 
       {/* Header */}
-      <View className="flex-row items-center px-4 pt-2 pb-5 border-b border-white-600 bg-white">
+      <View className="flex-row items-center px-4 pt-2 pb-5 bg-white border-b border-white-600">
         <Text className="text-xl font-bold text-brandBlack-500">My Orders</Text>
       </View>
 
       {/* Tabs */}
-      <View className="px-4 py-4 border-b border-white-600 bg-white">
+      <View className="px-4 py-4 bg-white border-b border-white-600">
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row gap-2">
             {orderList.orderTabs.map((tab) => {
@@ -155,21 +153,22 @@ const VendorOrdersScreen = () => {
               {emptyStateCopy.title}
             </Text>
 
-            <Text className="font-sans mt-3 text-base leading-6 text-center text-white-700">
+            <Text className="mt-3 font-sans text-base leading-6 text-center text-white-700">
               {emptyStateCopy.description}
             </Text>
           </View>
         ) : (
           <View className="gap-4">
             {orderList.orders.map((order) => {
-              const isExpanded = orderList.expandedOrderIds.includes(order.id);
-              const firstVendorOrder = order.vendorOrders[0];
-              const firstItem = firstVendorOrder?.items[0] ?? null;
-              const hasMultipleItems =
-                order.vendorOrders.reduce(
-                  (sum, vendorOrder) => sum + vendorOrder.items.length,
-                  0,
-                ) > 1;
+              const expanded = orderList.expandedOrderIds.includes(order.id);
+              const vendorOrders = order.vendorOrders.filter(
+                (vendorOrder) => vendorOrder.items.length > 0,
+              );
+              const itemCount = vendorOrders.reduce(
+                (count, vendorOrder) => count + vendorOrder.items.length,
+                0,
+              );
+              const visibleVendors = expanded ? vendorOrders : vendorOrders.slice(0, 1);
 
               return (
                 <Pressable
@@ -199,130 +198,66 @@ const VendorOrdersScreen = () => {
 
                   {/* Products */}
                   <View className="gap-3 mb-4">
-                    {isExpanded ? (
-                      order.vendorOrders.map((vendorOrder) => (
-                        <View key={vendorOrder.id} className="gap-3">
-                          <View className="flex-row items-center gap-2">
-                            {vendorOrder.vendorImage ? (
-                              <Image
-                                source={{ uri: vendorOrder.vendorImage }}
-                                className="w-8 h-8 rounded-full"
-                                resizeMode="cover"
-                              />
-                            ) : (
-                              <View className="items-center justify-center w-8 h-8 rounded-full bg-surface">
-                                <Text className="text-[12px] font-semibold text-brandBlack-500">
-                                  {vendorOrder.vendorInitials}
-                                </Text>
-                              </View>
-                            )}
-
-                            <Text className="font-sans mt-1 text-white-700">
-                              {vendorOrder.vendorName}
-                            </Text>
-                          </View>
-
-                          {vendorOrder.items.map((item) => (
-                            <View
-                              key={item.id}
-                              className="flex-row items-center"
-                            >
-                              {item.image ? (
-                                <Image
-                                  source={{ uri: item.image }}
-                                  className="w-[52px] h-[52px] rounded-lg"
-                                  resizeMode="cover"
-                                />
-                              ) : (
-                                <View className="w-[52px] h-[52px] rounded-lg bg-surface" />
-                              )}
-
-                              <View className="flex-1 ml-3">
-                                <Text className="text-base font-medium text-brandBlack-500">
-                                  {item.name}
-                                </Text>
-                                <Text className="font-sans text-[13px] text-white-700">
-                                  {item.unit}
-                                </Text>
-                                <Text className="font-sans text-base text-primary-500">
-                                  {item.priceLabel}
-                                </Text>
-                              </View>
-
-                              <Text className="font-sans text-base text-white-700">
-                                Qty:{item.quantity}
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
-                      ))
-                    ) : firstItem ? (
-                      <View className="gap-3">
+                    {visibleVendors.map((vendorOrder) => (
+                      <View key={vendorOrder.id} className="gap-3">
                         <View className="flex-row items-center gap-2">
-                          {firstVendorOrder.vendorImage ? (
+                          {vendorOrder.vendorImage ? (
                             <Image
-                              source={{ uri: firstVendorOrder.vendorImage }}
+                              source={{ uri: vendorOrder.vendorImage }}
                               className="w-8 h-8 rounded-full"
                               resizeMode="cover"
                             />
                           ) : (
                             <View className="items-center justify-center w-8 h-8 rounded-full bg-surface">
                               <Text className="text-[12px] font-semibold text-brandBlack-500">
-                                {firstVendorOrder?.vendorInitials ?? "V"}
+                                {vendorOrder.vendorInitials ?? "V"}
                               </Text>
                             </View>
                           )}
 
-                          <Text className="font-sans mt-1 text-white-700">
-                            {firstVendorOrder?.vendorName ?? "Vendor Name"}
+                          <Text className="mt-1 font-sans text-white-700">
+                            {vendorOrder.vendorName ?? "Vendor Name"}
                           </Text>
                         </View>
 
-                        <View className="flex-row items-center">
-                          {firstItem.image ? (
-                            <Image
-                              source={{ uri: firstItem.image }}
-                              className="w-[52px] h-[52px] rounded-lg"
-                              resizeMode="cover"
-                            />
-                          ) : (
-                            <View className="w-[52px] h-[52px] rounded-lg bg-surface" />
-                          )}
+                        {(expanded ? vendorOrder.items : vendorOrder.items.slice(0, 1)).map((item) => (
+                          <View key={item.id} className="flex-row items-center">
+                            {item.image ? (
+                              <Image
+                                source={{ uri: item.image }}
+                                className="w-[52px] h-[52px] rounded-lg"
+                                resizeMode="cover"
+                              />
+                            ) : (
+                              <View className="w-[52px] h-[52px] rounded-lg bg-surface" />
+                            )}
 
-                          <View className="flex-1 ml-3">
-                            <Text className="text-base font-medium text-brandBlack-500">
-                              {firstItem.name}
-                            </Text>
-                            <Text className="font-sans text-[13px] text-white-700">
-                              {firstItem.unit}
-                            </Text>
-                            <Text className="font-sans text-base text-primary-500">
-                              {firstItem.priceLabel}
+                            <View className="flex-1 ml-3">
+                              <Text className="text-base font-medium text-brandBlack-500">
+                                {item.name}
+                              </Text>
+                              <Text className="font-sans text-[13px] text-white-700">
+                                {item.unit}
+                              </Text>
+                              <Text className="font-sans text-base text-primary-500">
+                                {item.priceLabel}
+                              </Text>
+                            </View>
+
+                            <Text className="font-sans text-base text-white-700">
+                              Qty:{item.quantity}
                             </Text>
                           </View>
-
-                          <Text className="font-sans text-base text-white-700">
-                            Qty:{firstItem.quantity}
-                          </Text>
-                        </View>
+                        ))}
                       </View>
-                    ) : null}
+                    ))}
                   </View>
 
-                  {hasMultipleItems && (
-                    <Pressable
-                      onPress={() => orderList.toggleOrderExpansion(order.id)}
-                      className="flex-row items-center justify-center gap-1 mb-4"
-                    >
-                      <Text className="text-sm font-medium text-primary-500">
-                        {isExpanded ? "View Less" : "View More"}
-                      </Text>
-                      {isExpanded ? (
-                        <ChevronUp size={16} color={themeColors.secondary} />
-                      ) : (
-                        <ChevronDown size={16} color={themeColors.secondary} />
-                      )}
-                    </Pressable>
+                  {itemCount > 1 && (
+                    <OrderProductsToggle
+                      expanded={expanded}
+                      onToggle={() => orderList.toggleOrderExpansion(order.id)}
+                    />
                   )}
 
                   {/* Total */}

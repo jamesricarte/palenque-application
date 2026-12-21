@@ -128,8 +128,8 @@ const OrderDetailsScreen = () => {
             )}
           </View>
 
-          <View>
-            <Text className="mb-3 text-[18px] font-semibold text-brandBlack-500">
+          <View className="mb-4 gap-4 rounded-lg border border-white-600 bg-white p-4">
+            <Text className="text-xl font-semibold text-brandBlack-500">
               Order Summary
             </Text>
 
@@ -190,32 +190,25 @@ const OrderDetailsScreen = () => {
                 </View>
               ))}
             </View>
-          </View>
-
-          <View className="h-[1px] bg-surface my-6" />
-
-          <View className="gap-3">
-            <View className="flex-row justify-between">
-              <Text className="font-sans text-lg text-brandBlack-500">
+            <View className="flex-row justify-between border-t border-white-600 pt-3">
+              <Text className="text-lg font-medium text-brandBlack-500">
                 Subtotal:
               </Text>
-              <Text className="font-sans text-lg text-primary-500">
+              <Text className="text-lg font-medium text-primary-500">
                 {orderDetails.subtotalLabel}
               </Text>
             </View>
 
             {orderDetails.fulfillment === "delivery" ? (
               <View className="flex-row justify-between">
-                <Text className="font-sans text-lg text-brandBlack-500">
+                <Text className="font-sans text-base text-brandBlack-500">
                   Delivery Fee:
                 </Text>
-                <Text className="font-sans text-lg text-primary-500">
+                <Text className="font-sans text-base text-primary-500">
                   {orderDetails.deliveryFeeLabel}
                 </Text>
               </View>
             ) : null}
-
-            <View className="h-[1px] bg-surface" />
 
             <View className="flex-row justify-between">
               <Text className="text-lg font-semibold text-brandBlack-500">
@@ -227,14 +220,14 @@ const OrderDetailsScreen = () => {
             </View>
           </View>
 
-          <View className="mt-8">
-            <Text className="mb-3 text-xl font-semibold text-brandBlack-500">
+          <View className="gap-2 rounded-lg border border-white-600 bg-white p-4">
+            <Text className="text-xl font-semibold text-brandBlack-500">
               Payment Method
             </Text>
 
-            <View className="flex-row items-center px-4 py-4 border rounded-lg border-white-600">
+            <View className="flex-row items-center gap-3">
               {renderPaymentIcon()}
-              <Text className="font-sans ml-3 text-lg text-brandBlack-500">
+              <Text className="font-sans text-base text-brandBlack-500">
                 {orderDetails.paymentMethodLabel}
               </Text>
             </View>

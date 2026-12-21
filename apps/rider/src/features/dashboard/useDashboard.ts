@@ -1,38 +1,51 @@
-import { useState } from "react";
-import { useRouter } from "expo-router";
+import { useCallback } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
 
-import { dashboardStats } from "@/src/features/dashboard/dashboardData";
-import { activeDelivery } from "@/src/features/deliveries/deliveryData";
+import type { RiderAction } from "@/src/features/deliveries/deliveryActionCopy";
+import type { Delivery } from "@/src/features/deliveries/deliveryData";
+import { useDeliveryActionConfirmation } from "@/src/features/deliveries/hooks/modals/useDeliveryActionConfirmation";
 import useAuth from "@/src/hooks/useAuth";
+import { useDeliveryStateContext } from "@/src/providers/DeliveryProvider";
 
 const useDashboard = () => {
   const router = useRouter();
   const auth = useAuth();
-  const [isOnline, setIsOnline] = useState(true);
-  const currentHour = new Date().getHours();
-  const greeting =
-    currentHour < 12
-      ? "Good morning"
-      : currentHour < 18
-        ? "Good afternoon"
-        : "Good evening";
+  const state = useDeliveryStateContext();
+  const actions = useDeliveryActionConfirmation();
+  useFocusEffect(
+    useCallback(() => {
+      void state.refresh();
+    }, []),
+  );
+  const offers = state.deliveries.filter(
+    (delivery) => delivery.status === "offered",
+  );
+  const deliveredToday = state.stats.deliveredToday;
+  const activeCount = state.stats.activeCount;
 
-  const handleToggleAvailability = () => {
-    setIsOnline((currentValue) => !currentValue);
+  const handleOpenDelivery = (id: string) => {
+    router.push({ pathname: "/deliveries/[id]", params: { id } });
   };
 
-  const handleOpenDeliveries = () => {
-    router.push("/(tabs)/deliveries");
+  const handleAction = (delivery: Delivery, action: RiderAction) => {
+    actions.request(delivery, action, () => {
+      void state.action(delivery.id, action);
+    });
   };
 
   return {
-    greeting,
-    isOnline,
+    processingId: state.processingId,
     rider: auth.rider,
-    stats: dashboardStats,
-    activeDelivery,
-    handleToggleAvailability,
-    handleOpenDeliveries,
+    isOnline: state.isOnline && !state.error,
+    loading: state.loading,
+    error: state.error,
+    refresh: () => state.refresh(),
+    offers,
+    deliveredToday,
+    activeCount,
+    handleOpenDelivery,
+    actions,
+    handleAction,
   };
 };
 

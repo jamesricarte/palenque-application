@@ -272,11 +272,12 @@ begin
         raise exception 'Vendor cannot mark its own order as ready';
     end if;
 
-    update public.vendor_orders set status = 'completed' where order_id = (placed ->> 'orderId')::bigint;
-    get diagnostics affected = row_count;
-    if affected <> 1 then
-        raise exception 'Vendor cannot complete its own order';
-    end if;
+    begin
+        update public.vendor_orders set status = 'completed' where order_id = (placed ->> 'orderId')::bigint;
+        raise exception 'Pickup completion must use the trusted workflow';
+    exception when check_violation then
+        null;
+    end;
 
     reset role;
 end;

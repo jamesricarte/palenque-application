@@ -286,6 +286,7 @@ max_frequency = "5s"
 639200000004 = "123456"
 639210000005 = "123456"
 639220000006 = "123456"
+639230000007 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
@@ -458,4 +459,10 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.address-location]
+verify_jwt = false
+
+[functions.rider-deliveries]
+verify_jwt = false
+
+[functions.vendor-deliveries]
 verify_jwt = false

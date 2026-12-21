@@ -121,3 +121,11 @@ A reset replaces local database data; use the migration commands above to keep a
 The seed includes the local accounts, role assignments, approved vendor applications, vendors, and products. The image backups in `supabase/storage-assets/` include product photos at their original Storage paths. After a reset, run `pnpm storage:restore` to upload the backed-up files and verify their contents. Use `pnpm storage:restore --dry-run` to inspect the restore list first.
 
 Hosted deployment also requires the SQL migration and updated `vendor-products` and `popular-vendors` Edge Functions. Migrate hosted images using separate tooling that performs the same upload, hash verification, database-path update, and original-file cleanup steps. The included storage migration scripts intentionally reject hosted URLs.
+
+## Rider delivery workflow
+
+The rider app uses Supabase phone OTP sign-in and a verified-phone registration endpoint that creates the rider role and profile. Apply the rider delivery migrations before starting either app, and serve or deploy both `rider-deliveries` and `vendor-deliveries` Edge Functions. The functions validate the caller and use restricted server operations for assignment, payments, and status changes.
+
+Configure the rider's `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the same project as mobile. Use a device-reachable API URL. Native sessions are persisted with SecureStore. Production SMS delivery requires the project's configured SMS provider.
+
+Delivery orders become offers when the vendor marks them ready. Every online rider can see the offer until one accepts it. Acceptance locks the delivery row and rejects a competing request. Declining hides the offer for that rider. Screens refresh on focus and support manual refresh without Realtime. Vendors record pickup payments and can complete pickup orders after handover. Riders record delivery pickup and cash payment before completion. Apply migrations and deploy both functions separately to each hosted environment.

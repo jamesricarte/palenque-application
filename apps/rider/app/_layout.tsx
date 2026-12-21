@@ -9,6 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { themeColors } from "@palenque/design-tokens";
 import { prettyLog } from "@palenque/shared-utils";
+import { DeliveryProvider } from "@/src/providers/DeliveryProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
 
 globalThis.prettyLog = prettyLog;
@@ -33,8 +34,10 @@ const RootLayout = () => {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false }} />
+          <DeliveryProvider>
+            <StatusBar style="dark" />
+            <Stack screenOptions={{ headerShown: false }} />
+          </DeliveryProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
