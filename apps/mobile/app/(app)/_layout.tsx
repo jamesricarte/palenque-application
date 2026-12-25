@@ -1,13 +1,28 @@
 import React from "react";
 import { Redirect, Stack } from "expo-router";
+import { VendorAccessError } from "@/src/features/app/vendor-tabs/components/VendorAccessError";
+import { VendorPermission } from "@/src/features/app/vendor-tabs/components/VendorPermission";
+import { useAppAccess } from "@/src/features/app/useAppAccess";
 import { AuthScreenLoading } from "@/src/features/auth/components/AuthScreenLoading";
-import { useAuth } from "@/src/hooks/useAuth";
 
 const AppLayout = () => {
-  const auth = useAuth();
+  const access = useAppAccess();
 
-  if (auth.isLoading && !auth.user) return <AuthScreenLoading />;
-  if (auth.requiresPhoneVerification) return <Redirect href="/" />;
+  if (access.loading) return <AuthScreenLoading />;
+  if (access.requiresSignIn) return <Redirect href="/(auth)/login" />;
+  if (access.returnToEntry) return <Redirect href="/" />;
+  if (access.vendorError) {
+    return (
+      <VendorAccessError
+        message={access.vendorError}
+        onRetry={access.retryVendorAccess}
+        onReturn={access.returnToShopping}
+      />
+    );
+  }
+  if (access.vendorDenied) {
+    return <VendorPermission onReturn={access.returnToShopping} />;
+  }
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

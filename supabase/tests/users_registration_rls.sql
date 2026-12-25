@@ -47,7 +47,7 @@ SELECT public.complete_phone_profile('Overwrite', 'Attempt');
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT FROM public.users
+        SELECT FROM public.get_my_profile()
         WHERE user_id = auth.uid()
           AND phone = '+639990000001'
           AND first_name = 'Original'
@@ -58,8 +58,13 @@ BEGIN
         RAISE EXCEPTION 'Enrollment must normalize inputs, and repeat submission must preserve the completed profile';
     END IF;
 
+    IF public.get_my_roles() <> ARRAY['consumer'] THEN
+        RAISE EXCEPTION 'Profile completion must enroll the verified account as a consumer';
+    END IF;
+
+    PERFORM set_config('request.jwt.claim.sub', current_setting('test.registration_other_id'), true);
     IF NOT EXISTS (
-        SELECT FROM public.users
+        SELECT FROM public.get_my_profile()
         WHERE user_id = current_setting('test.registration_other_id')::uuid
           AND phone = '+639990000002'
           AND first_name = 'Partially Registered'
@@ -69,6 +74,10 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Enrollment must complete an existing partial profile without changing its address';
     END IF;
+    IF public.get_my_roles() <> ARRAY['consumer'] THEN
+        RAISE EXCEPTION 'Completing a partial profile must enroll its linked account as a consumer';
+    END IF;
+    PERFORM set_config('request.jwt.claim.sub', current_setting('test.registration_owner_id'), true);
 
     UPDATE public.users SET profile_image_path = 'allowed.png' WHERE user_id = auth.uid();
     IF NOT FOUND THEN

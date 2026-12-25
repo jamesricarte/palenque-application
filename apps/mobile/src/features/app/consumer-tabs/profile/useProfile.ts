@@ -30,6 +30,7 @@ export const useProfile = () => {
   const [logoutSnapshot, setLogoutSnapshot] = useState<LogoutSnapshot | null>(
     null,
   );
+  const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
 
   const userName =
     `${auth.user?.first_name || ""} ${auth.user?.last_name || ""}`.trim();
@@ -110,10 +111,12 @@ export const useProfile = () => {
     if (loggingOut.current) return;
 
     loggingOut.current = true;
+    setLogoutConfirmationOpen(false);
     setLogoutSnapshot({ userName, hasApprovedVendorApplication });
 
     try {
       await auth.logout();
+      snackbar.showSnackbarOnConsumerEntry("You’re logged out.");
     } catch {
       if (mounted.current) {
         loggingOut.current = false;
@@ -132,6 +135,11 @@ export const useProfile = () => {
       ? false
       : auth.isLoading || Boolean(sessionUserId && !hasLoadedVendorApproval),
     loggingOut: logoutSnapshot !== null,
+    logoutConfirmationOpen,
+    openLogoutConfirmation: () => {
+      if (!loggingOut.current) setLogoutConfirmationOpen(true);
+    },
+    closeLogoutConfirmation: () => setLogoutConfirmationOpen(false),
     onPressBasket,
     onPressViewProfile,
     onPressMyAddress,

@@ -17,8 +17,12 @@ import { mapDelivery } from "@/src/features/deliveries/mapDelivery";
 
 const useDeliveryState = () => {
   const auth = useAuth();
-  const currentAccount = useRef(auth.session?.user.id);
-  currentAccount.current = auth.session?.user.id;
+  const accountId =
+    auth.enrolled && auth.hasRiderRole && !auth.isAdmin
+      ? auth.session?.user.id
+      : undefined;
+  const currentAccount = useRef(accountId);
+  currentAccount.current = accountId;
   const actionPending = useRef(false);
   const pageOffset = useRef(0);
   const requestVersion = useRef(0);
@@ -82,14 +86,14 @@ const useDeliveryState = () => {
     setIsOnline(false);
     setHasMore(false);
     setError("");
-    setLoading(Boolean(auth.session));
+    setLoading(Boolean(accountId));
 
-    if (auth.session) void refresh();
+    if (accountId) void refresh();
 
     return () => {
       requestVersion.current += 1;
     };
-  }, [auth.session?.user.id]);
+  }, [accountId]);
 
   const action = async (id: string, name: string) => {
     if (actionPending.current) return;

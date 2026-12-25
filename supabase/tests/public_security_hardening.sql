@@ -57,6 +57,16 @@ VALUES
         NULL, 'profile-images/pending-vendor.png'
     );
 
+INSERT INTO public.user_roles (user_id, role_id)
+SELECT current_setting(fixture.setting)::uuid, role.id
+FROM (VALUES
+    ('test.security.shopper_id', 'consumer'),
+    ('test.security.other_shopper_id', 'consumer'),
+    ('test.security.approved_vendor_user_id', 'vendor'),
+    ('test.security.pending_vendor_user_id', 'vendor')
+) AS fixture(setting, role_name)
+JOIN public.roles AS role ON role.name = fixture.role_name;
+
 DO $$
 DECLARE
     market_id bigint;
@@ -147,7 +157,7 @@ BEGIN
         payment_status, fulfillment, delivery_fee
     )
     VALUES (
-        current_setting('test.security.other_shopper_id')::uuid,
+        current_setting('test.security.shopper_id')::uuid,
         'SECURITY-ORDER-2', 'pending_payment', 10, 'cash_on_pickup',
         'pending', 'pickup', 0
     )
@@ -162,7 +172,7 @@ BEGIN
         payment_status, fulfillment, delivery_fee
     )
     VALUES (
-        current_setting('test.security.other_shopper_id')::uuid,
+        current_setting('test.security.shopper_id')::uuid,
         'SECURITY-ORDER-3', 'pending_payment', 10, 'cash_on_pickup',
         'pending', 'pickup', 0
     )
@@ -426,12 +436,16 @@ SELECT ok(
     'vendors can read their own vendor row while pending'
 );
 SELECT ok(
-    EXISTS (
+    NOT EXISTS (
         SELECT 1 FROM public.products
         WHERE id = current_setting('test.security.pending_vendor_product_id')::bigint
     ),
-    'vendors can read their own catalog while pending'
+    'pending vendors cannot read their private catalog before approval'
 );
+
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', current_setting('test.security.approved_vendor_user_id'), true);
+SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(
     format(
@@ -439,7 +453,7 @@ SELECT throws_ok(
         'ready', current_setting('test.security.vendor_order_id')
     ),
     '23514',
-    'Vendor order status transition from pending to ready is not allowed.',
+    'Use the order workflow endpoint for this transition',
     'vendors cannot skip order status transitions'
 );
 SELECT lives_ok(
@@ -470,13 +484,26 @@ SELECT lives_ok(
     ),
     'preparing orders can move to ready'
 );
-SELECT lives_ok(
+SELECT throws_ok(
     format(
         'UPDATE public.vendor_orders SET status = %L WHERE id = %s',
         'completed', current_setting('test.security.vendor_order_id')
     ),
-    'ready orders can move to completed'
+    '23514',
+    'Use the order workflow endpoint for this transition',
+    'direct updates cannot complete a ready order'
 );
+
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT public.delivery_workflow(
+    current_setting('test.security.approved_vendor_user_id')::uuid,
+    'vendor_status', current_setting('test.security.vendor_order_id')::bigint,
+    NULL, true, 'completed', clock_timestamp()
+);
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+
 SELECT lives_ok(
     format(
         'UPDATE public.vendor_orders SET status = %L WHERE id = %s',
@@ -490,7 +517,7 @@ SELECT throws_ok(
         'cancelled', current_setting('test.security.vendor_order_id')
     ),
     '23514',
-    'Vendor order status transition from completed to cancelled is not allowed.',
+    'Use the order workflow endpoint for this transition',
     'completed orders are terminal'
 );
 SELECT throws_ok(
@@ -499,7 +526,7 @@ SELECT throws_ok(
         'pending', current_setting('test.security.vendor_order_id')
     ),
     '23514',
-    'Vendor order status transition from completed to pending is not allowed.',
+    'Use the order workflow endpoint for this transition',
     'completed orders cannot be reopened'
 );
 SELECT lives_ok(
@@ -522,7 +549,7 @@ SELECT throws_ok(
         'pending', current_setting('test.security.cancellation_vendor_order_id')
     ),
     '23514',
-    'Vendor order status transition from cancelled to pending is not allowed.',
+    'Use the order workflow endpoint for this transition',
     'cancelled orders are terminal'
 );
 

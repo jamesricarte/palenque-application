@@ -187,6 +187,10 @@ export const createConsumerOrderingHandler =
 
       const result = await admin.rpc(operation.name, operation.args);
 
+      if (result.error?.code === "42501") {
+        return respond({ error: "Consumer access is required." }, 403);
+      }
+
       if (result.error?.code === "P0001") {
         return respond(
           { error: result.error.message.replace(/\bcart\b/gi, "basket") },

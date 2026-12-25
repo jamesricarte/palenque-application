@@ -68,3 +68,12 @@
 - Vendors can record cash payment and complete pickup orders only after the order reaches ready and the customer has collected and paid for it. Delivery orders stop at ready for vendor actions. The assigned rider records pickup, payment, and completion through trusted server operations. Acceptance must be atomic and report an already accepted delivery to competing riders.
 - Use custom confirmations for vendor order and rider delivery actions. At pickup completion, record the vendor's selected actual pickup date and time separately from the customer's pickup schedule. Deliveries and order fulfillment use database enums.
 - Show one product row on consumer Orders and up to three on vendor orders. Show up to three on rider cards with New request and one for other delivery statuses. Render full rows vertically and offer View more and View less when additional products exist. Use an initial skeleton for newly selected status filters and show an empty state after the selected query succeeds.
+- Set rider availability to online after a successful explicit sign-in if the rider was offline. Preserve the rider's chosen availability during session restoration and token refresh.
+
+- Keep rider phone login, registration, number verification, and profile completion in separate routes. Use the consumer authentication layout with rider content and keep OTP verification in the verify screen.
+- Gate private mobile dashboards by database role, and require an approved store for vendor entry. Let eligible users enroll their current accounts in a missing consumer or rider role. Administrator accounts get only a different-account action in mobile permission screens. Keep dashboard role checks in backend and database access paths.
+- Confirm consumer and rider profile sign-out with the app’s custom confirmation style before starting sign-out or changing rider availability.
+
+- Use the orange primary action for both profile logout confirmations. Use Logout terminology in the consumer dialog.
+- Show successful role enrollment on the destination dashboard and successful profile logout after returning to the signed-out screen, using the existing snackbar style.
+- Validate stored Supabase sessions with Auth before evaluating dashboard permissions. Send rejected credentials to login and offer a retry for temporary validation failures.

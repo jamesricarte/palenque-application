@@ -98,6 +98,7 @@ const createBackend = (previousCleanupSecrets = []) => {
         { id: 10, user_id: "owner", vendor_status: "approved" },
         { id: 11, user_id: "foreign", vendor_status: "approved" },
         { id: 12, user_id: "inactive", vendor_status: "approved" },
+        { id: 13, user_id: "consumer", vendor_status: "approved" },
       ],
       categories: [
         { id: 6, name: "Seafood" },
@@ -141,6 +142,14 @@ const createBackend = (previousCleanupSecrets = []) => {
           ? { data: { user: { id: userId } }, error: null }
           : { data: { user: null }, error: new Error("Invalid JWT") };
       },
+    },
+    async rpc(name, args) {
+      assert.equal(name, "has_mobile_role");
+      assert.equal(args.required_role, "vendor");
+      return {
+        data: ["owner", "foreign"].includes(args.actor_id),
+        error: null,
+      };
     },
     from(table) {
       let operation = "select";

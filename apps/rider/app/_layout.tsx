@@ -11,8 +11,29 @@ import { themeColors } from "@palenque/design-tokens";
 import { prettyLog } from "@palenque/shared-utils";
 import { DeliveryProvider } from "@/src/providers/DeliveryProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
+import { SnackbarProvider } from "@/src/providers/SnackbarProvider";
+import useAuth from "@/src/hooks/useAuth";
 
 globalThis.prettyLog = prettyLog;
+
+const RiderStack = () => {
+  const auth = useAuth();
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="(auth)" />
+      <Stack.Protected
+        guard={Boolean(
+          auth.session && auth.enrolled && auth.hasRiderRole && !auth.isAdmin,
+        )}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="deliveries/[id]" />
+      </Stack.Protected>
+    </Stack>
+  );
+};
 
 const RootLayout = () => {
   const [fontsLoaded, fontError] = useFonts({
@@ -34,10 +55,12 @@ const RootLayout = () => {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <DeliveryProvider>
-            <StatusBar style="dark" />
-            <Stack screenOptions={{ headerShown: false }} />
-          </DeliveryProvider>
+          <SnackbarProvider>
+            <DeliveryProvider>
+              <StatusBar style="dark" />
+              <RiderStack />
+            </DeliveryProvider>
+          </SnackbarProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

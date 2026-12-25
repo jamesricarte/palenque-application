@@ -17,6 +17,7 @@ import {
   requestPhoneOtp,
   requestSocialRegistrationOtp,
 } from "@/src/features/auth/phoneAuth";
+import { registerConsumerRole } from "@/src/features/auth/registerConsumerRole";
 import { needsSocialPhoneVerification } from "@/src/features/auth/socialAccount";
 import { useResetAuthStack } from "@/src/features/auth/useResetAuthStack";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
@@ -41,7 +42,10 @@ export function useVerifyNumber() {
 
   const [code, setCodeValue] = useState("");
   const [verifiedAccount, setVerifiedAccount] = useState<string | null>(null);
-  const [request, setRequest] = useState<"verify" | "resend" | null>(null);
+  const [request, setRequest] = useState<"verify" | "resend" | "enroll" | null>(
+    null,
+  );
+  const [enrollmentError, setEnrollmentError] = useState("");
   const [error, setError] = useState("");
   const [resendAfter, setResendAfter] = useState(() => {
     const deadline = Number(params.resendAfter);
@@ -68,6 +72,8 @@ export function useVerifyNumber() {
   );
   const profileComplete = hasCompleteProfile(auth.user);
   const profileError = isVerified ? auth.profileError : "";
+  const isAdmin = auth.roles?.includes("admin") ?? false;
+  const hasConsumerRole = auth.roles?.includes("consumer") ?? false;
   const loading = Boolean(
     request ||
     (isVerified &&
@@ -109,20 +115,71 @@ export function useVerifyNumber() {
     return () => clearInterval(timer);
   }, [resendAfter]);
 
+  const enrollConsumer = useCallback(async () => {
+    if (!auth.session || isAdmin || submitting.current) return;
+
+    submitting.current = true;
+    setRequest("enroll");
+    setEnrollmentError("");
+
+    try {
+      await registerConsumerRole();
+      const registeredProfile = await auth.fetchUserData(auth.session);
+
+      if (!hasCompleteProfile(registeredProfile)) {
+        throw new Error("Couldn't load your registered profile. Try again.");
+      }
+      if (!navigation.isFocused()) return;
+
+      didNavigate.current = true;
+      snackbar.showSnackbarOnConsumerEntry("You’re registered as a consumer.");
+      if (router.canDismiss()) router.dismissAll();
+      router.replace(CONSUMER_HOME_ROUTE);
+    } catch (failure) {
+      if (navigation.isFocused()) {
+        setEnrollmentError(
+          getErrorMessage(
+            failure,
+            "Couldn't register this account. Try again.",
+          ),
+        );
+      }
+    } finally {
+      submitting.current = false;
+      setRequest(null);
+    }
+  }, [auth.fetchUserData, auth.session, isAdmin, navigation, router, snackbar]);
+
   useFocusEffect(
     useCallback(() => {
+      if (didNavigate.current) return;
+
+      if (verifiedAccount && auth.requiresSignIn) {
+        didNavigate.current = true;
+        if (router.canDismiss()) router.dismissAll();
+        router.replace("/(auth)/login");
+        return;
+      }
+
       if (
         !verifiedAccount ||
         verifiedAccount !== activeAccount ||
         auth.isLoading ||
         auth.requiresPhoneVerification ||
         profileError ||
-        didNavigate.current
+        enrollmentError ||
+        request
       ) {
         return;
       }
 
-      if (profileComplete) {
+      if (isAdmin || (!hasConsumerRole && !isRegistration)) {
+        didNavigate.current = true;
+        if (router.canDismiss()) router.dismissAll();
+        router.replace("/");
+      } else if (profileComplete && !hasConsumerRole) {
+        void enrollConsumer();
+      } else if (profileComplete) {
         didNavigate.current = true;
         if (!isRegistration) {
           snackbar.showSnackbarOnConsumerEntry(
@@ -141,9 +198,15 @@ export function useVerifyNumber() {
       activeAccount,
       isSocialRegistration,
       isRegistration,
+      isAdmin,
+      hasConsumerRole,
+      enrollmentError,
+      enrollConsumer,
+      request,
       snackbar,
       auth.isLoading,
       auth.requiresPhoneVerification,
+      auth.requiresSignIn,
       profileComplete,
       profileError,
       router,
@@ -160,6 +223,11 @@ export function useVerifyNumber() {
   async function handleVerify() {
     if (!canVerify || !isE164Phone(challengePhone) || submitting.current)
       return;
+
+    if (verifiedAccount && enrollmentError) {
+      await enrollConsumer();
+      return;
+    }
 
     submitting.current = true;
     setRequest("verify");
@@ -281,7 +349,7 @@ export function useVerifyNumber() {
     isVerified,
     code,
     setCode,
-    error: error || profileError,
+    error: error || profileError || enrollmentError,
     loading,
     resending: request === "resend",
     canVerify,

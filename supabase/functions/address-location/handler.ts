@@ -7,6 +7,10 @@ type AuthClient = {
       error: unknown;
     }>;
   };
+  rpc: (
+    name: "has_mobile_role",
+    args: { actor_id: string; required_role: "consumer" },
+  ) => PromiseLike<{ data: unknown; error: unknown }>;
 };
 
 type Coordinates = { latitude: number; longitude: number };
@@ -295,6 +299,16 @@ async (request: Request) => {
 
     if (!isObject(input)) {
       return respond({ error: "Check your location and try again." }, 400);
+    }
+
+    const access = await admin.rpc("has_mobile_role", {
+      actor_id: authentication.data.user.id,
+      required_role: "consumer",
+    });
+
+    if (access.error) throw access.error;
+    if (access.data !== true) {
+      return respond({ error: "Consumer access is required." }, 403);
     }
 
     const validAutocomplete = input.action === "autocomplete" &&

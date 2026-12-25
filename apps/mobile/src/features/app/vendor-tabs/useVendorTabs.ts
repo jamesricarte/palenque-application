@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigation } from "expo-router";
 
 import { supabase } from "@/src/config/supabaseClient";
+import { useVendorApprovalSnackbar } from "@/src/features/app/vendor-tabs/useVendorApprovalSnackbar";
 import { useAuth } from "@/src/hooks/useAuth";
 import {
   switchAccountMode,
@@ -16,6 +17,11 @@ export const useVendorTabs = () => {
   const [error, setError] = useState("");
   const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+
+  const hasAccess = Boolean(userId && verifiedUserId === userId);
+  useVendorApprovalSnackbar(
+    hasAccess && !loading && !auth.isLoading ? userId : undefined,
+  );
 
   const handleSwitchToConsumer = useCallback(() => {
     if (switchAccountMode(navigation, "consumer")) {
@@ -38,11 +44,16 @@ export const useVendorTabs = () => {
       setVerifiedUserId(null);
 
       if (!userId) {
-        handleSwitchToConsumer();
+        setLoading(false);
         return;
       }
 
       try {
+        const roles = await auth.refreshRoles();
+
+        if (!isActive) return;
+        if (roles.includes("admin") || !roles.includes("vendor")) return;
+
         const response = await supabase
           .from("vendors")
           .select("id, description, vendor_status, market_id")
@@ -55,7 +66,7 @@ export const useVendorTabs = () => {
         if (response.error) throw new Error(response.error.message);
 
         if (!response.data) {
-          handleSwitchToConsumer();
+          auth.setVendorData(null);
           return;
         }
 
@@ -85,14 +96,14 @@ export const useVendorTabs = () => {
   }, [
     auth.isLoading,
     userId,
+    auth.refreshRoles,
     auth.setVendorData,
-    handleSwitchToConsumer,
     retryCount,
   ]);
 
   return {
     loading: auth.isLoading || loading,
-    hasAccess: Boolean(userId && verifiedUserId === userId),
+    hasAccess,
     error,
     retry,
     handleSwitchToConsumer,

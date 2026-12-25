@@ -277,7 +277,8 @@ FROM public.units;
 INSERT INTO "public"."roles" ("id", "name") VALUES
 	(1, 'consumer'),
 	(2, 'vendor'),
-	(3, 'admin');
+	(3, 'admin')
+ON CONFLICT ("id") DO NOTHING;
 
 
 --

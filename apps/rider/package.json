@@ -12,6 +12,7 @@
     "ios": "expo run:ios --device",
     "web": "expo start --web",
     "build": "expo export --platform all",
+    "test": "node --test tests/*.test.cjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

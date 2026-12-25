@@ -33,6 +33,10 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
   const isConsumerTab = (segments as readonly string[]).includes(
     "(consumer-tabs)",
   );
+  const isVendorTab = (segments as readonly string[]).includes("(vendor-tabs)");
+  const isConsumerHome =
+    isConsumerTab && (segments as readonly string[]).includes("home");
+
   const showSnackbar = useCallback((message: string) => {
     setNotification({ message, id: ++nextId.current });
     setVisible(true);
@@ -52,11 +56,11 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (!isConsumerTab || !pendingMessage) return;
+    if (!isConsumerHome || !pendingMessage) return;
 
     showSnackbar(pendingMessage);
     setPendingMessage(null);
-  }, [isConsumerTab, pendingMessage, showSnackbar]);
+  }, [isConsumerHome, pendingMessage, showSnackbar]);
 
   useEffect(() => {
     if (!notification) return;
@@ -81,7 +85,7 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
         <Snackbar
           message={notification.message}
           bottom={
-            isConsumerTab
+            isConsumerTab || isVendorTab
               ? 80 + Math.max(insets.bottom, 14)
               : insets.bottom + 16
           }

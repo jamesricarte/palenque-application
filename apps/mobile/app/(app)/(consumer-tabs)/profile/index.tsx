@@ -15,6 +15,7 @@ import { useProfile } from "@/src/features/app/consumer-tabs/profile/useProfile"
 
 import { useBasketCount } from "@/src/hooks/useBasketCount";
 import ProfileLoadingSkeleton from "@/src/features/app/consumer-tabs/profile/components/ProfileLoadingSkeleton";
+import { LogoutConfirmationModal } from "@/src/features/app/consumer-tabs/profile/components/LogoutConfirmationModal";
 
 const ProfileScreen = () => {
   const profile = useProfile();
@@ -165,7 +166,7 @@ const ProfileScreen = () => {
 
               {/* Logout Button */}
               <Pressable
-                onPress={profile.onPressLogout}
+                onPress={profile.openLogoutConfirmation}
                 disabled={profile.loggingOut}
                 accessibilityRole="button"
                 accessibilityLabel="Logout"
@@ -187,6 +188,14 @@ const ProfileScreen = () => {
           )}
         </View>
       </ScrollView>
+
+      {/* Modals */}
+      {profile.logoutConfirmationOpen ? (
+        <LogoutConfirmationModal
+          onClose={profile.closeLogoutConfirmation}
+          onConfirm={profile.onPressLogout}
+        />
+      ) : null}
     </SafeAreaView>
   );
 };

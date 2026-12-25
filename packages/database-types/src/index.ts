@@ -959,6 +959,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      "get_my_roles": { Args: Record<PropertyKey, never>; Returns: (string)[] };
       "get_top_products_by_category": {
         Args: { "category_name": string; "result_limit"?: number };
         Returns: {
@@ -1011,6 +1012,14 @@ export type Database = {
           "vendor_last_name": string;
           "vendor_profile_image_path": string;
         }[];
+      };
+      "has_mobile_role": {
+        Args: { "actor_id": string; "required_role": string };
+        Returns: boolean;
+      };
+      "has_my_mobile_role": {
+        Args: { "required_role": string };
+        Returns: boolean;
       };
       "increment": { Args: { "order_id": string }; Returns: undefined };
       "place_consumer_order":
@@ -1069,6 +1078,10 @@ export type Database = {
           "shopper_id": string;
         };
         Returns: Json;
+      };
+      "register_consumer": {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
       "register_rider": {
         Args: { "p_actor": string; "p_first": string; "p_last": string };

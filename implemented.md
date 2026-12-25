@@ -1,5 +1,7 @@
 # Implemented Features
 
+- Rider session restoration follows the mobile app's auth-event handling. The rider app retries a request after refreshing a rejected session, returns to login when Supabase confirms the session is invalid, and keeps temporary profile failures retryable.
+
 - Fixed fresh Supabase startup by reserving the seeded consumer, vendor, and admin role IDs before allocating the rider role, and preserving the role sequence after seeding.
 
 - Vendor order browsing includes an All filter and dedicated details with fulfillment, payment, and product information. Only ready pickup orders can be marked paid or completed by the vendor; ready delivery orders show a sequential rider search animation instead of a vendor completion action.
@@ -236,4 +238,13 @@
 - Verified multi-product order cards on Pixel 8 and Pixel 7, plus the vendor Ready filter and rider initials on Pixel 7. The local rider API check confirmed that the customer photo is included in authorized delivery details and omitted from list results.
 - Aligned rider Deliveries cards with mobile orders. They show a full timestamp above the delivery address and status actions without a divider. Rider details show order number, timestamp, and status in that order and align the pickup and drop-off contact rows.
 - Vendor cards show the customer's photo or initials, and the vendor's owned delivery details show the customer's mobile number. Consumer order details use separate white summary and payment cards, with a divider before the totals.
+- A fresh rider sign-in restores online availability when the rider was offline. Vendor order card footers keep a gap between the timestamp and payment method and wrap the payment icon and label onto the next line when needed.
 - Added database enums for delivery status and order fulfillment and a nullable actual pickup timestamp for vendor orders. Pickup completion stores the timestamp atomically. Existing completed pickups without a recorded time keep an empty timestamp. Verified local checkout and delivery SQL flows, authenticated vendor API access and persistence, and rider card expansion, custom confirmation, and acceptance details on Android.
+
+## Mobile authentication and dashboard access
+
+- Split rider phone login, registration, number verification, and profile completion into separate Expo routes with the mobile auth layout and rider photography. Kept the two-minute OTP resend and restored online availability on a fresh rider login.
+- Added custom sign-out confirmations to consumer and rider profiles. Confirming rider sign-out still updates delivery availability.
+- Gate consumer, vendor, and rider dashboard access on database roles. Eligible users can enroll their existing accounts as consumers or riders from the permission screen. Administrators are directed to sign in with another account in both mobile apps. Vendor access also requires an approved store.
+- Added explicit role enrollment, vendor role assignment on approval, and role checks in protected Edge Functions, database functions, and row-level security policies.
+- Verified both apps’ TypeScript checks and 228 tests, the consumer Android export, rider Android/iOS/web exports, and local Supabase role and RLS regression tests. On Android, verified rider OTP sign-in, restored roleless-account access denial, enrollment, sign-out cancellation and confirmation, restored online availability after sign-in, and admin access denial. Removed the disposable test account and left both Expo servers running in tmux.

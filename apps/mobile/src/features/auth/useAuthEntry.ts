@@ -19,22 +19,31 @@ export function useAuthEntry() {
   const [retrying, setRetrying] = useState(false);
 
   const needsProfile = Boolean(auth.session && !hasCompleteProfile(auth.user));
-  const profileError = needsProfile ? auth.profileError : "";
+  const profileError = auth.session ? auth.profileError : "";
+  const isAdmin = auth.roles?.includes("admin") ?? false;
   const verifiedPhone = getVerifiedPhone(auth.session?.user);
   const accessToken = auth.session?.access_token;
   const requiresPhoneEnrollment =
     auth.requiresPhoneVerification && !verifiedPhone;
+  const permissionDenied = Boolean(
+    auth.session &&
+    (isAdmin ||
+      (!requiresPhoneEnrollment && !auth.roles?.includes("consumer"))),
+  );
   const resetToCompleteProfile = Boolean(
     needsProfile &&
     !profileError &&
+    !permissionDenied &&
     (requiresPhoneEnrollment ||
       (verifiedPhone && hasSocialIdentity(auth.session?.user))),
   );
-  const destination: Href = !needsProfile
-    ? CONSUMER_HOME_ROUTE
-    : verifiedPhone || requiresPhoneEnrollment
-      ? "/(auth)/complete-profile"
-      : "/(auth)/login";
+  const destination: Href = auth.requiresSignIn
+    ? "/(auth)/login"
+    : !needsProfile
+      ? CONSUMER_HOME_ROUTE
+      : verifiedPhone || requiresPhoneEnrollment
+        ? "/(auth)/complete-profile"
+        : "/(auth)/login";
 
   useFocusEffect(
     useCallback(() => {
@@ -46,6 +55,7 @@ export function useAuthEntry() {
     if (
       auth.isLoading ||
       profileError ||
+      permissionDenied ||
       !consumeReturningSocialSignIn(accessToken)
     )
       return;
@@ -55,7 +65,14 @@ export function useAuthEntry() {
         "You’re logged in! Let’s find something fresh.",
       );
     }
-  }, [accessToken, auth.isLoading, needsProfile, profileError, snackbar]);
+  }, [
+    accessToken,
+    auth.isLoading,
+    needsProfile,
+    permissionDenied,
+    profileError,
+    snackbar,
+  ]);
 
   async function retry() {
     if (retrying) return;
@@ -69,6 +86,7 @@ export function useAuthEntry() {
   return {
     destination,
     profileError,
+    permissionDenied,
     loading: retrying || auth.isLoading || resetToCompleteProfile,
     retry,
     logout: auth.logout,

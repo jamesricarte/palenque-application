@@ -24,6 +24,10 @@ INSERT INTO public.user_roles (user_id, role_id)
 SELECT current_setting('test.realtime_admin_id')::uuid, id
 FROM public.roles WHERE name = 'admin';
 
+INSERT INTO public.user_roles (user_id, role_id)
+SELECT current_setting('test.realtime_applicant_id')::uuid, id
+FROM public.roles WHERE name = 'consumer';
+
 INSERT INTO public.vendor_applications (user_id, market_id)
 SELECT fixture.user_id, market.id
 FROM (VALUES

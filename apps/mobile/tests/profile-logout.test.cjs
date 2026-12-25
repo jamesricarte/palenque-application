@@ -80,6 +80,8 @@ async function createHarness() {
             return {
               useSnackbar: () => ({
                 showSnackbar: (message) => messages.push(message),
+                showSnackbarOnConsumerEntry: (message) =>
+                  messages.push(message),
               }),
             };
           if (moduleName === "expo-router")
@@ -155,6 +157,12 @@ async function createHarness() {
       });
       return { pending };
     },
+    async openLogoutConfirmation() {
+      await renderer.act(async () => current.openLogoutConfirmation());
+    },
+    async closeLogoutConfirmation() {
+      await renderer.act(async () => current.closeLogoutConfirmation());
+    },
     async finish(pending) {
       await renderer.act(async () => {
         finishLogout();
@@ -172,6 +180,22 @@ async function createHarness() {
     },
   };
 }
+
+test("opening and canceling sign-out confirmation leaves the session active", async () => {
+  const harness = await createHarness();
+
+  try {
+    await harness.openLogoutConfirmation();
+    assert.equal(harness.current.logoutConfirmationOpen, true);
+    assert.equal(harness.current.loggingOut, false);
+
+    await harness.closeLogoutConfirmation();
+    assert.equal(harness.current.logoutConfirmationOpen, false);
+    assert.equal(harness.current.loggingOut, false);
+  } finally {
+    await harness.unmount();
+  }
+});
 
 test("profile snapshots account details through context clearing until unmount", async () => {
   const harness = await createHarness();
@@ -192,7 +216,7 @@ test("profile snapshots account details through context clearing until unmount",
     await harness.finish(operation.pending);
     assert.equal(harness.current.userName, "Maria Santos");
     assert.equal(harness.current.loggingOut, true);
-    assert.deepEqual(harness.messages, []);
+    assert.deepEqual(harness.messages, ["You’re logged out."]);
   } finally {
     await harness.unmount();
   }

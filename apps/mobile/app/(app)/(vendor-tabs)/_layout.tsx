@@ -4,11 +4,13 @@ import { Tabs } from "expo-router";
 
 import { House, ShoppingBasket, Store } from "lucide-react-native";
 import { useVendorTabs } from "@/src/features/app/vendor-tabs/useVendorTabs";
+import { VendorAccessError } from "@/src/features/app/vendor-tabs/components/VendorAccessError";
+import { VendorPermission } from "@/src/features/app/vendor-tabs/components/VendorPermission";
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator } from "react-native";
 
 export const unstable_settings = { anchor: "home/index" };
 
@@ -18,40 +20,24 @@ const VendorTabsLayout = () => {
 
   if (vendorTabs.error) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-white px-6">
-        <View className="items-center">
-          <Store size={40} color={themeColors.primary} />
-          <Text className="mt-4 text-center text-lg font-semibold text-ink">
-            Store unavailable
-          </Text>
-          <Text className="mt-2 text-center font-sans text-base text-muted">
-            {vendorTabs.error}
-          </Text>
-          <Pressable
-            onPress={vendorTabs.retry}
-            className="mt-6 rounded-lg bg-primary-500 px-8 py-3"
-          >
-            <Text className="font-semibold text-base text-white">Retry</Text>
-          </Pressable>
-          <Pressable
-            onPress={vendorTabs.handleSwitchToConsumer}
-            className="mt-3 px-4 py-3"
-          >
-            <Text className="font-medium text-base text-primary-500">
-              Switch to shopping
-            </Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+      <VendorAccessError
+        message={vendorTabs.error}
+        onRetry={vendorTabs.retry}
+        onReturn={vendorTabs.handleSwitchToConsumer}
+      />
     );
   }
 
-  if (vendorTabs.loading || !vendorTabs.hasAccess) {
+  if (vendorTabs.loading) {
     return (
       <SafeAreaView className="items-center justify-center flex-1 bg-white">
         <ActivityIndicator size="large" color={themeColors.primary} />
       </SafeAreaView>
     );
+  }
+
+  if (!vendorTabs.hasAccess) {
+    return <VendorPermission onReturn={vendorTabs.handleSwitchToConsumer} />;
   }
 
   return (

@@ -119,18 +119,18 @@ const VendorOrderCard = ({ order, orderList, onPress }: {
         </View>
 
         {/* Date and Payment */}
-        <View className="flex-row items-center justify-between mb-5">
-          <Text className="text-[15px] font-medium text-white-700">
+        <View className="mb-5 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <Text className="max-w-full text-[15px] font-medium text-white-700">
             {order.createdAt}
           </Text>
 
-          <View className="flex-row items-center gap-1">
+          <View className="max-w-full flex-row items-center gap-1">
             <Banknote
               size={24}
               color={themeColors.muted}
               opacity={0.75}
             />
-            <Text className="text-[15px] font-medium text-white-700">
+            <Text className="shrink text-[15px] font-medium text-white-700">
               {order.paymentStatus === "paid" ? "Paid" : order.paymentMethod}
             </Text>
           </View>

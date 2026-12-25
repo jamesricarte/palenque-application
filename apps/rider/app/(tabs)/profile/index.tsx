@@ -9,6 +9,7 @@ import {
 import { Image, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import SignOutConfirmationModal from "@/src/features/profile/components/SignOutConfirmationModal";
 import useProfile from "@/src/features/profile/useProfile";
 import { themeColors } from "@palenque/design-tokens";
 
@@ -128,12 +129,18 @@ const ProfileScreen = () => {
           />
         </View>
         <Pressable
-          onPress={profile.logout}
+          accessibilityRole="button"
+          onPress={profile.openSignOut}
           className="mt-4 items-center rounded-lg border border-white-600 bg-white p-4"
         >
           <Text className="font-medium text-primary-500">Sign out</Text>
         </Pressable>
       </ScrollView>
+
+      {/* Modals */}
+      {profile.showSignOut ? (
+        <SignOutConfirmationModal onClose={profile.closeSignOut} />
+      ) : null}
     </SafeAreaView>
   );
 };

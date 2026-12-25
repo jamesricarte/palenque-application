@@ -70,6 +70,7 @@ async function createHarness(hookName, options = {}) {
   const active = { focused: true };
   const auth = {
     session: null,
+    roles: ["consumer"],
     user: null,
     isLoading: false,
     profileError: "",
@@ -939,6 +940,73 @@ test("startup resumes incomplete phone registration and blocks recovery on a fai
   }
 });
 
+test("startup denies existing accounts without consumer membership and gives admin precedence", async () => {
+  for (const roles of [["rider"], ["admin", "consumer"]]) {
+    const harness = await createHarness("useAuthEntry", {
+      auth: { session, user: completedProfile, roles },
+    });
+
+    try {
+      assert.equal(harness.current.permissionDenied, true);
+      assert.deepEqual(harness.calls.navigation, []);
+      assert.deepEqual(harness.calls.snackbars, []);
+    } finally {
+      await harness.unmount();
+    }
+  }
+});
+
+test("consumer enrollment upgrades the active account and admins can only switch accounts", async () => {
+  const refreshedSessions = [];
+  const rider = await createHarness("useConsumerPermission", {
+    auth: {
+      session,
+      user: completedProfile,
+      roles: ["rider"],
+      fetchUserData: async (account) => {
+        refreshedSessions.push(account);
+        return completedProfile;
+      },
+    },
+  });
+
+  try {
+    await rider.action("register");
+    assert.deepEqual(rider.calls.profile, [
+      { procedure: "register_consumer", params: undefined },
+    ]);
+    assert.deepEqual(refreshedSessions, [session]);
+    assert.deepEqual(rider.calls.snackbars, [
+      "You’re registered as a consumer.",
+    ]);
+    assert.deepEqual(rider.calls.navigation.at(-1), [
+      "replace",
+      "/(app)/(consumer-tabs)/home",
+    ]);
+  } finally {
+    await rider.unmount();
+  }
+
+  const logoutDestinations = [];
+  const admin = await createHarness("useConsumerPermission", {
+    auth: {
+      session,
+      user: completedProfile,
+      roles: ["consumer", "admin"],
+      logout: async (destination) => logoutDestinations.push(destination),
+    },
+  });
+
+  try {
+    await admin.action("register");
+    assert.deepEqual(admin.calls.profile, []);
+    await admin.action("switchAccount");
+    assert.deepEqual(logoutDestinations, ["/(auth)/login"]);
+  } finally {
+    await admin.unmount();
+  }
+});
+
 test("returning OAuth reaches Home after loading the completed profile", async () => {
   const returningSession = {
     user: {
@@ -1224,4 +1292,67 @@ test("a callback never replays a previous raw URL code when route params are mis
       ),
     /cancelled or permission/,
   );
+});
+
+test("consumer registration adds the role to a verified account with an existing profile", async () => {
+  const harness = await createHarness("useVerifyNumber", {
+    params: { phone, callingCode: "+63", intent: "register" },
+    auth: {
+      roles: ["rider"],
+      fetchUserData: async () => completedProfile,
+    },
+  });
+
+  try {
+    await harness.action("setCode", "123456");
+    await harness.action("handleVerify");
+    await harness.updateAuth({ session, user: completedProfile });
+
+    assert.deepEqual(harness.calls.profile, [
+      { procedure: "register_consumer", params: undefined },
+    ]);
+    assert.deepEqual(harness.calls.snackbars, [
+      "You’re registered as a consumer.",
+    ]);
+    assert.deepEqual(harness.calls.navigation, [
+      ["dismissAll"],
+      ["replace", "/(app)/(consumer-tabs)/home"],
+    ]);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("existing-account consumer onboarding queues success after profile completion", async () => {
+  const harness = await createHarness("useRegistrationComplete", {
+    params: { roleEnrollment: "consumer" },
+    auth: { session, user: completedProfile },
+  });
+
+  try {
+    await harness.action("handleContinue");
+
+    assert.deepEqual(harness.calls.snackbars, [
+      "You’re registered as a consumer.",
+    ]);
+    assert.deepEqual(harness.calls.navigation.at(-1), [
+      "replace",
+      "/(app)/(consumer-tabs)/home",
+    ]);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("startup sends an invalidated session to login without showing role denial", async () => {
+  const harness = await createHarness("useAuthEntry", {
+    auth: { requiresSignIn: true, roles: null },
+  });
+
+  try {
+    assert.equal(harness.current.permissionDenied, false);
+    assert.equal(harness.current.destination, "/(auth)/login");
+  } finally {
+    await harness.unmount();
+  }
 });

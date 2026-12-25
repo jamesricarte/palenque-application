@@ -9,6 +9,10 @@ import { supabase } from "@/src/config/supabaseClient";
 import { Session } from "@supabase/supabase-js";
 import { router } from "expo-router";
 import { getVerifiedPhone } from "@/src/features/auth/phoneAuth";
+import {
+  isRejectedSession,
+  validateStoredSession,
+} from "@/src/features/auth/validateStoredSession";
 import { needsSocialPhoneVerification } from "@/src/features/auth/socialAccount";
 
 type userType = {
@@ -32,34 +36,42 @@ type vendorDataType = {
 
 type AuthContextType = {
   session: Session | null;
+  roles: readonly string[] | null;
   requiresPhoneVerification: boolean;
+  requiresSignIn: boolean;
   user: userType | null;
   vendorData: vendorDataType | null;
   setVendorData: React.Dispatch<React.SetStateAction<vendorDataType | null>>;
   isLoading: boolean;
   profileError: string;
   fetchUserData: (session: Session | null) => Promise<userType | null>;
-  logout: () => Promise<void>;
+  refreshRoles: () => Promise<readonly string[]>;
+  logout: (destination?: "/" | "/(auth)/login") => Promise<void>;
 };
 
 export const AuthContext = createContext<AuthContextType>({
   session: null,
+  roles: null,
   requiresPhoneVerification: false,
+  requiresSignIn: false,
   user: null,
   vendorData: null,
   setVendorData: () => {},
   isLoading: true,
   profileError: "",
   fetchUserData: async () => null,
+  refreshRoles: async () => [],
   logout: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [roles, setRoles] = useState<readonly string[] | null>(null);
   const [user, setUser] = useState<userType | null>(null);
   const [vendorData, setVendorData] = useState<vendorDataType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [sessionResolved, setSessionResolved] = useState(false);
+  const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [profileError, setProfileError] = useState("");
 
   const mounted = useRef(false);
@@ -72,89 +84,203 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     requiresPhoneVerification && getVerifiedPhone(session?.user),
   );
 
-  const fetchUserData = useCallback(async (nextSession: Session | null) => {
-    if (!mounted.current) return null;
+  const verifySession = useCallback(async (expectedSession: Session) => {
+    const isActive = () =>
+      mounted.current &&
+      !loggingOut.current &&
+      activeSession.current?.user.id === expectedSession.user.id;
+
+    while (isActive()) {
+      const current = activeSession.current;
+      if (!current) return false;
+
+      const wasVerified = await validateStoredSession(current);
+
+      if (!isActive()) return false;
+      if (current.access_token !== activeSession.current?.access_token)
+        continue;
+      if (wasVerified) return true;
+
+      const { data, error } = await supabase.auth.getSession();
+
+      if (!isActive()) return false;
+      if (current.access_token !== activeSession.current?.access_token)
+        continue;
+      if (error && !isRejectedSession(error)) throw error;
+      if (data.session && data.session.access_token !== current.access_token)
+        return false;
+
+      profileRequestVersion.current += 1;
+      activeSession.current = null;
+      setRequiresSignIn(true);
+      setSession(null);
+      setUser(null);
+      setRoles(null);
+      setVendorData(null);
+      setProfileError("");
+      setIsLoading(false);
+      if (data.session) {
+        void supabase.auth.signOut({ scope: "local" }).catch(console.error);
+      }
+
+      return false;
+    }
+
+    return false;
+  }, []);
+
+  const refreshRoles = useCallback(async () => {
+    const current = activeSession.current;
+
+    if (!current || !(await verifySession(current))) return [];
+
+    const userId = current.user.id;
+
+    const { data, error } = await supabase.rpc("get_my_roles");
 
     if (
-      !nextSession ||
-      loggingOut.current ||
-      activeSession.current?.user.id !== nextSession.user.id
+      !mounted.current ||
+      activeSession.current?.user.id !== userId ||
+      loggingOut.current
     ) {
       throw new Error("Your account session changed. Please try again.");
     }
 
-    const userId = nextSession.user.id;
-    const requestVersion = ++profileRequestVersion.current;
+    if (error) throw new Error(error.message);
 
-    if (needsSocialPhoneVerification(nextSession)) {
-      if (!getVerifiedPhone(nextSession.user)) {
-        throw new Error("Verify your mobile number to continue.");
+    const currentRoles = data ?? [];
+
+    setRoles(currentRoles);
+    if (!currentRoles.includes("vendor") || currentRoles.includes("admin")) {
+      setVendorData(null);
+    }
+
+    return currentRoles;
+  }, [verifySession]);
+
+  const fetchUserData = useCallback(
+    async (nextSession: Session | null) => {
+      if (!mounted.current) return null;
+
+      if (
+        !nextSession ||
+        loggingOut.current ||
+        activeSession.current?.user.id !== nextSession.user.id
+      ) {
+        throw new Error("Your account session changed. Please try again.");
       }
 
+      const userId = nextSession.user.id;
+      const requestVersion = ++profileRequestVersion.current;
+
       try {
-        const { data, error } = await supabase.auth.refreshSession();
-
-        if (error) throw error;
-
-        if (
-          data.session?.user.id !== userId ||
-          needsSocialPhoneVerification(data.session)
-        ) {
-          throw new Error("Couldn't restore your account session.");
-        }
-
-        return null;
+        if (!(await verifySession(nextSession))) return null;
       } catch (error) {
         if (
           mounted.current &&
-          requestVersion === profileRequestVersion.current &&
-          !loggingOut.current
+          requestVersion === profileRequestVersion.current
         ) {
-          setProfileError("Couldn't restore your account session. Try again.");
+          setRoles(null);
+          setVendorData(null);
+          setProfileError("Couldn't verify your session. Try again.");
         }
 
         throw error;
       }
-    }
 
-    const { data: profiles, error } = await supabase.rpc("get_my_profile");
+      if (requestVersion !== profileRequestVersion.current) {
+        throw new Error("Your account details changed. Please try again.");
+      }
 
-    const data = profiles?.[0] ?? null;
+      const phonePending = needsSocialPhoneVerification(activeSession.current);
 
-    if (!mounted.current) return null;
+      if (phonePending && getVerifiedPhone(activeSession.current?.user)) {
+        try {
+          const { data, error } = await supabase.auth.refreshSession();
 
-    if (
-      requestVersion !== profileRequestVersion.current ||
-      activeSession.current?.user.id !== userId ||
-      loggingOut.current
-    ) {
-      throw new Error("Your account details changed. Please try again.");
-    }
+          if (error) throw error;
 
-    if (error) {
-      setProfileError("Couldn't load your account details. Try again.");
-      throw new Error(error.message);
-    }
+          if (
+            data.session?.user.id !== userId ||
+            needsSocialPhoneVerification(data.session)
+          ) {
+            throw new Error("Couldn't restore your account session.");
+          }
 
-    setProfileError("");
+          return null;
+        } catch (error) {
+          if (
+            mounted.current &&
+            requestVersion === profileRequestVersion.current &&
+            !loggingOut.current
+          ) {
+            setProfileError(
+              "Couldn't restore your account session. Try again.",
+            );
+          }
 
-    if (!data) {
-      setUser(null);
+          throw error;
+        }
+      }
+
+      const [roleResult, profileResult] = await Promise.all([
+        supabase.rpc("get_my_roles"),
+        phonePending ? null : supabase.rpc("get_my_profile"),
+      ]);
+
+      if (!mounted.current) return null;
+
+      if (
+        requestVersion !== profileRequestVersion.current ||
+        activeSession.current?.user.id !== userId ||
+        loggingOut.current
+      ) {
+        throw new Error("Your account details changed. Please try again.");
+      }
+
+      if (roleResult.error) {
+        setRoles(null);
+        setProfileError("Couldn't check your account access. Try again.");
+        throw new Error(roleResult.error.message);
+      }
+
+      setRoles(roleResult.data ?? []);
+
+      if (roleResult.data?.includes("admin")) {
+        setUser(null);
+        setProfileError("");
+        setIsLoading(false);
+        return null;
+      }
+
+      if (profileResult?.error) {
+        setProfileError("Couldn't load your account details. Try again.");
+        throw new Error(profileResult.error.message);
+      }
+
+      const data = profileResult?.data?.[0] ?? null;
+
+      setProfileError("");
+
+      if (!data) {
+        setUser(null);
+        setIsLoading(false);
+        return null;
+      }
+
+      const profileImageUrl = data.profile_image_path
+        ? supabase.storage.from("users").getPublicUrl(data.profile_image_path)
+            .data.publicUrl
+        : null;
+
+      const nextUser = { ...data, profile_image_url: profileImageUrl };
+
+      setUser(nextUser);
       setIsLoading(false);
-      return null;
-    }
-
-    const profileImageUrl = data.profile_image_path
-      ? supabase.storage.from("users").getPublicUrl(data.profile_image_path)
-          .data.publicUrl
-      : null;
-
-    const nextUser = { ...data, profile_image_url: profileImageUrl };
-
-    setUser(nextUser);
-    setIsLoading(false);
-    return nextUser;
-  }, []);
+      return nextUser;
+    },
+    [verifySession],
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -170,9 +296,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       activeSession.current = nextSession;
 
+      if (nextSession) setRequiresSignIn(false);
+      else if (previousUserId && !loggingOut.current) setRequiresSignIn(true);
+
       if (previousUserId !== nextUserId || phoneAccessChanged) {
         profileRequestVersion.current += 1;
         setUser(null);
+        setRoles(null);
         setVendorData(null);
         setProfileError("");
 
@@ -194,7 +324,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .catch((error: unknown) => {
         console.error(error);
 
-        if (authEventVersion.current === initialVersion) applySession(null);
+        if (
+          authEventVersion.current === initialVersion ||
+          !activeSession.current
+        ) {
+          applySession(null);
+          if (isRejectedSession(error)) setRequiresSignIn(true);
+        }
       });
 
     const { data: subscription } = supabase.auth.onAuthStateChange(
@@ -218,10 +354,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const nextSession = activeSession.current;
 
-    if (
-      !nextSession ||
-      (requiresPhoneVerification && !canRefreshVerifiedSession)
-    ) {
+    if (!nextSession) {
       setIsLoading(false);
       return;
     }
@@ -255,7 +388,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fetchUserData,
   ]);
 
-  const logout = async () => {
+  const logout: AuthContextType["logout"] = async (destination = "/") => {
     try {
       loggingOut.current = true;
       profileRequestVersion.current += 1;
@@ -268,15 +401,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted.current) return;
 
       activeSession.current = null;
+      setRequiresSignIn(false);
       setSession(null);
       setUser(null);
+      setRoles(null);
       setVendorData(null);
       setProfileError("");
 
       if (router.canDismiss?.()) {
         router.dismissAll();
       }
-      router.replace("/");
+      router.replace(destination);
     } catch (error: unknown) {
       console.error(error);
       throw error;
@@ -291,13 +426,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         session,
+        roles,
         requiresPhoneVerification,
+        requiresSignIn,
         user,
         vendorData,
         setVendorData,
         isLoading,
         profileError,
         fetchUserData,
+        refreshRoles,
         logout,
       }}
     >

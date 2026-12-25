@@ -14,13 +14,25 @@ DECLARE
     BEGIN SELECT user_id INTO buyer
         FROM public.users
         WHERE status = 'active' LIMIT 1;
-    SELECT id, user_id INTO vendor, vendor_actor
+    SELECT vendors.id, vendors.user_id INTO vendor, vendor_actor
         FROM public.vendors
-        WHERE vendor_status = 'approved' LIMIT 1;
+        JOIN public.users ON users.user_id = vendors.user_id
+        WHERE vendor_status = 'approved' AND users.status = 'active'
+          AND NOT EXISTS (
+              SELECT 1 FROM public.user_roles
+              JOIN public.roles ON roles.id = user_roles.role_id
+              WHERE user_roles.user_id = vendors.user_id AND roles.name = 'admin'
+          )
+        LIMIT 1;
     IF vendor IS NULL
         OR buyer IS NULL THEN
         RAISE EXCEPTION 'Existing vendor and buyer fixtures required';
     END IF;
+    INSERT INTO public.user_roles (user_id, role_id)
+    SELECT vendor_actor, id FROM public.roles
+    WHERE name = 'vendor' AND NOT EXISTS (
+        SELECT 1 FROM public.user_roles WHERE user_id = vendor_actor AND role_id = roles.id
+    );
     INSERT INTO auth.users(id, phone, phone_confirmed_at)
         VALUES(rider_one, '639999900001', now()), (rider_two, '639999900002', now());
     PERFORM public.register_rider(rider_one, 'Test', 'Rider');

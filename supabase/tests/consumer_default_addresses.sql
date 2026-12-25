@@ -23,6 +23,12 @@ begin
         (consumer_id, '+639990009801', 'Default', 'Address'),
         (other_consumer_id, '+639990009802', 'Other', 'Address');
 
+    insert into public.user_roles (user_id, role_id)
+    select account.user_id, role.id
+    from unnest(array[consumer_id, other_consumer_id]) as account(user_id)
+    cross join public.roles as role
+    where role.name = 'consumer';
+
     select min(id) into address_type_ref
     from public.address_types where applicable_to in ('user', 'both');
 

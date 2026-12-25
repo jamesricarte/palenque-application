@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { themeColors } from "@/src/constants/theme";
 import { useAuthEntry } from "@/src/features/auth/useAuthEntry";
+import { ConsumerPermission } from "@/src/features/auth/components/ConsumerPermission";
 
 export default function Index() {
   const entry = useAuthEntry();
@@ -33,7 +34,7 @@ export default function Index() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={entry.logout}
+          onPress={() => void entry.logout()}
           className="p-3"
         >
           <Text className="font-semibold text-ink">Sign out</Text>
@@ -41,6 +42,8 @@ export default function Index() {
       </SafeAreaView>
     );
   }
+
+  if (entry.permissionDenied) return <ConsumerPermission />;
 
   return <Redirect href={entry.destination} />;
 }

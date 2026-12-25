@@ -37,6 +37,10 @@ FROM (VALUES
 CROSS JOIN public.roles AS assigned_role
 WHERE assigned_role.name = 'admin';
 
+INSERT INTO public.user_roles (user_id, role_id)
+SELECT current_setting('test.applicant_id')::uuid, id
+FROM public.roles WHERE name = 'consumer';
+
 INSERT INTO public.markets (name, coordinates, status)
 VALUES
     ('Barangay Kalisaya Test Market', '{}', 'open'),
@@ -238,13 +242,19 @@ BEGIN
     IF result ->> 'status' IS DISTINCT FROM 'approved' OR result ->> 'reviewed_at' IS NULL
         OR result IS DISTINCT FROM replay
         OR (SELECT count(*) FROM public.vendors WHERE user_id = applicant_id) <> 1
+        OR (
+            SELECT count(*)
+            FROM public.user_roles AS assignment
+            JOIN public.roles AS role ON role.id = assignment.role_id
+            WHERE assignment.user_id = applicant_id AND role.name = 'vendor'
+        ) <> 1
         OR NOT EXISTS (
             SELECT 1 FROM public.vendors
             WHERE user_id = applicant_id AND market_id = 960000000 AND vendor_status = 'approved'
                 AND description = 'Seasonal squash and root vegetables'
                 AND approved_at IS NOT NULL
         ) THEN
-        RAISE EXCEPTION 'Approval must atomically activate exactly one vendor and support retries: %', result;
+        RAISE EXCEPTION 'Approval must atomically activate exactly one vendor, assign its role, and support retries: %', result;
     END IF;
 
     result := public.admin_vendor_applications(admin_id, 'approved', 'saturnino@example.test', 1, false);

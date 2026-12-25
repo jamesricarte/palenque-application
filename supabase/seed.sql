@@ -570,7 +570,8 @@ INSERT INTO "public"."order_items" ("id", "vendor_order_id", "product_id", "prod
 INSERT INTO "public"."roles" ("id", "name") VALUES
 	(1, 'consumer'),
 	(2, 'vendor'),
-	(3, 'admin');
+	(3, 'admin')
+ON CONFLICT ("id") DO NOTHING;
 
 
 --

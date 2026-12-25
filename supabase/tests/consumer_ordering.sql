@@ -41,6 +41,16 @@ begin
         (vendor_user_id, '+639990008903', 'Test', 'Vendor'),
         (other_vendor_user_id, '+639990008904', 'Other', 'Vendor');
 
+    insert into public.user_roles (user_id, role_id)
+    select account.user_id, role.id
+    from (values
+        (buyer_id, 'consumer'),
+        (other_buyer_id, 'consumer'),
+        (vendor_user_id, 'vendor'),
+        (other_vendor_user_id, 'vendor')
+    ) as account(user_id, role_name)
+    join public.roles as role on role.name = account.role_name;
+
     insert into public.markets (name, coordinates, status)
     values ('Portion Test Market', '{}', 'open') returning id into market_ref;
 

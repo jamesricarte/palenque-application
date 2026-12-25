@@ -36,6 +36,8 @@ const makeProfile = (userId = "consumer-one", firstName = "Maria") => ({
 
 async function createHarness(options = {}) {
   const requests = [];
+  const validations = [];
+  const seenSessions = new Map();
   const sessionRefreshes = [];
   const logs = [];
   const navigation = [];
@@ -50,13 +52,21 @@ async function createHarness(options = {}) {
       },
       error: null,
     });
+  function rememberSession(session) {
+    if (session) seenSessions.set(session.access_token, session.user);
+    return session;
+  }
   let authListener;
   let current;
   let rendered;
   let unsubscribed = false;
   const supabase = {
     auth: {
-      getSession: () => sessionResponse,
+      getSession: async () => {
+        const result = await sessionResponse;
+        rememberSession(result.data.session);
+        return result;
+      },
       refreshSession() {
         const response = deferred();
         sessionRefreshes.push(response);
@@ -85,6 +95,12 @@ async function createHarness(options = {}) {
       },
     },
     rpc(functionName, args) {
+      if (functionName === "get_my_roles") {
+        return Promise.resolve(
+          options.roles ?? { data: ["consumer"], error: null },
+        );
+      }
+
       const request = { functionName, args, response: deferred() };
       requests.push(request);
 
@@ -143,6 +159,48 @@ async function createHarness(options = {}) {
       require(moduleName) {
         if (moduleName === "react") return React;
         if (moduleName === "@/src/config/supabaseClient") return { supabase };
+        if (moduleName === "@/src/features/auth/validateStoredSession") {
+          const helper = { exports: {} };
+          const helperSource = typescript.transpileModule(
+            fs.readFileSync(
+              path.join(projectRoot, "src/features/auth/validateStoredSession.ts"),
+              "utf8",
+            ),
+            { compilerOptions: { module: typescript.ModuleKind.CommonJS } },
+          ).outputText;
+          new Function("require", "exports", helperSource)(
+            (name) => {
+              if (name === "@/src/config/supabaseConfig") {
+                return { supabaseConfig: { url: "https://app.test", publishableKey: "public" } };
+              }
+              if (name === "axios") {
+                return {
+                  isAxiosError: (error) => Boolean(error.response),
+                  async get(url, config) {
+                    assert.equal(url, "https://app.test/auth/v1/user");
+                    const token = config.headers.Authorization.slice("Bearer ".length);
+                    validations.push(token);
+
+                    const result = (await options.getUser?.(token)) ?? {
+                      data: { user: seenSessions.get(token) },
+                      error: null,
+                    };
+                    if (result.error) throw {
+                      response: {
+                        status: result.error.status,
+                        data: { error_code: result.error.code },
+                      },
+                    };
+                    return { data: result.data.user ?? {} };
+                  },
+                };
+              }
+              return require(name);
+            },
+            helper.exports,
+          );
+          return helper.exports;
+        }
         if (moduleName === "@/src/features/auth/phoneAuth") {
           return {
             getVerifiedPhone: (user) =>
@@ -188,6 +246,7 @@ async function createHarness(options = {}) {
 
   return {
     requests,
+    validations,
     sessionRefreshes,
     logs,
     navigation,
@@ -230,7 +289,7 @@ async function createHarness(options = {}) {
     },
     async resolveSessionRefresh(index, session, error = null) {
       await renderer.act(async () => {
-        if (!error) authListener("TOKEN_REFRESHED", session);
+        if (!error) authListener("TOKEN_REFRESHED", rememberSession(session));
 
         sessionRefreshes[index].resolve({ data: { session }, error });
       });
@@ -249,7 +308,7 @@ async function createHarness(options = {}) {
     },
     async emitSession(nextSession, event = "SIGNED_IN") {
       await renderer.act(async () => {
-        authListener(event, nextSession);
+        authListener(event, rememberSession(nextSession));
       });
     },
     async unmount() {
@@ -279,6 +338,22 @@ test("initial loading waits for account details and normalizes its avatar URL", 
       harness.current.user.profile_image_url,
       "https://storage.test/profile-images/consumer-one/avatar.jpg",
     );
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("admin membership is loaded for a phone-pending OAuth session", async () => {
+  const harness = await createHarness({
+    session: { ...makeSession(), access_token: "pending-phone" },
+    roles: { data: ["admin", "consumer"], error: null },
+  });
+
+  try {
+    assert.deepEqual(harness.current.roles, ["admin", "consumer"]);
+    assert.equal(harness.current.isLoading, false);
+    assert.equal(harness.current.user, null);
+    assert.equal(harness.requests.length, 0);
   } finally {
     await harness.unmount();
   }
@@ -594,6 +669,80 @@ test("failed logout rejects without redirecting or clearing the account", async 
     assert.equal(harness.current.user.first_name, "Maria");
     assert.equal(harness.current.session.user.id, "consumer-one");
     assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a rejected restored token signs out locally before any role lookup", async () => {
+  const response = deferred();
+  const harness = await createHarness({
+    getUser: () => response.promise,
+    roles: { data: [], error: null },
+  });
+
+  try {
+    assert.equal(harness.current.isLoading, true);
+    assert.equal(harness.current.roles, null);
+    assert.equal(harness.requests.length, 0);
+    await renderer.act(async () => {
+      response.resolve({
+        data: { user: null },
+        error: { status: 403, code: "session_not_found" },
+      });
+    });
+    assert.equal(harness.signOutCalls, 1);
+    assert.equal(harness.requests.length, 0);
+    assert.equal(harness.current.session, null);
+    assert.equal(harness.current.requiresSignIn, true);
+    assert.equal(harness.current.roles, null);
+    assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a temporary Auth failure shows a retry error and keeps the restored session", async () => {
+  const harness = await createHarness({
+    getUser: async () => ({
+      data: { user: null },
+      error: { status: 503, message: "Unavailable" },
+    }),
+  });
+
+  try {
+    assert.equal(harness.signOutCalls, 0);
+    assert.equal(harness.current.session.user.id, "consumer-one");
+    assert.equal(harness.current.roles, null);
+    assert.match(harness.current.profileError, /verify your session/);
+    assert.equal(harness.requests.length, 0);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("a late Auth rejection cannot sign out a replacement account", async () => {
+  const response = deferred();
+  const harness = await createHarness({
+    getUser: (token) =>
+      token === "token-consumer-one" ? response.promise : undefined,
+  });
+
+  try {
+    await harness.emitSession(makeSession("consumer-two"));
+    assert.deepEqual(harness.validations, [
+      "token-consumer-one",
+      "token-consumer-two",
+    ]);
+    await harness.resolveRequest(0, makeProfile("consumer-two"));
+    await renderer.act(async () => {
+      response.resolve({
+        data: { user: null },
+        error: { status: 403, code: "session_not_found" },
+      });
+    });
+    assert.equal(harness.current.user.user_id, "consumer-two");
+    assert.equal(harness.signOutCalls, 0);
   } finally {
     await harness.unmount();
   }

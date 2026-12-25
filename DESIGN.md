@@ -47,6 +47,8 @@ Google and Facebook registration uses three steps. Start on the profile form wit
 
 The OAuth callback reuses the login market photo and rounded white sheet. A pale orange circular sign-in icon introduces a 26px Poppins heading and orange supporting copy. Failures appear in a pale gray bordered notice with a red outline alert icon and readable ink text; the full-width orange Back to login action sits near the bottom with muted guidance. The pending state uses the same layout with an orange spinner and clear sign-in status.
 
+For dashboard permission errors, center a 40px orange shield in a pale orange circle above the 26px Poppins heading and muted copy on a white safe-area surface. Use a full-width orange primary button and a muted secondary action when there are two choices. Profile logout confirmations use the existing dimmed backdrop, white dialog, bordered Cancel button, and orange primary confirmation button. The consumer dialog uses Logout to match the profile action.
+
 ## Navigation and safe areas
 
 Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, 24px Lucide outline icons with a 1.5px stroke, and 10px Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, Explore, Orders, Notifications, and Profile, in that order; Orders uses Lucide ClipboardList. Vendor tabs are Home, My Products, and My Store.
@@ -55,9 +57,9 @@ Tab bars reserve at least 78px with a minimum of 14px bottom padding, expanded f
 
 ## Rider mobile application
 
-The separate Palenque Rider app uses the same Poppins faces, orange/green palette, white cards, pale gray workspace, 16px gutters, and modest 8–12px corners. The initial route opens directly to the rider dashboard with a sample signed-in rider profile. This preview uses local sample content only and does not connect to authentication or the backend.
+The Palenque Rider app uses the same Poppins faces, orange and green palette, white cards, pale gray workspace, 16px gutters, and 8–12px corners. Rider login and registration use a delivery rider photo above the rounded white auth sheet. Number verification and rider profile completion follow the mobile app’s two-step registration layout, with six OTP boxes and bottom-aligned actions.
 
-The dashboard leads with the rider's availability switch, today's earnings/trips/rating, and one active delivery card with pickup and drop-off details. Keep status and route information easy to scan, with orange for active actions and green for ready/positive states. The MVP bottom tabs are Home, Deliveries, Earnings, and Profile, in that order. Use 24px Lucide outline icons with a 1.5px stroke, 10px Poppins Medium labels, square corners, and the same safe-area sizing as the existing mobile tabs.
+The dashboard leads with the rider's availability switch, today's earnings/trips/rating, and one active delivery card with pickup and drop-off details. Keep status and route information easy to scan, with orange for active actions and green for ready/positive states. The bottom tabs are Home, Deliveries, and Profile, in that order. Use 24px Lucide outline icons with a 1.5px stroke, 10px Poppins Medium labels, square corners, and the same safe-area sizing as the existing mobile tabs.
 
 ## Vendor application admin
 

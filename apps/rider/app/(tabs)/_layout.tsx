@@ -12,9 +12,8 @@ const RiderTabsLayout = () => {
 
   if (auth.loading) return null;
 
-  if (auth.profileError && !auth.enrolled) return <Redirect href="/" />;
-
-  if (!auth.session || !auth.enrolled) return <Redirect href="/login" />;
+  if (!auth.session || !auth.enrolled || !auth.hasRiderRole || auth.isAdmin)
+    return <Redirect href="/" />;
 
   return (
     <Tabs

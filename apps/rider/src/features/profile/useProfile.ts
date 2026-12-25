@@ -1,5 +1,4 @@
-import { Alert } from "react-native";
-import { supabase } from "@/src/config/supabaseClient";
+import { useState } from "react";
 import { useDeliveryStateContext } from "@/src/providers/DeliveryProvider";
 import useAuth from "@/src/hooks/useAuth";
 
@@ -7,15 +6,15 @@ const useProfile = () => {
   const auth = useAuth();
   const deliveries = useDeliveryStateContext();
 
+  const [showSignOut, setShowSignOut] = useState(false);
+
   return {
     rider: auth.rider,
     isOnline: deliveries.isOnline,
     setAvailability: deliveries.setAvailability,
-    logout: async () => {
-      await deliveries.setAvailability(false);
-      const result = await supabase.auth.signOut();
-      if (result.error) Alert.alert("Sign out", result.error.message);
-    },
+    showSignOut,
+    openSignOut: () => setShowSignOut(true),
+    closeSignOut: () => setShowSignOut(false),
   };
 };
 

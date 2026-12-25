@@ -1,4 +1,5 @@
 import { supabaseAdmin as client } from "../_shared/supabaseAdmin.ts";
+import { hasAuthenticatedRole } from "../_shared/sessionClaims.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +18,9 @@ export const handleDelivery = async (request: Request, vendor = false) => {
     }
     const token =
       request.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? "";
+    if (!hasAuthenticatedRole(token)) {
+      return respond({ error: "Please sign in" }, 401);
+    }
     const { data: auth, error: authError } = await client.auth.getUser(token);
     if (authError || !auth.user) {
       return respond({ error: "Please sign in" }, 401);
@@ -40,9 +44,24 @@ export const handleDelivery = async (request: Request, vendor = false) => {
         p_first: payload.firstName.trim(),
         p_last: payload.lastName.trim(),
       });
+      if (error?.code === "42501") {
+        return respond({ error: error.message }, 403);
+      }
       if (error) throw error;
       return respond({});
     }
+
+    const access = await client.rpc("has_mobile_role", {
+      actor_id: actor,
+      required_role: vendor ? "vendor" : "rider",
+    });
+    if (access.error) throw access.error;
+    if (access.data !== true) {
+      return respond({
+        error: vendor ? "Vendor account required" : "Rider account required",
+      }, 403);
+    }
+
     if (vendor && payload.action === "detail") {
       if (
         !Number.isSafeInteger(payload.vendorOrderId) ||
@@ -122,25 +141,13 @@ export const handleDelivery = async (request: Request, vendor = false) => {
       });
     }
     if ((payload.action === "list" || payload.action === "detail") && !vendor) {
-      const { data: account } = await client
-        .from("users")
-        .select("status")
-        .eq("user_id", actor)
-        .maybeSingle();
-      if (account?.status !== "active") {
-        return respond({ error: "Account unavailable" }, 403);
-      }
-      const { data: rider } = await client
+      const { data: rider, error: riderError } = await client
         .from("rider_profiles")
         .select("*")
         .eq("user_id", actor)
         .maybeSingle();
-      const { data: assignments } = await client
-        .from("user_roles")
-        .select("roles!inner(name)")
-        .eq("user_id", actor)
-        .eq("roles.name", "rider");
-      if (!rider || !assignments?.length) {
+      if (riderError) throw riderError;
+      if (!rider) {
         return respond({ error: "Rider account required" }, 403);
       }
       const { data: profile } = await client
@@ -264,6 +271,9 @@ export const handleDelivery = async (request: Request, vendor = false) => {
       p_status: payload.status ?? null,
       p_picked_up_at: pickedUpAt,
     });
+    if (error?.code === "42501") {
+      return respond({ error: error.message }, 403);
+    }
     if (error) throw error;
     return respond(data);
   } catch (error) {

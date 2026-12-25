@@ -11,6 +11,7 @@ const admin = {
         error: null,
       }),
   },
+  rpc: () => Promise.resolve({ data: true, error: null }),
 };
 
 const reply = (body: unknown, options?: ResponseInit) =>
@@ -84,6 +85,32 @@ Deno.test("address lookup requires verified authentication and a valid request",
     "invalid place identifier accepted",
   );
   assert(calls === 0, "invalid requests reached Google");
+});
+
+Deno.test("address lookup checks the verified account's consumer access before calling providers", async () => {
+  const denied = {
+    ...admin,
+    rpc: (name: string, args: { actor_id: string; required_role: string }) => {
+      assert(name === "has_mobile_role", "unexpected access check");
+      assert(args.actor_id === "test-user", "did not use the verified account");
+      assert(
+        args.required_role === "consumer",
+        "did not require consumer access",
+      );
+      return Promise.resolve({ data: false, error: null });
+    },
+  };
+  const handler = createAddressLocationHandler(denied, "server-secret", () => {
+    throw new Error("Unauthorized request reached the location provider");
+  });
+
+  const response = await handler(
+    request({ action: "autocomplete", input: "Daraga" }),
+  );
+  assert(
+    response.status === 403,
+    "account without consumer access was allowed",
+  );
 });
 
 Deno.test("missing and rejected Google credentials return a safe error", async () => {

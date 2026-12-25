@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigation, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { supabase } from "@/src/config/supabaseClient";
 import {
   getVerifiedPhone,
@@ -12,6 +12,7 @@ import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 export function useCompleteProfile() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ roleEnrollment?: string }>();
   const navigation = useNavigation();
   const auth = useAuth();
   const submitting = useRef(false);
@@ -43,6 +44,8 @@ export function useCompleteProfile() {
   const phoneVerification = useSocialPhoneRegistration(needsPhone, accountId);
   const canAccess = Boolean(
     !auth.isLoading &&
+    auth.roles !== null &&
+    !auth.roles?.includes("admin") &&
     (needsPhone ||
       (!auth.requiresPhoneVerification &&
         verifiedPhone &&
@@ -121,8 +124,16 @@ export function useCompleteProfile() {
         throw new Error("Couldn't load your saved profile. Try again.");
       }
 
-      if (navigation.isFocused())
+      if (!navigation.isFocused()) return;
+
+      if (params.roleEnrollment === "consumer") {
+        router.replace({
+          pathname: "/(auth)/registration-complete",
+          params: { roleEnrollment: "consumer" },
+        });
+      } else {
         router.replace("/(auth)/registration-complete");
+      }
     } catch (error: unknown) {
       if (navigation.isFocused()) {
         setError(

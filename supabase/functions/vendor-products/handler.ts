@@ -160,24 +160,22 @@ export const createVendorProductsHandler = (
         );
 
       const userId = authResult.data.user.id;
-      const [userResult, vendorResult] = await Promise.all([
-        admin
-          .from("users")
-          .select("status")
-          .eq("user_id", userId)
-          .maybeSingle(),
+      const [accessResult, vendorResult] = await Promise.all([
+        admin.rpc("has_mobile_role", {
+          actor_id: userId,
+          required_role: "vendor",
+        }),
         admin
           .from("vendors")
           .select("id, vendor_status")
           .eq("user_id", userId)
           .maybeSingle(),
       ]);
-      const account = requireDatabaseResult(userResult);
+      const hasAccess = requireDatabaseResult(accessResult);
       const vendor = requireDatabaseResult(vendorResult);
 
       if (
-        !account ||
-        account.status !== "active" ||
+        hasAccess !== true ||
         !vendor ||
         vendor.vendor_status !== "approved"
       ) {

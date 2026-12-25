@@ -339,11 +339,12 @@ test("unmounting store cancels pending results", async () => {
   assert.equal(mounted.events.length, 0);
 });
 
-test("vendor guard denies unapproved accounts and ignores fetches resolved after unmount", async () => {
+test("vendor guard requires role and approval, then exits only on request", async () => {
   const pendingResponse = deferred();
   const auth = makeAuth();
   const events = [];
   let vendorResponse = pendingResponse.promise;
+  let roles = ["consumer", "vendor"];
   const database = {
     from: () => ({
       select() {
@@ -356,6 +357,7 @@ test("vendor guard denies unapproved accounts and ignores fetches resolved after
     }),
   };
   auth.setVendorData = (value) => events.push({ vendorData: value });
+  auth.refreshRoles = async () => roles;
   const navigation = {
     getState: () => ({
       key: "navigator:root-0",
@@ -375,6 +377,9 @@ test("vendor guard denies unapproved accounts and ignores fetches resolved after
         useNavigation: () => navigation,
       },
       "@/src/config/supabaseClient": { supabase: database },
+      "@/src/features/app/vendor-tabs/useVendorApprovalSnackbar": {
+        useVendorApprovalSnackbar() {},
+      },
       "@/src/hooks/useAuth": { useAuth: () => auth },
       "@/src/utils/switchAccountMode": modeHelpers,
     },
@@ -404,9 +409,27 @@ test("vendor guard denies unapproved accounts and ignores fetches resolved after
     root = renderer.create(React.createElement(Harness));
   });
   assert.equal(guard.hasAccess, false);
-  assert.equal(events[0].reset.routes[0].name, "(consumer-tabs)");
-  assert.equal(events[1].vendorData, null);
+  assert.deepEqual(events[0], { vendorData: null });
+  await renderer.act(async () => {
+    guard.handleSwitchToConsumer();
+  });
+  assert.equal(events[1].reset.routes[0].name, "(consumer-tabs)");
+  assert.equal(events[2].vendorData, null);
   assert.equal(auth.session.access_token, "unchanged-session");
+  await renderer.act(async () => {
+    root.unmount();
+  });
+
+  roles = ["consumer"];
+  vendorResponse = Promise.resolve({
+    data: { id: 7, vendor_status: "approved", market_id: 2 },
+    error: null,
+  });
+  await renderer.act(async () => {
+    root = renderer.create(React.createElement(Harness));
+  });
+  assert.equal(guard.hasAccess, false);
+  assert.equal(guard.loading, false);
   await renderer.act(async () => {
     root.unmount();
   });
