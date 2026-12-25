@@ -58,6 +58,5 @@ export default function usePermissionError() {
     error,
     loading,
     switchAccount,
-    register: () => router.push("/complete-profile"),
   };
 }

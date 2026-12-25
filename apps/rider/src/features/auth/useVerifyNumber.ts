@@ -1,3 +1,5 @@
+import { useSnackbar } from "@/src/hooks/useSnackbar";
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 
@@ -13,6 +15,7 @@ const getSecondsRemaining = (deadline: number) =>
 
 export default function useVerifyNumber() {
   const router = useRouter();
+  const snackbar = useSnackbar();
   const pending = useRef(false);
 
   const [challenge, setChallenge] = useState(getPhoneOtpChallenge);
@@ -74,9 +77,16 @@ export default function useVerifyNumber() {
         type: "sms",
       });
 
+      if (result.error?.code === "otp_expired") throw new Error("That code is incorrect or has expired. Try again or request a new code.");
       if (result.error) throw result.error;
       if (!result.data.session)
-        throw new Error("Couldn't start your session. Try again.");
+        throw new Error("Couldn't verify this mobile number. Please try again.");
+    if (challenge.intent === "login") {
+      snackbar.showSnackbarOnEntry("You're logged in!", {
+        route: "dashboard",
+        userId: result.data.session.user.id,
+      });
+    }
 
       clearPhoneOtpChallenge();
       if (router.canDismiss()) router.dismissAll();
@@ -84,11 +94,7 @@ export default function useVerifyNumber() {
         challenge.intent === "register" ? "/complete-profile" : "/",
       );
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Couldn't verify the code. Try again.",
-      );
+      setError(getErrorMessage(failure, "Couldn't verify your code. Try again."));
     } finally {
       pending.current = false;
       setActivity(null);
@@ -109,11 +115,7 @@ export default function useVerifyNumber() {
       setCodeValue("");
       setRemaining(getSecondsRemaining(next.resendAt));
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Couldn't resend the code. Try again.",
-      );
+      setError(getErrorMessage(failure, "Couldn't resend the code. Try again."));
     } finally {
       pending.current = false;
       setActivity(null);

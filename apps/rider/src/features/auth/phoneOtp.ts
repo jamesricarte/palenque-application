@@ -24,6 +24,14 @@ export async function requestPhoneOtp(phone: string, intent: PhoneOtpIntent) {
     options: { shouldCreateUser: intent === "register" },
   });
 
+  if (
+    error &&
+    intent === "login" &&
+    ["otp_disabled", "user_not_found"].includes(error.code ?? "")
+  )
+    throw new Error(
+      "No account was found for this number. Register to get started.",
+    );
   if (error) throw error;
 
   challenge = { phone, intent, resendAt: Date.now() + 120_000 };

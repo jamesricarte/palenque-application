@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/src/utils/getErrorMessage";
 import { useRef, useState } from "react";
 import { useNavigation, useRouter } from "expo-router";
 
@@ -33,11 +34,7 @@ export function usePhoneOtpRequest(intent: PhoneOtpIntent) {
       await requestPhoneOtp(number, intent);
       if (navigation.isFocused()) router.push("/(auth)/verify-number");
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Couldn't send a code. Try again.",
-      );
+      setError(getErrorMessage(failure, "Couldn't send a code. Try again."));
     } finally {
       submitting.current = false;
       setLoading(false);
@@ -47,7 +44,8 @@ export function usePhoneOtpRequest(intent: PhoneOtpIntent) {
   return {
     ...countrySelection,
     phone,
-    setPhone,
+    setPhone: (value: string) => { setPhone(value); setError(""); },
+    setCountryId: (id: number) => { countrySelection.setCountryId(id); setError(""); },
     canSubmit,
     loading,
     error,
