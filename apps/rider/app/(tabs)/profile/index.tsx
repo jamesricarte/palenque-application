@@ -6,9 +6,13 @@ import {
   Phone,
   ShieldCheck,
 } from "lucide-react-native";
-import { Image, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { DeleteProfileImageModal } from "@/src/features/profile/components/DeleteProfileImageModal";
+import { ImageSourceBottomSheet } from "@/src/features/profile/components/ImageSourceBottomSheet";
+import { ProfileImageCropModal } from "@/src/features/profile/components/ProfileImageCropModal";
+import { ProfilePhoto } from "@/src/features/profile/components/ProfilePhoto";
 import SignOutConfirmationModal from "@/src/features/profile/components/SignOutConfirmationModal";
 import useProfile from "@/src/features/profile/useProfile";
 import { themeColors } from "@palenque/design-tokens";
@@ -32,18 +36,10 @@ const ProfileScreen = () => {
         </View>
 
         <View className="items-center rounded-xl border border-white-600 bg-white p-5">
-          {profile.rider.avatar ? (
-            <Image
-              source={{ uri: profile.rider.avatar }}
-              className="h-20 w-20 rounded-full"
-            />
-          ) : (
-            <View className="h-20 w-20 items-center justify-center rounded-full border-2 border-primary-100 bg-primary-50">
-              <Text className="text-2xl font-bold text-primary-500">
-                {profile.rider.initials}
-              </Text>
-            </View>
-          )}
+          <ProfilePhoto
+            initials={profile.rider.initials}
+            photo={profile.photo}
+          />
           <Text className="mt-3 text-lg font-semibold text-brandBlack-500">
             {profile.rider.firstName} {profile.rider.lastName}
           </Text>
@@ -130,6 +126,7 @@ const ProfileScreen = () => {
         </View>
         <Pressable
           accessibilityRole="button"
+          disabled={profile.photo.busy}
           onPress={profile.openSignOut}
           className="mt-4 items-center rounded-lg border border-white-600 bg-white p-4"
         >
@@ -138,6 +135,23 @@ const ProfileScreen = () => {
       </ScrollView>
 
       {/* Modals */}
+      <ImageSourceBottomSheet
+        visible={profile.photo.sourceOpen}
+        onClose={profile.photo.closeSource}
+        onSelect={profile.photo.selectSource}
+      />
+      <ProfileImageCropModal
+        image={profile.photo.cropInput}
+        onCancel={profile.photo.cancelCrop}
+        onCrop={profile.photo.acceptCrop}
+      />
+      <DeleteProfileImageModal
+        visible={profile.photo.removeOpen}
+        busy={profile.photo.busy}
+        error={profile.photo.error}
+        onCancel={profile.photo.closeRemove}
+        onDelete={profile.photo.removePhoto}
+      />
       {profile.showSignOut ? (
         <SignOutConfirmationModal onClose={profile.closeSignOut} />
       ) : null}

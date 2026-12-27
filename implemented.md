@@ -1,5 +1,7 @@
 # Implemented Features
 
+- Riders can tap the avatar in the Profile tab to choose a photo from the gallery or files, crop it to a square, and approve or discard the preview. Leaving the tab discards an unsaved preview. Confirmed removal returns the avatar to initials. Photo paths use `users.profile_image_path` and the existing `users` Storage bucket. The `20261227000000_allow_profile_image_cleanup.sql` migration gives the Storage delete operation permission to find the signed-in account's photo during replacement and removal.
+
 - Rider session restoration follows the mobile app's auth-event handling. The rider app retries a request after refreshing a rejected session, returns to login when Supabase confirms the session is invalid, and keeps temporary profile failures retryable.
 
 - Fixed fresh Supabase startup by reserving the seeded consumer, vendor, and admin role IDs before allocating the rider role, and preserving the role sequence after seeding.

@@ -26,6 +26,7 @@ const emptyRider = {
   vehicle: "Not provided",
   plateNumber: "Not provided",
   avatar: "",
+  profileImagePath: null as string | null,
   serviceArea: "Not provided",
 };
 
@@ -195,6 +196,7 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
               .from("users")
               .getPublicUrl(profile.profile_image_path).data.publicUrl
           : "",
+        profileImagePath: profile?.profile_image_path ?? null,
       });
     } catch (failure) {
       if (isCurrentRequest()) {
