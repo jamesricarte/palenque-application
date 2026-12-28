@@ -96,6 +96,9 @@ importers:
       '@palenque/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@palenque/native-ui':
+        specifier: workspace:*
+        version: link:../../packages/native-ui
       '@palenque/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
@@ -244,6 +247,9 @@ importers:
       '@palenque/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@palenque/native-ui':
+        specifier: workspace:*
+        version: link:../../packages/native-ui
       '@palenque/shared-utils':
         specifier: workspace:*
         version: link:../../packages/shared-utils
@@ -382,6 +388,19 @@ importers:
   packages/database-types: {}
 
   packages/design-tokens: {}
+
+  packages/native-ui:
+    dependencies:
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-native:
+        specifier: 0.88.1
+        version: 0.88.1(@babel/core@7.29.20(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    devDependencies:
+      '@types/react':
+        specifier: ~19.3.0
+        version: 19.3.3
 
   packages/shared-types:
     dependencies:

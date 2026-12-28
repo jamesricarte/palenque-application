@@ -1,3 +1,4 @@
+import { FilterStrip, FilterTransition } from "@palenque/native-ui";
 import {
   ChevronRight,
   ImageIcon,
@@ -14,7 +15,6 @@ import {
   View,
   Text,
   RefreshControl,
-  ScrollView,
   Pressable,
   Image,
   Switch,
@@ -31,6 +31,13 @@ import ProductsLoadingSkeleton from "@/src/features/app/vendor-tabs/products/com
 
 const MyProductsScreen = () => {
   const products = useProducts();
+  const categoryFilters = [
+    { id: "all" as const, name: "All" },
+    ...products.categories,
+  ];
+  const selectedIndex = categoryFilters.findIndex(
+    (category) => category.id === products.selectedCategory,
+  );
   const [emptyTitle, emptyDescription] =
     products.selectedCategory === "all"
       ? ["No products yet", "Add a product to start filling your store."]
@@ -62,17 +69,12 @@ const MyProductsScreen = () => {
       <View className="flex-1">
         {/* Filters */}
         <View className="px-4 py-4 border-b border-white-600 bg-white">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-2"
-          >
-            {[
-              { id: "all" as const, name: "All" },
-              ...products.categories,
-            ].map((category) => (
+          <FilterStrip
+            items={categoryFilters}
+            selected={products.selectedCategory}
+            getKey={(category) => category.id}
+            renderItem={(category) => (
               <Pressable
-                key={category.id}
                 onPress={() => products.handleSelectCategory(category.id)}
                 accessibilityRole="button"
                 accessibilityState={{
@@ -86,145 +88,149 @@ const MyProductsScreen = () => {
                   {category.name}
                 </Text>
               </Pressable>
-            ))}
-          </ScrollView>
+            )}
+          />
         </View>
-        {products.error ? (
-          <View className="flex-row items-center gap-3 border-b border-border bg-white px-4 py-3">
-            <Text
-              accessibilityRole="alert"
-              className="flex-1 font-sans text-sm leading-5 text-danger"
-            >
-              {products.error}
-            </Text>
-            <Pressable onPress={products.handleRefresh} className="py-2">
-              <Text className="text-sm font-medium text-primary-500">
-                Retry
+        <FilterTransition
+          selectedIndex={selectedIndex}
+          selectedKey={products.selectedCategory}
+        >
+          {products.error ? (
+            <View className="flex-row items-center gap-3 border-b border-border bg-white px-4 py-3">
+              <Text
+                accessibilityRole="alert"
+                className="flex-1 font-sans text-sm leading-5 text-danger"
+              >
+                {products.error}
               </Text>
-            </Pressable>
-          </View>
-        ) : null}
-        <FlatList
-          key={String(products.selectedCategory)}
-          data={products.products}
-          keyExtractor={(product) => String(product.id)}
-          className="flex-1"
-          contentContainerClassName="gap-4 px-4 pt-4 pb-28"
-          showsVerticalScrollIndicator={false}
-          alwaysBounceVertical
-          onEndReached={
-            products.moreError ? undefined : products.handleLoadMore
-          }
-          onEndReachedThreshold={0.5}
-          refreshControl={
-            <RefreshControl
-              enabled={products.canRefresh}
-              refreshing={products.refreshing}
-              onRefresh={products.handleRefresh}
-              tintColor={themeColors.primary}
-              colors={[themeColors.primary]}
-            />
-          }
-          ListEmptyComponent={
-            products.loading ? (
-              <ProductsLoadingSkeleton />
-            ) : products.listLoaded ? (
-              <View className="items-center justify-center px-4 py-16">
-                <View className="h-20 w-20 items-center justify-center rounded-full bg-primary-50">
-                  <ShoppingBasket size={34} color={themeColors.primary} />
-                </View>
-                <Text className="mt-5 text-center text-xl font-semibold text-brandBlack-500">
-                  {emptyTitle}
-                </Text>
-                <Text className="mt-3 text-center font-sans text-base leading-6 text-white-700">
-                  {emptyDescription}
-                </Text>
-              </View>
-            ) : undefined
-          }
-          ListFooterComponent={
-            products.loadingMore ? (
-              <ActivityIndicator color={themeColors.primary} />
-            ) : products.moreError ? (
-              <Pressable
-                onPress={products.handleLoadMore}
-                className="items-center py-3"
-              >
-                <Text className="font-medium text-primary-500">
-                  Retry loading more products
+              <Pressable onPress={products.handleRefresh} className="py-2">
+                <Text className="text-sm font-medium text-primary-500">
+                  Retry
                 </Text>
               </Pressable>
-            ) : undefined
-          }
-          renderItem={({ item: product }) => (
-            <View className="overflow-hidden rounded-lg border border-border bg-white">
-              <Pressable
-                onPress={() => products.handleOpenProduct(product.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`View ${product.name}`}
-              >
-                {product.imageUrl ? (
-                  <Image
-                    source={{ uri: product.imageUrl }}
-                    className="h-36 w-full"
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View className="h-36 items-center justify-center bg-surface">
-                    <ImageIcon size={34} color={themeColors.muted} />
+            </View>
+          ) : null}
+          <FlatList
+            data={products.products}
+            keyExtractor={(product) => String(product.id)}
+            className="flex-1"
+            contentContainerClassName="gap-4 px-4 pt-4 pb-28"
+            showsVerticalScrollIndicator={false}
+            alwaysBounceVertical
+            onEndReached={
+              products.moreError ? undefined : products.handleLoadMore
+            }
+            onEndReachedThreshold={0.5}
+            refreshControl={
+              <RefreshControl
+                enabled={products.canRefresh}
+                refreshing={products.refreshing}
+                onRefresh={products.handleRefresh}
+                tintColor={themeColors.primary}
+                colors={[themeColors.primary]}
+              />
+            }
+            ListEmptyComponent={
+              products.loading ? (
+                <ProductsLoadingSkeleton />
+              ) : products.listLoaded ? (
+                <View className="items-center justify-center px-4 py-16">
+                  <View className="h-20 w-20 items-center justify-center rounded-full bg-primary-50">
+                    <ShoppingBasket size={34} color={themeColors.primary} />
                   </View>
-                )}
-                <View className="px-4 pt-3 pb-4">
-                  <View className="flex-row items-start gap-3">
-                    <Text
-                      className="flex-1 text-lg font-medium text-ink"
-                      numberOfLines={2}
-                    >
-                      {product.name}
-                    </Text>
-                    <ChevronRight size={20} color={themeColors.muted} />
-                  </View>
-                  <Text className="mt-1 font-sans text-sm text-muted">
-                    {product.category_name} · {product.stock}{" "}
-                    {product.unit_name} in stock
+                  <Text className="mt-5 text-center text-xl font-semibold text-brandBlack-500">
+                    {emptyTitle}
                   </Text>
-                  <Text className="mt-3 text-lg font-semibold text-primary-500">
-                    {formatProductPrice(product)}
+                  <Text className="mt-3 text-center font-sans text-base leading-6 text-white-700">
+                    {emptyDescription}
                   </Text>
                 </View>
-              </Pressable>
-              <View className="flex-row items-center justify-between gap-4 border-t border-border px-4 py-3">
-                <View className="rounded-full bg-secondary-50 px-3 py-1">
-                  <Text className="text-xs font-medium text-secondary-600">
-                    {getProductStatusLabel(product)}
+              ) : undefined
+            }
+            ListFooterComponent={
+              products.loadingMore ? (
+                <ActivityIndicator color={themeColors.primary} />
+              ) : products.moreError ? (
+                <Pressable
+                  onPress={products.handleLoadMore}
+                  className="items-center py-3"
+                >
+                  <Text className="font-medium text-primary-500">
+                    Retry loading more products
                   </Text>
-                </View>
-                <View className="flex-row items-center gap-2">
-                  <Text className="font-sans text-xs text-muted">Listed</Text>
-                  {products.updatingIds.includes(product.id) ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={themeColors.primary}
+                </Pressable>
+              ) : undefined
+            }
+            renderItem={({ item: product }) => (
+              <View className="overflow-hidden rounded-lg border border-border bg-white">
+                <Pressable
+                  onPress={() => products.handleOpenProduct(product.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${product.name}`}
+                >
+                  {product.imageUrl ? (
+                    <Image
+                      source={{ uri: product.imageUrl }}
+                      className="h-36 w-full"
+                      resizeMode="cover"
                     />
                   ) : (
-                    <Switch
-                      value={product.status === "active"}
-                      onValueChange={() => products.toggleAvailability(product)}
-                      disabled={product.status === "suspended"}
-                      accessibilityLabel={`Show ${product.name} in store`}
-                      trackColor={{
-                        false: themeColors.border,
-                        true: themeColors.primary,
-                      }}
-                      thumbColor={themeColors.white}
-                      ios_backgroundColor={themeColors.border}
-                    />
+                    <View className="h-36 items-center justify-center bg-surface">
+                      <ImageIcon size={34} color={themeColors.muted} />
+                    </View>
                   )}
+                  <View className="px-4 pt-3 pb-4">
+                    <View className="flex-row items-start gap-3">
+                      <Text
+                        className="flex-1 text-lg font-medium text-ink"
+                        numberOfLines={2}
+                      >
+                        {product.name}
+                      </Text>
+                      <ChevronRight size={20} color={themeColors.muted} />
+                    </View>
+                    <Text className="mt-1 font-sans text-sm text-muted">
+                      {product.category_name} · {product.stock}{" "}
+                      {product.unit_name} in stock
+                    </Text>
+                    <Text className="mt-3 text-lg font-semibold text-primary-500">
+                      {formatProductPrice(product)}
+                    </Text>
+                  </View>
+                </Pressable>
+                <View className="flex-row items-center justify-between gap-4 border-t border-border px-4 py-3">
+                  <View className="rounded-full bg-secondary-50 px-3 py-1">
+                    <Text className="text-xs font-medium text-secondary-600">
+                      {getProductStatusLabel(product)}
+                    </Text>
+                  </View>
+                  <View className="flex-row items-center gap-2">
+                    <Text className="font-sans text-xs text-muted">Listed</Text>
+                    {products.updatingIds.includes(product.id) ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={themeColors.primary}
+                      />
+                    ) : (
+                      <Switch
+                        value={product.status === "active"}
+                        onValueChange={() => products.toggleAvailability(product)}
+                        disabled={product.status === "suspended"}
+                        accessibilityLabel={`Show ${product.name} in store`}
+                        trackColor={{
+                          false: themeColors.border,
+                          true: themeColors.primary,
+                        }}
+                        thumbColor={themeColors.white}
+                        ios_backgroundColor={themeColors.border}
+                      />
+                    )}
+                  </View>
                 </View>
               </View>
-            </View>
-          )}
-        />
+            )}
+          />
+        </FilterTransition>
 
         {/* Floating Add Button */}
         <Pressable

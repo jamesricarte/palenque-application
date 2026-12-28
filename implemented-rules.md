@@ -84,3 +84,5 @@
 - For database-backed status filters, keep TanStack Query caches scoped to the account or store and filter criteria. Request fresh data on every status change, display the skeleton during a filter's initial load, and retain cached rows and successful empty states during background updates. Page data on the server and invalidate related lists after successful mutations. Defer new Supabase Realtime integrations until the dedicated Realtime work.
 
 - Apply the same caching, refresh, and pagination behavior to the My Products category filters. Keep listing status as a product badge and availability control.
+
+- For the four native order, product, and delivery filter screens, use the shared horizontal panel transition and automatic chip scrolling. Keep the header, chip styling, and floating actions in place while the panel moves.

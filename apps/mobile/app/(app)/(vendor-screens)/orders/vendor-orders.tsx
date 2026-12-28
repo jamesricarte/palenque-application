@@ -1,3 +1,4 @@
+import { FilterStrip, FilterTransition } from "@palenque/native-ui";
 import VendorOrderConfirmationModal from "@/src/features/app/vendor-screens/orders/components/VendorOrderConfirmationModal";
 import { ArrowLeft, ClipboardList } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
@@ -10,7 +11,6 @@ import {
   Text,
   Pressable,
   RefreshControl,
-  ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -71,105 +71,111 @@ const VendorOrdersScreen = ({ accessLoading }: VendorAccessScreenProps) => {
 
       {/* Tabs */}
       <View className="px-4 py-4 border-b border-white-600 bg-white">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2">
-            {orderList.orderTabs.map((tab) => {
-              const isActive = orderList.activeTab === tab;
+        <FilterStrip
+          items={orderList.orderTabs}
+          selected={orderList.activeTab}
+          getKey={(tab) => tab}
+          renderItem={(tab) => {
+            const isActive = orderList.activeTab === tab;
 
-              return (
-                <Pressable
-                  key={tab}
-                  onPress={() => orderList.setActiveTab(tab)}
-                  className={`px-4 py-2 rounded-lg border ${
-                    isActive
-                      ? "bg-primary-500 border-primary-500"
-                      : "bg-white border-white-600"
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: isActive }}
+                onPress={() => orderList.setActiveTab(tab)}
+                className={`px-4 py-2 rounded-lg border ${
+                  isActive
+                    ? "bg-primary-500 border-primary-500"
+                    : "bg-white border-white-600"
+                }`}
+              >
+                <Text
+                  className={`font-sans text-[13px] ${
+                    isActive ? "text-white" : "text-brandBlack-500"
                   }`}
                 >
-                  <Text
-                    className={`font-sans text-[13px] ${
-                      isActive ? "text-white" : "text-brandBlack-500"
-                    }`}
-                  >
-                    {tab}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
+                  {tab}
+                </Text>
+              </Pressable>
+            );
+          }}
+        />
       </View>
 
-      <FlatList
-        key={orderList.activeTab}
-        data={orderList.orders}
-        keyExtractor={(order) => order.id}
-        alwaysBounceVertical
-        className="flex-1"
-        contentContainerClassName="grow gap-4 px-4 pt-4 pb-10"
-        onEndReached={
-          orderList.moreError ? undefined : orderList.handleLoadMore
-        }
-        onEndReachedThreshold={0.5}
-        refreshControl={
-          <RefreshControl
-            colors={[themeColors.primary]}
-            enabled={!orderList.loading}
-            onRefresh={orderList.handleRefresh}
-            refreshing={orderList.refreshing}
-            tintColor={themeColors.primary}
-          />
-        }
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          orderList.loadError && !orderList.moreError ? (
-            <Text
-              accessibilityRole="alert"
-              className="font-sans text-sm text-danger"
-            >
-              Couldn’t load your store’s orders. Pull down to try again.
-            </Text>
-          ) : undefined
-        }
-        ListEmptyComponent={
-          orderList.loading ? (
-            <VendorOrdersLoadingSkeleton />
-          ) : orderList.listLoaded ? (
-            <View className="items-center justify-center px-4 py-16">
-              <View className="h-20 w-20 items-center justify-center rounded-full bg-primary-50">
-                <ClipboardList size={34} color={themeColors.primary} />
+      <FilterTransition
+        selectedIndex={orderList.orderTabs.indexOf(orderList.activeTab)}
+        selectedKey={orderList.activeTab}
+      >
+        <FlatList
+          data={orderList.orders}
+          keyExtractor={(order) => order.id}
+          alwaysBounceVertical
+          className="flex-1"
+          contentContainerClassName="grow gap-4 px-4 pt-4 pb-10"
+          onEndReached={
+            orderList.moreError ? undefined : orderList.handleLoadMore
+          }
+          onEndReachedThreshold={0.5}
+          refreshControl={
+            <RefreshControl
+              colors={[themeColors.primary]}
+              enabled={!orderList.loading}
+              onRefresh={orderList.handleRefresh}
+              refreshing={orderList.refreshing}
+              tintColor={themeColors.primary}
+            />
+          }
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            orderList.loadError && !orderList.moreError ? (
+              <Text
+                accessibilityRole="alert"
+                className="font-sans text-sm text-danger"
+              >
+                Couldn’t load your store’s orders. Pull down to try again.
+              </Text>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            orderList.loading ? (
+              <VendorOrdersLoadingSkeleton />
+            ) : orderList.listLoaded ? (
+              <View className="items-center justify-center px-4 py-16">
+                <View className="h-20 w-20 items-center justify-center rounded-full bg-primary-50">
+                  <ClipboardList size={34} color={themeColors.primary} />
+                </View>
+                <Text className="mt-5 text-center text-xl font-semibold text-brandBlack-500">
+                  {emptyTitle}
+                </Text>
+                <Text className="mt-3 text-center font-sans text-base leading-6 text-white-700">
+                  {emptyDescription}
+                </Text>
               </View>
-              <Text className="mt-5 text-center text-xl font-semibold text-brandBlack-500">
-                {emptyTitle}
-              </Text>
-              <Text className="mt-3 text-center font-sans text-base leading-6 text-white-700">
-                {emptyDescription}
-              </Text>
-            </View>
-          ) : undefined
-        }
-        ListFooterComponent={
-          orderList.loadingMore ? (
-            <ActivityIndicator color={themeColors.primary} />
-          ) : orderList.moreError ? (
-            <Pressable
-              onPress={orderList.handleLoadMore}
-              className="items-center py-3"
-            >
-              <Text className="font-medium text-primary-500">
-                Retry loading more orders
-              </Text>
-            </Pressable>
-          ) : undefined
-        }
-        renderItem={({ item: order }) => (
-          <VendorOrderCard
-            order={order}
-            orderList={orderList}
-            onPress={() => orderList.handleOpenOrder(order.id)}
-          />
-        )}
-      />
+            ) : undefined
+          }
+          ListFooterComponent={
+            orderList.loadingMore ? (
+              <ActivityIndicator color={themeColors.primary} />
+            ) : orderList.moreError ? (
+              <Pressable
+                onPress={orderList.handleLoadMore}
+                className="items-center py-3"
+              >
+                <Text className="font-medium text-primary-500">
+                  Retry loading more orders
+                </Text>
+              </Pressable>
+            ) : undefined
+          }
+          renderItem={({ item: order }) => (
+            <VendorOrderCard
+              order={order}
+              orderList={orderList}
+              onPress={() => orderList.handleOpenOrder(order.id)}
+            />
+          )}
+        />
+      </FilterTransition>
 
       {/* Modals */}
       {orderList.confirmation && (

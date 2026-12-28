@@ -18,6 +18,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "@palenque/design-tokens": "workspace:*",
+    "@palenque/native-ui": "workspace:*",
     "@palenque/shared-utils": "workspace:*",
     "expo": "^58.0.0",
     "expo-constants": "~58.0.16",
