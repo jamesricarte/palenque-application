@@ -130,7 +130,16 @@ if (missingBucketNames.length > 0) {
 
 for (const [index, file] of files.entries()) {
   const content = await readFile(file.sourcePath);
+  const sourceHash = createHash("sha256").update(content).digest("hex");
   const storage = client.storage.from(file.bucketName);
+  const objectName = `${file.bucketName}/${file.objectPath}`;
+  const storedHash = await getStoredHash(storage, file.objectPath, objectName);
+
+  if (storedHash === sourceHash) {
+    console.log(`Verified ${index + 1}/${files.length}: ${objectName}`);
+    continue;
+  }
+
   const { error: uploadError } = await storage.upload(
     file.objectPath,
     content,
@@ -142,40 +151,44 @@ for (const [index, file] of files.entries()) {
 
   if (uploadError) {
     throw new Error(
-      `Upload failed for ${file.bucketName}/${file.objectPath}: ${uploadError.message}`,
+      `Upload failed for ${objectName}: ${uploadError.message}`,
     );
   }
 
-  const { data: downloadedFile, error: downloadError } = await storage.download(
-    file.objectPath,
-  );
-
-  if (downloadError) {
-    throw new Error(
-      `Verification download failed for ${file.bucketName}/${file.objectPath}: ${downloadError.message}`,
-    );
+  if ((await getStoredHash(storage, file.objectPath, objectName)) !== sourceHash) {
+    throw new Error(`Verification failed for ${objectName}`);
   }
 
-  const downloadedContent = Buffer.from(await downloadedFile.arrayBuffer());
-  const sourceHash = createHash("sha256").update(content).digest("hex");
-  const restoredHash = createHash("sha256")
-    .update(downloadedContent)
-    .digest("hex");
-
-  if (sourceHash !== restoredHash) {
-    throw new Error(
-      `Verification failed for ${file.bucketName}/${file.objectPath}`,
-    );
-  }
-
-  console.log(
-    `Restored ${index + 1}/${files.length}: ${file.bucketName}/${file.objectPath}`,
-  );
+  console.log(`Restored ${index + 1}/${files.length}: ${objectName}`);
 }
 
 console.log(
-  `Restored and verified ${files.length} files in local Supabase Storage.`,
+  `Verified ${files.length} files in local Supabase Storage.`,
 );
+
+async function getStoredHash(bucket, objectPath, objectName) {
+  const { data, error } = await bucket.download(objectPath);
+
+  if (error) {
+    const objectMissing =
+      error.code === "NoSuchKey" ||
+      (!error.code &&
+        (error.status === 404 ||
+          (error.status === 400 && error.statusCode === "404")));
+
+    if (objectMissing) {
+      return null;
+    }
+
+    throw new Error(
+      `Verification download failed for ${objectName}: ${error.message}`,
+    );
+  }
+
+  return createHash("sha256")
+    .update(Buffer.from(await data.arrayBuffer()))
+    .digest("hex");
+}
 
 async function collectFiles(directoryPath) {
   const entries = await readdir(directoryPath, { withFileTypes: true });

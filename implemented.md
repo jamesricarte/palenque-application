@@ -1,5 +1,9 @@
 # Implemented Features
 
+- Fixed local Storage restore when Supabase reports a missing object with HTTP 400 and a Storage status of 404. The restore uploads the missing file and verifies its contents.
+
+- Refreshed the local Supabase seed from the current dummy accounts and marketplace data, including rider profiles. The seed keeps sign-in identities and excludes Auth logs, sessions, refresh tokens, MFA claims, and one-time codes. Storage restore uploads the repository's 39 files, including the three new profile photos, and verifies matching files without re-uploading them.
+
 - Riders can tap the avatar in the Profile tab to choose a photo from the gallery or files, crop it to a square, and approve or discard the preview. Leaving the tab discards an unsaved preview. Confirmed removal returns the avatar to initials. Photo paths use `users.profile_image_path` and the existing `users` Storage bucket. The `20261227000000_allow_profile_image_cleanup.sql` migration gives the Storage delete operation permission to find the signed-in account's photo during replacement and removal.
 
 - Rider session restoration follows the mobile app's auth-event handling. The rider app retries a request after refreshing a rejected session, returns to login when Supabase confirms the session is invalid, and keeps temporary profile failures retryable.
