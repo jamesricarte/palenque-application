@@ -86,3 +86,5 @@
 - Apply the same caching, refresh, and pagination behavior to the My Products category filters. Keep listing status as a product badge and availability control.
 
 - For the four native order, product, and delivery filter screens, use the shared horizontal panel transition and automatic chip scrolling. Keep the header, chip styling, and floating actions in place while the panel moves.
+
+- Recognize filter navigation only after a clear horizontal drag begins in the list pane. Keep scrolling, pull-to-refresh, taps, and child controls available. Select and refresh a neighbor on an accepted release, and preserve the existing tap animation and chip recentering.

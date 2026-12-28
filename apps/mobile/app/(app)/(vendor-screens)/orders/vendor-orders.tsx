@@ -1,4 +1,8 @@
-import { FilterStrip, FilterTransition } from "@palenque/native-ui";
+import {
+  FilterPanelList,
+  FilterStrip,
+  FilterTransition,
+} from "@palenque/native-ui";
 import VendorOrderConfirmationModal from "@/src/features/app/vendor-screens/orders/components/VendorOrderConfirmationModal";
 import { ArrowLeft, ClipboardList } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
@@ -6,7 +10,6 @@ import React from "react";
 import VendorOrderCard from "@/src/features/app/vendor-screens/orders/components/VendorOrderCard";
 import {
   ActivityIndicator,
-  FlatList,
   View,
   Text,
   Pressable,
@@ -103,10 +106,18 @@ const VendorOrdersScreen = ({ accessLoading }: VendorAccessScreenProps) => {
       </View>
 
       <FilterTransition
+        key={orderList.filterScope}
         selectedIndex={orderList.orderTabs.indexOf(orderList.activeTab)}
         selectedKey={orderList.activeTab}
+        filterKeys={orderList.orderTabs}
+        onSelectFilter={orderList.setActiveTab}
+        preview={
+          <View className="px-4 pt-4">
+            <VendorOrdersLoadingSkeleton />
+          </View>
+        }
       >
-        <FlatList
+        <FilterPanelList
           data={orderList.orders}
           keyExtractor={(order) => order.id}
           alwaysBounceVertical

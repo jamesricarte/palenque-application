@@ -16,12 +16,10 @@ test("filter transitions handle direction, interruption, and reduced motion", ()
     constructor(value) {
       this.value = value;
     }
-    interpolate(config) {
-      return config;
-    }
   }
   const Animated = {
     Value,
+    add: (progress, distance) => ({ progress, distance }),
     timing(progress, options) {
       const animation = { progress, options, stopped: false };
       animations.push(animation);
@@ -39,10 +37,14 @@ test("filter transitions handle direction, interruption, and reduced motion", ()
     react: React,
     "react-native": {
       Animated,
-      Easing: { bezier: () => "ease" },
+      Easing: { bezier: () => "ease", out: () => "settling", cubic: "cubic" },
       Platform: { OS: "android" },
+      PanResponder: { create: () => ({ panHandlers: {} }) },
     },
     "./useReducedMotion": { useReducedMotion: () => reducedMotion },
+    "./useFilterSwipe": {
+      useFilterSwipe: () => ({ excludeSwipe() {}, panHandlers: {} }),
+    },
   };
   const loaded = { exports: {} };
   const filename = path.join(
@@ -58,9 +60,18 @@ test("filter transitions handle direction, interruption, and reduced motion", ()
     require: (name) => mocks[name],
   });
   const { useFilterTransition } = loaded.exports;
+  const filterKeys = ["all", "pending", "ready"];
   let result;
   function Harness({ filter, index }) {
-    result = useFilterTransition(filter, index, filter);
+    result = useFilterTransition(
+      {
+        filterKeys,
+        selectedKey: filter,
+        selectedIndex: index,
+        onSelectFilter() {},
+      },
+      filter,
+    );
     return null;
   }
   let tree;
@@ -72,30 +83,32 @@ test("filter transitions handle direction, interruption, and reduced motion", ()
   renderer.act(() =>
     result.onLayout({ nativeEvent: { layout: { width: 300 } } }),
   );
-  assert.equal(result.outgoing, null);
+  assert.equal(result.panel, undefined);
   renderer.act(() =>
     tree.update(React.createElement(Harness, { filter: "ready", index: 2 })),
   );
-  assert.equal(result.outgoing.key, "all");
-  assert.equal(result.offsets.incoming.outputRange.join(","), "300,0");
-  assert.equal(result.offsets.outgoing.outputRange.join(","), "0,-300");
+  assert.equal(result.panel.key, "all");
+  assert.equal(result.currentOffset.distance, 300);
+  assert.equal(result.panelOffset.value, 0);
+  assert.equal(animations[0].options.toValue, -300);
   assert.equal(animations[0].options.duration, 300);
-  assert.equal(animations[0].options.useNativeDriver, true);
+  assert.equal(animations[0].options.useNativeDriver, false);
   renderer.act(() =>
     tree.update(React.createElement(Harness, { filter: "pending", index: 1 })),
   );
   assert.equal(animations[0].stopped, true);
-  assert.equal(result.outgoing.key, "ready");
-  assert.equal(result.offsets.incoming.outputRange.join(","), "-300,0");
+  assert.equal(result.panel.key, "ready");
+  assert.equal(result.currentOffset.distance, -300);
+  assert.equal(animations[1].options.toValue, 300);
   renderer.act(() => animations[0].callback({ finished: true }));
-  assert.equal(result.outgoing.key, "ready");
+  assert.equal(result.panel.key, "ready");
   renderer.act(() => animations[1].callback({ finished: true }));
-  assert.equal(result.outgoing, null);
+  assert.equal(result.panel, undefined);
   reducedMotion = true;
   renderer.act(() =>
     tree.update(React.createElement(Harness, { filter: "all", index: 0 })),
   );
-  assert.equal(result.outgoing, null);
+  assert.equal(result.panel, null);
   assert.equal(animations.length, 2);
   renderer.act(() => tree.unmount());
 });

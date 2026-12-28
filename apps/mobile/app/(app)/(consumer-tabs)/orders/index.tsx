@@ -1,10 +1,13 @@
-import { FilterStrip, FilterTransition } from "@palenque/native-ui";
+import {
+  FilterPanelList,
+  FilterStrip,
+  FilterTransition,
+} from "@palenque/native-ui";
 import { Banknote, ClipboardList } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
   ActivityIndicator,
-  FlatList,
   View,
   Text,
   Pressable,
@@ -116,10 +119,18 @@ const OrdersScreen = () => {
       </View>
 
       <FilterTransition
+        key={orderList.filterScope}
         selectedIndex={orderList.orderTabs.indexOf(orderList.activeTab)}
         selectedKey={orderList.activeTab}
+        filterKeys={orderList.orderTabs}
+        onSelectFilter={orderList.selectTab}
+        preview={
+          <View className="px-4 pt-4">
+            <OrdersLoadingSkeleton />
+          </View>
+        }
       >
-        <FlatList
+        <FilterPanelList
           data={orderList.orders}
           keyExtractor={(order) => order.id}
           onEndReached={orderList.pageError ? undefined : orderList.loadMore}

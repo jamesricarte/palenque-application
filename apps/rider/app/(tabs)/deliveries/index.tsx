@@ -1,7 +1,10 @@
-import { FilterStrip, FilterTransition } from "@palenque/native-ui";
+import {
+  FilterPanelList,
+  FilterStrip,
+  FilterTransition,
+} from "@palenque/native-ui";
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   RefreshControl,
   Text,
@@ -58,12 +61,20 @@ const DeliveriesScreen = () => {
         />
       </View>
       <FilterTransition
+        key={deliveries.filterScope}
         selectedIndex={deliveries.deliveryFilters.indexOf(
           deliveries.selectedFilter,
         )}
         selectedKey={deliveries.selectedFilter}
+        filterKeys={deliveries.deliveryFilters}
+        onSelectFilter={deliveries.selectFilter}
+        preview={
+          <View className="px-4 py-4">
+            <DeliveryListSkeleton />
+          </View>
+        }
       >
-        <FlatList
+        <FilterPanelList
           data={deliveries.visibleDeliveries}
           keyExtractor={(delivery) => delivery.id}
           renderItem={({ item: delivery }) => (

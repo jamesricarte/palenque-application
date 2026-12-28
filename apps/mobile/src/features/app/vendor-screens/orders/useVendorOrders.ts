@@ -176,6 +176,7 @@ export const useVendorOrders = (
     };
 
     return {
+        filterScope: `${userId ?? ""}:${vendorId ?? ""}`,
         handleLoadMore,
         loadingMore: ordersQuery.isFetchingNextPage,
         moreError: ordersQuery.isFetchNextPageError,

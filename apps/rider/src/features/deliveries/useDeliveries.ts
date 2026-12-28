@@ -76,6 +76,7 @@ const useDeliveries = () => {
   };
 
   return {
+    filterScope: accountId,
     actions,
     processingId: deliveryState.processingId,
     handleAction,

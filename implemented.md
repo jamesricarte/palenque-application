@@ -265,3 +265,5 @@
 - The list migrations update database indexes and add an authenticated consumer Orders RPC that preserves the order status shown across all vendor items. Apply the migration and deploy the updated `vendor-products` and `rider-deliveries` Edge Functions to hosted environments before releasing these clients.
 
 - Animate filter switches on consumer Orders, vendor Manage Orders and My Products, and rider Deliveries. The outgoing list and incoming list slide one screen width in the selected filter’s direction. The horizontal chip strip then scrolls to center the selected chip where space permits. Both apps use the shared native UI components, respect Reduce Motion, and keep their current chip and list designs.
+
+- Support horizontal drag navigation below the filter chips on consumer Orders, vendor Manage Orders and My Products, and rider Deliveries. A completed swipe selects the adjacent filter through the same handler as tapping its chip. Short, cancelled, and endpoint swipes return to the current panel. Filter previews use the screen’s existing loading or cached content during the drag.

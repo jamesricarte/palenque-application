@@ -71,6 +71,7 @@ export const useOrders = () => {
   };
 
   return {
+    filterScope: userId,
     activeTab,
     selectTab,
     orderTabs,

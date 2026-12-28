@@ -1,4 +1,9 @@
-import { FilterStrip, FilterTransition } from "@palenque/native-ui";
+import {
+  FilterPanelList,
+  FilterStrip,
+  FilterSwipeExclusion,
+  FilterTransition,
+} from "@palenque/native-ui";
 import {
   ChevronRight,
   ImageIcon,
@@ -11,7 +16,6 @@ import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import {
   ActivityIndicator,
-  FlatList,
   View,
   Text,
   RefreshControl,
@@ -92,8 +96,16 @@ const MyProductsScreen = () => {
           />
         </View>
         <FilterTransition
+          key={products.filterScope}
           selectedIndex={selectedIndex}
           selectedKey={products.selectedCategory}
+          filterKeys={categoryFilters.map((category) => category.id)}
+          onSelectFilter={products.handleSelectCategory}
+          preview={
+            <View className="px-4 pt-4">
+              <ProductsLoadingSkeleton />
+            </View>
+          }
         >
           {products.error ? (
             <View className="flex-row items-center gap-3 border-b border-border bg-white px-4 py-3">
@@ -110,7 +122,7 @@ const MyProductsScreen = () => {
               </Pressable>
             </View>
           ) : null}
-          <FlatList
+          <FilterPanelList
             data={products.products}
             keyExtractor={(product) => String(product.id)}
             className="flex-1"
@@ -212,18 +224,22 @@ const MyProductsScreen = () => {
                         color={themeColors.primary}
                       />
                     ) : (
-                      <Switch
-                        value={product.status === "active"}
-                        onValueChange={() => products.toggleAvailability(product)}
-                        disabled={product.status === "suspended"}
-                        accessibilityLabel={`Show ${product.name} in store`}
-                        trackColor={{
-                          false: themeColors.border,
-                          true: themeColors.primary,
-                        }}
-                        thumbColor={themeColors.white}
-                        ios_backgroundColor={themeColors.border}
-                      />
+                      <FilterSwipeExclusion>
+                        <Switch
+                          value={product.status === "active"}
+                          onValueChange={() =>
+                            products.toggleAvailability(product)
+                          }
+                          disabled={product.status === "suspended"}
+                          accessibilityLabel={`Show ${product.name} in store`}
+                          trackColor={{
+                            false: themeColors.border,
+                            true: themeColors.primary,
+                          }}
+                          thumbColor={themeColors.white}
+                          ios_backgroundColor={themeColors.border}
+                        />
+                      </FilterSwipeExclusion>
                     )}
                   </View>
                 </View>

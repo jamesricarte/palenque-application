@@ -155,6 +155,7 @@ export const useProducts = () => {
   };
 
   return {
+    filterScope: userId,
     orderCount: orders.orderCount,
     products: productQuery.data?.pages.flatMap((page) => page.products) ?? [],
     categories:
