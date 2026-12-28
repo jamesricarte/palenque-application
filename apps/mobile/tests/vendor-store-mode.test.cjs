@@ -17,6 +17,7 @@ const loadTypeScript = (relativePath, mocks = {}) => {
     compilerOptions: {
       module: typescript.ModuleKind.CommonJS,
       target: typescript.ScriptTarget.ES2022,
+      jsx: typescript.JsxEmit.ReactJSX,
     },
   }).outputText;
 
@@ -357,7 +358,15 @@ test("vendor guard requires role and approval, then exits only on request", asyn
     }),
   };
   auth.setVendorData = (value) => events.push({ vendorData: value });
-  auth.refreshRoles = async () => roles;
+  auth.refreshRoles = async () => (auth.roles = roles);
+  const vendorAccess = loadTypeScript(
+    "src/features/app/vendor-tabs/useVendorAccess.ts",
+    {
+      react: React,
+      "@/src/config/supabaseClient": { supabase: database },
+      "@/src/hooks/useAuth": { useAuth: () => auth },
+    },
+  );
   const navigation = {
     getState: () => ({
       key: "navigator:root-0",
@@ -376,7 +385,7 @@ test("vendor guard requires role and approval, then exits only on request", asyn
       "expo-router": {
         useNavigation: () => navigation,
       },
-      "@/src/config/supabaseClient": { supabase: database },
+      "@/src/features/app/vendor-tabs/useVendorAccess": vendorAccess,
       "@/src/features/app/vendor-tabs/useVendorApprovalSnackbar": {
         useVendorApprovalSnackbar() {},
       },
@@ -433,4 +442,92 @@ test("vendor guard requires role and approval, then exits only on request", asyn
   await renderer.act(async () => {
     root.unmount();
   });
+});
+
+test("opening vendor orders keeps the app stack mounted while vendor access is verified", async () => {
+  const pendingRoles = deferred();
+  const auth = {
+    ...makeAuth(),
+    roles: ["consumer", "vendor"],
+    vendorData: null,
+    refreshRoles: () => pendingRoles.promise,
+    setVendorData: (store) => {
+      auth.vendorData = store;
+    },
+  };
+  const authModule = { useAuth: () => auth };
+  const phoneAuth = { hasCompleteProfile: () => true };
+  const loadingModule = {
+    AuthScreenLoading: () => React.createElement("AccessLoading"),
+  };
+  const approvedStore = makeSupabase();
+  let segments = ["(app)", "(vendor-tabs)", "home"];
+  let activeScreen = () => React.createElement("VendorHome");
+  let stackMounts = 0;
+
+  function Stack() {
+    React.useEffect(() => {
+      stackMounts += 1;
+    }, []);
+
+    return React.createElement(activeScreen);
+  }
+  Stack.Screen = () => null;
+
+  const router = {
+    Stack,
+    useRouter: () => ({}),
+    useSegments: () => segments,
+  };
+  const appAccess = loadTypeScript("src/features/app/useAppAccess.ts", {
+    "expo-router": router,
+    "@/src/features/auth/phoneAuth": phoneAuth,
+    "@/src/hooks/useAuth": authModule,
+  });
+  const { default: AppLayout } = loadTypeScript("app/(app)/_layout.tsx", {
+    "expo-router": router,
+    "@/src/features/app/useAppAccess": appAccess,
+    "@/src/features/auth/components/AuthScreenLoading": loadingModule,
+  });
+  const vendorAccess = loadTypeScript(
+    "src/features/app/vendor-tabs/useVendorAccess.ts",
+    {
+      "@/src/config/supabaseClient": { supabase: approvedStore.client },
+      "@/src/hooks/useAuth": authModule,
+    },
+  );
+  const { withVendorAccess } = loadTypeScript(
+    "src/features/app/vendor-tabs/components/withVendorAccess.tsx",
+    {
+      "expo-router": router,
+      "@/src/features/app/vendor-tabs/useVendorAccess": vendorAccess,
+      "@/src/features/app/vendor-tabs/components/VendorAccessError": {},
+      "@/src/features/app/vendor-tabs/components/VendorPermission": {},
+      "@/src/features/auth/components/AuthScreenLoading": loadingModule,
+      "@/src/features/auth/phoneAuth": phoneAuth,
+    },
+  );
+  let root;
+
+  await renderer.act(async () => {
+    root = renderer.create(React.createElement(AppLayout));
+  });
+
+  segments = ["(app)", "orders", "vendor-orders"];
+  activeScreen = withVendorAccess(() => React.createElement("VendorOrders"));
+
+  await renderer.act(async () => root.update(React.createElement(AppLayout)));
+  assert.equal(root.root.findAllByType(Stack).length, 1);
+  assert.equal(root.root.findAllByType("AccessLoading").length, 1);
+  assert.equal(root.root.findAllByType("VendorOrders").length, 0);
+
+  await renderer.act(async () => pendingRoles.resolve(auth.roles));
+  assert.equal(root.root.findAllByType("VendorOrders").length, 1);
+  assert.equal(auth.vendorData.id, "7");
+
+  auth.roles = ["vendor"];
+  await renderer.act(async () => root.update(React.createElement(AppLayout)));
+  assert.equal(root.root.findAllByType("VendorOrders").length, 1);
+  assert.equal(stackMounts, 1);
+  await renderer.act(async () => root.unmount());
 });

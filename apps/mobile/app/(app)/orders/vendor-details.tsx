@@ -8,6 +8,7 @@ import { themeColors } from "@/src/constants/theme";
 import { useVendorOrderDetails } from "@/src/features/app/orders/useVendorOrderDetails";
 import VendorOrderRiderDetails from "@/src/features/app/orders/components/VendorOrderRiderDetails";
 import VendorOrderActions from "@/src/features/app/orders/components/VendorOrderActions";
+import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
 const VendorOrderDetailsScreen = () => {
   const details = useVendorOrderDetails();
@@ -129,4 +130,4 @@ const VendorOrderDetailsScreen = () => {
   );
 };
 
-export default VendorOrderDetailsScreen;
+export default withVendorAccess(VendorOrderDetailsScreen);

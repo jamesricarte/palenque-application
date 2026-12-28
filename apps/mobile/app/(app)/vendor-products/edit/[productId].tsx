@@ -20,6 +20,7 @@ import { ProductGalleryEditor } from "@/src/features/app/vendor-products/compone
 import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
 import { useEditVendorProduct } from "@/src/features/app/vendor-products/edit/useEditVendorProduct";
 import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
+import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
 const EditVendorProductScreen = () => {
   const edit = useEditVendorProduct();
@@ -266,4 +267,4 @@ const EditVendorProductScreen = () => {
   );
 };
 
-export default EditVendorProductScreen;
+export default withVendorAccess(EditVendorProductScreen);

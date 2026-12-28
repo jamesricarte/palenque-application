@@ -16,6 +16,7 @@ import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
 import { ProductGalleryEditor } from "@/src/features/app/vendor-products/components/ProductGalleryEditor";
 import { useAddProduct } from "@/src/features/app/products/useAddProduct";
 import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
+import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
 const AddProductScreen = () => {
   const addProduct = useAddProduct();
@@ -232,4 +233,4 @@ const AddProductScreen = () => {
   );
 };
 
-export default AddProductScreen;
+export default withVendorAccess(AddProductScreen);

@@ -8,6 +8,7 @@ import { themeColors } from "@/src/constants/theme";
 import { useVendorProductDetails } from "@/src/features/app/vendor-products/useVendorProductDetails";
 import DeleteProductModal from "@/src/features/app/vendor-products/components/DeleteProductModal";
 import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
+import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
 const VendorProductDetailsScreen = () => {
   const details = useVendorProductDetails();
@@ -202,4 +203,4 @@ const VendorProductDetailsScreen = () => {
   );
 };
 
-export default VendorProductDetailsScreen;
+export default withVendorAccess(VendorProductDetailsScreen);

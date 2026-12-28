@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useVendorOrders } from "@/src/features/app/orders/useVendorOrders";
 import VendorOrdersLoadingSkeleton from "@/src/features/app/orders/components/VendorOrdersLoadingSkeleton";
+import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
 const emptyStateCopy = {
   All: ["No orders yet", "Orders from customers will appear here."],
@@ -156,4 +157,4 @@ const VendorOrdersScreen = () => {
   );
 };
 
-export default VendorOrdersScreen;
+export default withVendorAccess(VendorOrdersScreen);
