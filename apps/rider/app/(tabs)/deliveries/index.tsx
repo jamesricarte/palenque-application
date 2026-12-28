@@ -1,4 +1,6 @@
 import {
+  ActivityIndicator,
+  FlatList,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -6,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { themeColors } from "@palenque/design-tokens";
 
 import DeliveryActionModal from "@/src/features/deliveries/components/DeliveryActionModal";
 import DeliveryListPlaceholder from "@/src/features/deliveries/components/DeliveryListPlaceholder";
@@ -33,7 +36,7 @@ const DeliveriesScreen = () => {
                 accessibilityState={{
                   selected: deliveries.selectedFilter === filter,
                 }}
-                onPress={() => deliveries.setSelectedFilter(filter)}
+                onPress={() => deliveries.selectFilter(filter)}
                 className={
                   deliveries.selectedFilter === filter
                     ? "rounded-lg border border-primary-500 bg-primary-500 px-4 py-2"
@@ -54,47 +57,77 @@ const DeliveriesScreen = () => {
           </View>
         </ScrollView>
       </View>
-      <ScrollView
+      <FlatList
+        key={deliveries.selectedFilter}
+        data={deliveries.visibleDeliveries}
+        keyExtractor={(delivery) => delivery.id}
+        renderItem={({ item: delivery }) => (
+          <DeliveryCard
+            delivery={delivery}
+            onPress={() => deliveries.handleOpenDelivery(delivery.id)}
+            onAction={(action) => deliveries.handleAction(delivery, action)}
+            processing={deliveries.processingId === delivery.id}
+          />
+        )}
         refreshControl={
           <RefreshControl refreshing={false} onRefresh={deliveries.refresh} />
         }
-        contentContainerClassName="gap-4 px-4 py-4"
+        contentContainerClassName="px-4 py-4"
         showsVerticalScrollIndicator={false}
-      >
-        {deliveries.error ? (
-          <Text accessibilityRole="alert" className="font-sans text-danger">
-            {deliveries.error}
-          </Text>
-        ) : null}
-        {deliveries.loading ? (
-          <DeliveryListSkeleton />
-        ) : deliveries.visibleDeliveries.length === 0 ? (
-          deliveries.updating || deliveries.error ? null : (
+        ItemSeparatorComponent={() => <View className="h-4" />}
+        onEndReached={
+          deliveries.paginationError ? undefined : deliveries.loadMore
+        }
+        onEndReachedThreshold={0.35}
+        ListHeaderComponent={
+          deliveries.error && !deliveries.paginationError ? (
+            <View className="mb-4 gap-2">
+              <Text accessibilityRole="alert" className="font-sans text-danger">
+                {deliveries.error}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={deliveries.refresh}
+              >
+                <Text className="font-medium text-primary-500">Try again</Text>
+              </Pressable>
+            </View>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          deliveries.loading ? (
+            <DeliveryListSkeleton />
+          ) : deliveries.loaded ? (
             <DeliveryListPlaceholder filter={deliveries.selectedFilter} />
-          )
-        ) : (
-          deliveries.visibleDeliveries.map((delivery) => (
-            <DeliveryCard
-              key={delivery.id}
-              delivery={delivery}
-              onPress={() => deliveries.handleOpenDelivery(delivery.id)}
-              onAction={(action) => deliveries.handleAction(delivery, action)}
-              processing={deliveries.processingId === delivery.id}
-            />
-          ))
-        )}
-        {deliveries.hasMore && (
-          <Pressable
-            disabled={deliveries.updating}
-            onPress={deliveries.loadMore}
-            className="items-center p-4"
-          >
-            <Text className="font-medium text-primary-500">
-              Load more deliveries
-            </Text>
-          </Pressable>
-        )}
-      </ScrollView>
+          ) : undefined
+        }
+        ListFooterComponent={
+          deliveries.loadingMore ? (
+            <ActivityIndicator className="py-4" color={themeColors.primary} />
+          ) : deliveries.hasMore ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={deliveries.updating}
+              onPress={deliveries.loadMore}
+              className="items-center gap-2 p-4"
+            >
+              {deliveries.paginationError ? (
+                <Text
+                  accessibilityRole="alert"
+                  className="font-sans text-danger"
+                >
+                  {deliveries.error}
+                </Text>
+              ) : null}
+              <Text className="font-medium text-primary-500">
+                {deliveries.paginationError
+                  ? "Try again"
+                  : "Load more deliveries"}
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
 
       {/* Modals */}
       <DeliveryActionModal actions={deliveries.actions} />

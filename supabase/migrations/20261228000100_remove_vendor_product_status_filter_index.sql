@@ -1,0 +1,1 @@
+DROP INDEX public.products_vendor_status_created_id_idx;

@@ -1,4 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { applicationListKey } from "@/features/applications/applicationQueries";
 import { useAuth } from "@/hooks/useAuth";
 import { approveApplication } from "@/services/applicationService";
 import type { ApplicationDetail } from "@/types/applications";
@@ -8,6 +10,7 @@ export function useApproveApplication(
   onApproved: (value: ApplicationDetail) => void,
 ) {
   const auth = useAuth();
+  const queryClient = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
 
@@ -38,6 +41,8 @@ export function useApproveApplication(
         applicationId,
         job.signal,
       );
+
+      void queryClient.invalidateQueries({ queryKey: applicationListKey });
       if (!job.signal.aborted) onApproved(application);
     } catch (failure) {
       if (job.signal.aborted || auth.handleAccessError(failure)) return;

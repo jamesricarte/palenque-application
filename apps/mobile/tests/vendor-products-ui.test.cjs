@@ -5,9 +5,11 @@ const test = require("node:test");
 const vm = require("node:vm");
 const React = require("react");
 const renderer = require("react-test-renderer");
+const { QueryClient, QueryClientProvider, notifyManager } = require("@tanstack/react-query");
 const typescript = require("typescript");
 const projectRoot = path.resolve(__dirname, "..");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+notifyManager.setScheduler(queueMicrotask);
 
 const loadModule = (relativePath, mocks = {}, globals = {}) => {
   const loaded = { exports: {} };
@@ -27,9 +29,12 @@ const loadModule = (relativePath, mocks = {}, globals = {}) => {
     atob,
     ...globals,
     require(moduleName) {
-      return Object.hasOwn(mocks, moduleName)
-        ? mocks[moduleName]
-        : require(require.resolve(moduleName, { paths: [projectRoot] }));
+      if (Object.hasOwn(mocks, moduleName)) return mocks[moduleName];
+      if (moduleName === "@/src/features/app/vendor-screens/vendor-products/vendorProductQueries")
+        return productQueries;
+      if (moduleName === "@/src/hooks/useAuth") return { useAuth: () => auth };
+
+      return require(require.resolve(moduleName, { paths: [projectRoot] }));
     },
   });
   return loaded.exports;
@@ -39,6 +44,30 @@ const imageHelpers = loadModule(
   "src/features/app/vendor-screens/vendor-products/imageHelpers.ts",
 );
 const pullToRefresh = loadModule("src/hooks/usePullToRefresh.ts");
+const productQueries = loadModule(
+  "src/features/app/vendor-screens/vendor-products/vendorProductQueries.ts",
+);
+const productQueryMocks = {
+  "@/src/hooks/useScreenFocus": { useScreenFocus: () => true },
+  "@/src/features/app/vendor-screens/vendor-products/vendorProductQueries": productQueries,
+  "@/src/config/supabaseClient": {
+    supabase: {
+      from() {
+        const query = {
+          select: () => query,
+          order: () => query,
+          limit: () => query,
+          abortSignal: async () => ({
+            data: [{ id: 5, name: "Seafood" }],
+            error: null,
+          }),
+        };
+
+        return query;
+      },
+    },
+  },
+};
 const product = {
   id: 21,
   vendor_id: 3,
@@ -66,6 +95,7 @@ const deferred = () => {
   return { promise, resolve, reject };
 };
 const mountHook = async (useHook) => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let value;
   let root;
   const Harness = () => {
@@ -73,7 +103,9 @@ const mountHook = async (useHook) => {
     return null;
   };
   await renderer.act(async () => {
-    root = renderer.create(React.createElement(Harness));
+    root = renderer.create(
+      React.createElement(QueryClientProvider, { client: queryClient }, React.createElement(Harness)),
+    );
   });
   return {
     get value() {
@@ -81,6 +113,7 @@ const mountHook = async (useHook) => {
     },
     async unmount() {
       await renderer.act(async () => root.unmount());
+      queryClient.clear();
     },
   };
 };
@@ -334,13 +367,12 @@ test("delete ignores duplicates and closing while busy, then retries incomplete 
 test("list availability sends only ID and status and adopts current server inventory", async () => {
   const availabilityCalls = [];
   const latest = { ...product, stock: 2, price: 230, status: "disabled" };
+  let currentProduct = product;
   const loaded = loadModule(
     "src/features/app/vendor-tabs/products/useProducts.ts",
     {
-      "expo-router": {
-        router: {},
-        useFocusEffect: (callback) => React.useEffect(callback, [callback]),
-      },
+      ...productQueryMocks,
+      "expo-router": { router: {} },
       "@/src/features/app/vendor-screens/vendor-products/useProductGallery": {
         useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
       },
@@ -354,12 +386,14 @@ test("list availability sends only ID and status and adopts current server inven
       "@/src/hooks/usePullToRefresh": pullToRefresh,
       "@/src/features/app/vendor-screens/vendor-products/api": {
         listVendorProducts: async () => ({
-          products: [{ ...product }],
+          products: [currentProduct],
           categories: [{ id: 5, name: "Seafood" }],
           hasMore: false,
         }),
         setVendorProductAvailability: async (...argumentsList) => {
           availabilityCalls.push(argumentsList);
+          currentProduct = latest;
+
           return { product: latest };
         },
       },
@@ -377,22 +411,18 @@ test("list availability sends only ID and status and adopts current server inven
   await list.unmount();
 });
 
-test("pulling to refresh vendor products resets pagination for the selected category", async () => {
-  const pendingPage = deferred();
-  const pendingRefresh = deferred();
+test("vendor products cache empty categories and load subsequent pages by cursor", async () => {
+  const initialEmptyCategory = deferred();
+  const refreshedCategory = deferred();
   const requests = [];
-  const categoryProduct = { ...product, price: 230 };
-  const categories = [{ id: 5, name: "Seafood" }];
+  const categoryProduct = { ...product, id: 20, price: 230 };
+  const categories = [{ id: 5, name: "Seafood" }, { id: 8, name: "Vegetables" }];
+  let vegetableVisits = 0;
   const loaded = loadModule(
     "src/features/app/vendor-tabs/products/useProducts.ts",
     {
-      "expo-router": {
-        router: {},
-        useFocusEffect: (callback) => React.useEffect(callback, [callback]),
-      },
-      "@/src/features/app/vendor-screens/vendor-products/useProductGallery": {
-        useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
-      },
+      ...productQueryMocks,
+      "expo-router": { router: {} },
       "@/src/hooks/useAuth": { useAuth: () => auth },
       "@/src/hooks/useVendorOrderCount": {
         useVendorOrderCount: () => ({
@@ -402,12 +432,20 @@ test("pulling to refresh vendor products resets pagination for the selected cate
       },
       "@/src/hooks/usePullToRefresh": pullToRefresh,
       "@/src/features/app/vendor-screens/vendor-products/api": {
-        listVendorProducts: async ({ category, offset }) => {
-          requests.push({ category, offset });
-          if (offset > 0) return pendingPage.promise;
-          if (requests.length > 2) return pendingRefresh.promise;
+        listVendorProducts: async ({ category, beforeId, beforeCreatedAt }) => {
+          requests.push({ category, beforeId, beforeCreatedAt });
+          if (category === 8) {
+            vegetableVisits += 1;
+            return vegetableVisits === 1
+              ? initialEmptyCategory.promise
+              : refreshedCategory.promise;
+          }
 
-          return { products: [product], categories, hasMore: true };
+          return {
+            products: [beforeId ? categoryProduct : product],
+            categories,
+            hasMore: !beforeId,
+          };
         },
       },
       "@/src/utils/getErrorMessage": { getErrorMessage },
@@ -416,44 +454,40 @@ test("pulling to refresh vendor products resets pagination for the selected cate
   const list = await mountHook(loaded.useProducts);
 
   await renderer.act(async () => list.value.handleSelectCategory(5));
-  assert.equal(list.value.refreshing, false);
   await renderer.act(async () => list.value.handleLoadMore());
-  assert.equal(list.value.loadingMore, true);
-
-  let refresh;
-  await renderer.act(async () => {
-    refresh = list.value.handleRefresh();
-    void list.value.handleRefresh();
+  assert.deepEqual([...list.value.products].map((item) => item.id), [21, 20]);
+  assert.deepEqual(requests[2], {
+    category: 5,
+    beforeId: 21,
+    beforeCreatedAt: product.created_at,
   });
-  assert.equal(list.value.refreshing, true);
-  assert.equal(list.value.loading, false);
-  assert.equal(list.value.products[0].price, 190);
-  assert.deepEqual(requests, [
-    { category: undefined, offset: 0 },
-    { category: 5, offset: 0 },
-    { category: 5, offset: 1 },
-    { category: 5, offset: 0 },
-  ]);
 
-  await renderer.act(async () => {
-    pendingRefresh.resolve({
-      products: [categoryProduct],
+  await renderer.act(async () => list.value.handleSelectCategory(8));
+  assert.equal(list.value.loading, true);
+  assert.equal(list.value.listLoaded, false);
+  await renderer.act(async () =>
+    initialEmptyCategory.resolve({ products: [], categories, hasMore: false }),
+  );
+  assert.equal(list.value.listLoaded, true);
+  assert.equal(list.value.products.length, 0);
+
+  await renderer.act(async () => list.value.handleSelectCategory(5));
+  assert.deepEqual([...list.value.products].map((item) => item.id), [21, 20]);
+  assert.equal(requests[4].category, 5);
+  await renderer.act(async () => list.value.handleSelectCategory(8));
+  assert.equal(vegetableVisits, 2);
+  assert.equal(list.value.loading, false);
+  assert.equal(list.value.products.length, 0);
+  assert.equal(requests.at(-1).category, 8);
+
+  await renderer.act(async () =>
+    refreshedCategory.resolve({
+      products: [{ ...product, category: 8, category_name: "Vegetables" }],
       categories,
       hasMore: false,
-    });
-    await refresh;
-    pendingPage.resolve({
-      products: [{ ...product, id: 22 }],
-      categories,
-      hasMore: true,
-    });
-  });
-  assert.equal(list.value.selectedCategory, 5);
-  assert.equal(list.value.products.length, 1);
-  assert.equal(list.value.products[0].price, 230);
-  assert.equal(list.value.refreshing, false);
-  assert.equal(list.value.loadingMore, false);
-  assert.equal(list.value.hasMore, false);
+    }),
+  );
+  assert.equal(list.value.products[0].category, 8);
   await list.unmount();
 });
 

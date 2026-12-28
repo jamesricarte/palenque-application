@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { consumerOrdersKey } from "@/src/features/app/consumer-tabs/orders/orderQueries";
 import { supabase } from "@/src/config/supabaseClient";
 import {
   checkoutAddressColumns,
@@ -41,6 +43,7 @@ export const useCheckout = () => {
   }>();
   const { session, user, isLoading: isAuthLoading } = useAuth();
   const deliveryAddress = useSelectedDeliveryAddress();
+  const queryClient = useQueryClient();
   const userId = session?.user.id;
   const { vendorId, fulfillment, productId, quantity, portionGrams } = params;
 
@@ -322,6 +325,11 @@ export const useCheckout = () => {
           : `${pickupDate.getFullYear()}-${String(pickupDate.getMonth() + 1).padStart(2, "0")}-${String(pickupDate.getDate()).padStart(2, "0")}`,
         isDelivery ? null : pickupWindow,
       );
+
+      const ordersKey = consumerOrdersKey(userId ?? null);
+
+      await queryClient.cancelQueries({ queryKey: ordersKey });
+      void queryClient.invalidateQueries({ queryKey: ordersKey });
 
       router.replace({
         pathname: "/(app)/orders/order-confirmation",

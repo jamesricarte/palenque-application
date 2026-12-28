@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useLocalSearchParams, type Href } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useProductGallery } from "@/src/features/app/vendor-screens/vendor-products/useProductGallery";
 import { useAuth } from "@/src/hooks/useAuth";
@@ -7,6 +8,7 @@ import {
   getVendorProduct,
   updateVendorProduct,
 } from "@/src/features/app/vendor-screens/vendor-products/api";
+import { invalidateVendorProducts } from "@/src/features/app/vendor-screens/vendor-products/vendorProductQueries";
 import type {
   ProductOption,
   VendorProduct,
@@ -36,6 +38,7 @@ const emptyForm: ProductForm = {
 
 export const useEditVendorProduct = (accessLoading = false) => {
   const auth = useAuth();
+  const queryClient = useQueryClient();
   const gallery = useProductGallery();
   const params = useLocalSearchParams<{ productId?: string | string[] }>();
   const waitingForAccess = accessLoading || auth.isLoading;
@@ -236,6 +239,7 @@ export const useEditVendorProduct = (accessLoading = false) => {
       setProduct(response.product);
       setForm(getProductForm(response.product));
       setApprovedImage(null);
+      void invalidateVendorProducts(queryClient, auth.session?.user.id ?? null);
 
       if (router.canGoBack()) router.back();
       else router.replace(productDetailsRoute);

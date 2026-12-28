@@ -3,7 +3,10 @@ import axios from "axios";
 import { supabase } from "@/src/config/supabaseClient";
 import { supabaseFunctions } from "@/src/config/supabaseFunctions";
 
-export const requestVendorDelivery = async <Result>(payload: Record<string, unknown>) => {
+export const requestVendorDelivery = async <Result>(
+  payload: Record<string, unknown>,
+  signal?: AbortSignal,
+) => {
   const session = await supabase.auth.getSession();
 
   if (!session.data.session) throw new Error("Sign in to manage orders.");
@@ -12,6 +15,7 @@ export const requestVendorDelivery = async <Result>(payload: Record<string, unkn
     const response = await supabaseFunctions.post<Result>("vendor-deliveries", payload, {
       headers: { Authorization: `Bearer ${session.data.session.access_token}` },
       timeout: 20000,
+      signal,
     });
 
     return response.data;

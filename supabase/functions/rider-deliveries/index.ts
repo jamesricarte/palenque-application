@@ -141,6 +141,17 @@ export const handleDelivery = async (request: Request, vendor = false) => {
       });
     }
     if ((payload.action === "list" || payload.action === "detail") && !vendor) {
+      const beforeId: unknown = payload.beforeId;
+      const cursorPage = payload.action === "list" && beforeId !== undefined;
+
+      if (
+        cursorPage && beforeId !== null &&
+        !(typeof beforeId === "number" && Number.isSafeInteger(beforeId) &&
+          beforeId > 0)
+      ) {
+        return respond({ error: "Invalid delivery cursor" }, 400);
+      }
+
       const { data: rider, error: riderError } = await client
         .from("rider_profiles")
         .select("*")
@@ -150,36 +161,22 @@ export const handleDelivery = async (request: Request, vendor = false) => {
       if (!rider) {
         return respond({ error: "Rider account required" }, 403);
       }
-      const { data: profile } = await client
-        .from("users")
-        .select("*")
-        .eq("user_id", actor)
-        .single();
-      const { data: declines } = await client
-        .from("delivery_declines")
-        .select("delivery_id")
-        .eq("rider_id", actor);
       const customerColumns = payload.action === "detail"
         ? "first_name,last_name,phone,profile_image_path"
         : "first_name,last_name,phone";
       let query = client
         .from("deliveries")
         .select(
-          `*,vendor_orders!inner(*,orders(*,users(${customerColumns}),addresses(*)),vendors(*,users(first_name,last_name,profile_image_path),markets(*)),order_items(*,products(*)))`,
+          `*,delivery_declines(),vendor_orders!inner(*,orders(*,users(${customerColumns}),addresses(*)),vendors(*,users(first_name,last_name,profile_image_path),markets(*)),order_items(*,products(*)))`,
         )
         .or(
           rider.online
             ? `rider_id.eq.${actor},and(status.eq.offered,rider_id.is.null)`
             : `rider_id.eq.${actor}`,
         )
+        .eq("delivery_declines.rider_id", actor)
+        .is("delivery_declines", null)
         .order("id", { ascending: false });
-      if (declines?.length) {
-        query = query.not(
-          "id",
-          "in",
-          `(${declines.map((item) => item.delivery_id).join(",")})`,
-        );
-      }
       if (payload.action === "list" && payload.status !== undefined) {
         const statuses = ["offered", "assigned", "picked_up", "delivered"];
 
@@ -193,9 +190,33 @@ export const handleDelivery = async (request: Request, vendor = false) => {
       if (payload.action === "detail") {
         query = query.eq("id", payload.deliveryId);
       }
+      const limit = Math.floor(
+        Math.min(50, Math.max(1, Number(payload.limit) || 20)),
+      );
+
+      if (cursorPage) {
+        if (typeof beforeId === "number") {
+          query = query.lt("id", beforeId);
+        }
+
+        const { data, error } = await query.limit(limit + 1).abortSignal(
+          request.signal,
+        );
+        if (error) throw error;
+
+        const deliveries = data.slice(0, limit);
+        const nextBeforeId = data.length > limit
+          ? deliveries[limit - 1].id
+          : null;
+
+        return respond({ deliveries, nextBeforeId });
+      }
+
       const offset = Math.max(0, Number(payload.offset) || 0);
-      const limit = Math.min(50, Math.max(1, Number(payload.limit) || 20));
-      const { data, error } = await query.range(offset, offset + limit - 1);
+      const [{ data, error }, { data: profile }] = await Promise.all([
+        query.range(offset, offset + limit - 1),
+        client.from("users").select("*").eq("user_id", actor).single(),
+      ]);
       if (error) throw error;
       const manilaDay = new Date(Date.now() + 8 * 3600000)
         .toISOString()

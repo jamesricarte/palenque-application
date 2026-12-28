@@ -80,3 +80,7 @@
 - Use the orange primary action for both profile logout confirmations. Use Logout terminology in the consumer dialog.
 - Show successful role enrollment on the destination dashboard and successful profile logout after returning to the signed-out screen, using the existing snackbar style.
 - Validate stored Supabase sessions with Auth before evaluating dashboard permissions. Send rejected credentials to login and offer a retry for temporary validation failures.
+
+- For database-backed status filters, keep TanStack Query caches scoped to the account or store and filter criteria. Request fresh data on every status change, display the skeleton during a filter's initial load, and retain cached rows and successful empty states during background updates. Page data on the server and invalidate related lists after successful mutations. Defer new Supabase Realtime integrations until the dedicated Realtime work.
+
+- Apply the same caching, refresh, and pagination behavior to the My Products category filters. Keep listing status as a product badge and availability control.

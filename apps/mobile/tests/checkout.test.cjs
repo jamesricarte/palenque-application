@@ -58,6 +58,15 @@ const createCheckout = async (
   };
   const mocks = {
     react: React,
+    "@tanstack/react-query": {
+      useQueryClient: () => ({
+        cancelQueries: async () => {},
+        invalidateQueries: async () => {},
+      }),
+    },
+    "@/src/features/app/consumer-tabs/orders/orderQueries": {
+      consumerOrdersKey: (userId) => ["consumer-orders", userId],
+    },
     "expo-crypto": {
       randomUUID: () => {
         uuidCalls += 1;

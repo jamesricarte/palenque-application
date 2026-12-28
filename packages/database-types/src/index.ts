@@ -1022,6 +1022,38 @@ export type Database = {
         Returns: boolean;
       };
       "increment": { Args: { "order_id": string }; Returns: undefined };
+      "list_consumer_orders": {
+        Args: {
+          "before_created_at"?: string;
+          "before_id"?: number;
+          "requested_status": string;
+        };
+        Returns: {
+          "checkout_key": string | null;
+          "created_at": string;
+          "delivery_address_snapshot": Json | null;
+          "delivery_fee": number;
+          "fulfillment": Database["public"]["Enums"]["orders_fulfillment_enum"];
+          "id": number;
+          "order_number": string;
+          "payment_method": Database["public"]["Enums"]["payment_method_enum"];
+          "payment_status": Database["public"]["Enums"]["payment_status_enum"];
+          "pickup_date": string | null;
+          "pickup_market_name": string | null;
+          "pickup_window": string | null;
+          "shipping_address_id": number | null;
+          "status": Database["public"]["Enums"]["orders_status_enum"];
+          "total_amount": number;
+          "user_id": string;
+          "vendor_name_snapshot": string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       "place_consumer_order":
         | {
           Args: {

@@ -45,7 +45,7 @@ function createHarness({
       async post(_url, data, options) {
         const token = options.headers.Authorization;
 
-        requests.push({ data, token });
+        requests.push({ data, token, signal: options.signal });
         return post(token, setSession);
       },
       async get(_url, options) {
@@ -172,6 +172,44 @@ test("a delayed unauthorized response cannot retry or sign out another account",
   assert.deepEqual(harness.signOutScopes, []);
   assert.equal(harness.refreshes(), 0);
   assert.equal(harness.requests.length, 1);
+});
+
+test("a cancelled filtered list request does not refresh authentication", async () => {
+  const controller = new AbortController();
+  const harness = createHarness({
+    post: () => {
+      controller.abort();
+      unauthorized();
+    },
+  });
+
+  await assert.rejects(
+    harness.riderApi(
+      "list",
+      { status: "assigned", beforeId: 21 },
+      {
+        accountId: "rider",
+        signal: controller.signal,
+      },
+    ),
+    /Please sign in/,
+  );
+  assert.equal(harness.requests[0].signal, controller.signal);
+  assert.equal(harness.refreshes(), 0);
+});
+
+test("never fetches or caches a delivery page for a different signed-in account", async () => {
+  const harness = createHarness();
+
+  await assert.rejects(
+    harness.riderApi(
+      "list",
+      { beforeId: null },
+      { accountId: "different-rider" },
+    ),
+    /Your session changed/,
+  );
+  assert.equal(harness.requests.length, 0);
 });
 
 test("a delayed Auth rejection cannot sign out a newer token", async () => {

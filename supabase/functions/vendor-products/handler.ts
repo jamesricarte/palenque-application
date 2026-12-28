@@ -205,6 +205,11 @@ export const createVendorProductsHandler = (
         const categoryParameter = url.searchParams.get("category");
         const category =
           categoryParameter === null ? null : parseProductId(categoryParameter);
+        const beforeCreatedAt = url.searchParams.get("beforeCreatedAt");
+        const beforeIdParameter = url.searchParams.get("beforeId");
+        const beforeId = beforeIdParameter === null
+          ? null
+          : parseProductId(beforeIdParameter);
 
         if (
           !Number.isSafeInteger(offset) ||
@@ -212,7 +217,13 @@ export const createVendorProductsHandler = (
           offset > 1000000 ||
           !Number.isSafeInteger(limit) ||
           limit < 1 ||
-          limit > 50
+          limit > 50 ||
+          (beforeIdParameter !== null && beforeId === null) ||
+          (beforeId === null) !== (beforeCreatedAt === null) ||
+          (beforeCreatedAt !== null &&
+            (offset !== 0 ||
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(beforeCreatedAt) ||
+              !Number.isFinite(Date.parse(beforeCreatedAt))))
         ) {
           throw new ProductRequestError(400, "Choose a valid product page.");
         }
@@ -232,6 +243,11 @@ export const createVendorProductsHandler = (
           .neq("status", "deleted");
 
         if (category) query = query.eq("category", category);
+        if (beforeCreatedAt !== null && beforeId !== null) {
+          query = query.or(
+            `created_at.lt.${beforeCreatedAt},and(created_at.eq.${beforeCreatedAt},id.lt.${beforeId})`,
+          );
+        }
 
         const products =
           requireDatabaseResult(

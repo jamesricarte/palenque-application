@@ -80,12 +80,13 @@ const sendRiderRequest = async (
   session: Session,
   action: string,
   payload: Record<string, unknown>,
+  signal?: AbortSignal,
 ) => {
   try {
     const response = await axios.post(
       supabaseConfig.url + "/functions/v1/rider-deliveries",
       { action, ...payload },
-      { headers: authorizationHeaders(session) },
+      { headers: authorizationHeaders(session), signal },
     );
 
     return response.data;
@@ -106,15 +107,25 @@ const sendRiderRequest = async (
 export async function riderApi(
   action: string,
   payload: Record<string, unknown> = {},
+  options: { signal?: AbortSignal; accountId?: string } = {},
 ) {
   const session = await getSession();
 
   if (!session) throw new Error("Please sign in again.");
 
+  if (options.accountId && session.user.id !== options.accountId) {
+    throw new Error("Your session changed. Please try again.");
+  }
+
   try {
-    return await sendRiderRequest(session, action, payload);
+    return await sendRiderRequest(session, action, payload, options.signal);
   } catch (error) {
-    if ((error as { status?: number }).status !== 401) throw error;
+    if (
+      options.signal?.aborted ||
+      (error as { status?: number }).status !== 401
+    ) {
+      throw error;
+    }
   }
 
   let renewed = await getSession();
@@ -142,9 +153,14 @@ export async function riderApi(
   }
 
   try {
-    return await sendRiderRequest(renewed, action, payload);
+    return await sendRiderRequest(renewed, action, payload, options.signal);
   } catch (error) {
-    if ((error as { status?: number }).status !== 401) throw error;
+    if (
+      options.signal?.aborted ||
+      (error as { status?: number }).status !== 401
+    ) {
+      throw error;
+    }
 
     if (!(await validateRiderSession(renewed))) {
       await signOutRejectedSession(renewed);

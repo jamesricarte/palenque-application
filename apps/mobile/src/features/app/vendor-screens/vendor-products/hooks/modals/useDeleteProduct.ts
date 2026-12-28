@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { deleteVendorProduct } from "@/src/features/app/vendor-screens/vendor-products/api";
+import { invalidateVendorProducts } from "@/src/features/app/vendor-screens/vendor-products/vendorProductQueries";
+import { useAuth } from "@/src/hooks/useAuth";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 type DeleteProductOptions = {
@@ -11,7 +14,10 @@ type DeleteProductOptions = {
 };
 
 export const useDeleteProduct = (options: DeleteProductOptions) => {
+  const auth = useAuth();
+  const queryClient = useQueryClient();
   const processing = useRef(false);
+
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
@@ -32,6 +38,7 @@ export const useDeleteProduct = (options: DeleteProductOptions) => {
 
     try {
       await deleteVendorProduct(options.productId);
+      void invalidateVendorProducts(queryClient, auth.session?.user.id ?? null);
       options.onClose();
       options.onDeleted();
     } catch (failure) {

@@ -30,7 +30,7 @@ export function ApplicationsPage() {
         </div>
         <button
           type="button"
-          disabled={applications.working}
+          disabled={applications.refreshing}
           onClick={applications.refresh}
           className="action action-secondary"
         >
@@ -93,7 +93,7 @@ export function ApplicationsPage() {
           </div>
         )}
 
-        {applications.data?.suggested_query && !applications.working && (
+        {applications.data?.suggested_query && (
           <p className="border-t border-border px-4 py-3 text-muted sm:px-6">
             Showing results for{" "}
             <button
@@ -111,10 +111,8 @@ export function ApplicationsPage() {
           </p>
         )}
 
-        <div aria-busy={applications.working}>
-          {!applications.data && applications.working && (
-            <ApplicationsSkeleton />
-          )}
+        <div aria-busy={applications.loading}>
+          {applications.loading && <ApplicationsSkeleton />}
 
           {applications.data?.applications.length ? (
             <>
@@ -125,7 +123,7 @@ export function ApplicationsPage() {
               <ApplicationPagination
                 page={applications.page}
                 total={applications.data.total}
-                working={applications.working}
+                working={applications.loading}
                 onPageChange={applications.selectPage}
               />
             </>

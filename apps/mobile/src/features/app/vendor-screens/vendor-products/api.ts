@@ -114,11 +114,12 @@ export const getVendorProduct = async (productId: number) => {
 
 export const listVendorProducts = async (
   options: VendorProductListOptions = {},
+  signal?: AbortSignal,
 ) => {
   const authorization = await getAuthorization();
 
   return performRequest<VendorProductList>(
-    { method: "GET", params: options },
+    { method: "GET", params: options, signal },
     authorization.token,
   );
 };

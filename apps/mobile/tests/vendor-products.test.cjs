@@ -177,6 +177,22 @@ const createBackend = (previousCleanupSecrets = []) => {
           filters.push((row) => row[column] !== value);
           return query;
         },
+        or(expression) {
+          const cursor = expression.match(
+            /^created_at\.lt\.([^,]+),and\(created_at\.eq\.([^,]+),id\.lt\.(\d+)\)$/,
+          );
+          assert.ok(cursor);
+          const [, before, equal, id] = cursor;
+          assert.equal(before, equal);
+          filters.push((row) => {
+            const rowTimestamp = Date.parse(row.created_at);
+            const beforeTimestamp = Date.parse(before);
+
+            return rowTimestamp < beforeTimestamp ||
+              (rowTimestamp === beforeTimestamp && row.id < Number(id));
+          });
+          return query;
+        },
         is(column, value) {
           filters.push((row) => column === "image_paths" && typeof value === "string" && value.startsWith("{") ? JSON.stringify(row[column]) === JSON.stringify(JSON.parse("[" + value.slice(1, -1) + "]")) : row[column] === value);
           return query;
@@ -456,6 +472,40 @@ test("owner list pagination and category filtering hide deleted records and prov
   );
   assert.equal(
     (await backend.request("GET", undefined, "?limit=500")).status,
+    400,
+  );
+});
+
+test("owner list paginates a category across listing statuses with a timestamp and ID cursor", async () => {
+  const backend = createBackend();
+  const original = backend.state.tables.products[0];
+  const category = 8;
+
+  backend.state.tables.products.push(
+    { ...original, id: 3, status: "disabled", category },
+    { ...original, id: 4, status: "active", category },
+    { ...original, id: 5, category: 6 },
+    { ...original, id: 6, category, vendor_id: 11 },
+    { ...original, id: 7, status: "deleted", category },
+    { ...original, id: 8, status: "suspended", category },
+  );
+
+  const filters = new URLSearchParams({ category: String(category) });
+  const filtered = await backend.request("GET", undefined, `?${filters}`);
+  assert.deepEqual(filtered.data.products.map((product) => product.id), [3, 4, 8]);
+
+  filters.set("beforeCreatedAt", original.created_at);
+  filters.set("beforeId", "4");
+  const nextPage = await backend.request("GET", undefined, `?${filters}`);
+  assert.deepEqual(nextPage.data.products.map((product) => product.id), [3]);
+
+  assert.equal(
+    (await backend.request("GET", undefined, "?beforeId=4")).status,
+    400,
+  );
+  filters.set("beforeCreatedAt", "invalid");
+  assert.equal(
+    (await backend.request("GET", undefined, `?${filters}`)).status,
     400,
   );
 });

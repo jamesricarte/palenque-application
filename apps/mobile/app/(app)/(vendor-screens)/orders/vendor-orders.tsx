@@ -2,9 +2,10 @@ import VendorOrderConfirmationModal from "@/src/features/app/vendor-screens/orde
 import { ArrowLeft, ClipboardList } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
-import { router } from "expo-router";
 import VendorOrderCard from "@/src/features/app/vendor-screens/orders/components/VendorOrderCard";
 import {
+  ActivityIndicator,
+  FlatList,
   View,
   Text,
   Pressable,
@@ -22,12 +23,30 @@ import {
 
 const emptyStateCopy = {
   All: ["No orders yet", "Orders from customers will appear here."],
-  New: ["No new orders", "Orders waiting for your confirmation will appear here."],
-  Confirmed: ["No confirmed orders", "Accepted orders will appear here until you start preparing them."],
-  Preparing: ["No orders being prepared", "Orders you are preparing will appear here."],
-  Ready: ["No orders ready yet", "Orders ready for pickup or delivery will appear here."],
-  "Picked up": ["No orders in transit", "Orders collected by a rider will appear here."],
-  Completed: ["No completed orders yet", "Orders will appear here after pickup or delivery is complete."],
+  New: [
+    "No new orders",
+    "Orders waiting for your confirmation will appear here.",
+  ],
+  Confirmed: [
+    "No confirmed orders",
+    "Accepted orders will appear here until you start preparing them.",
+  ],
+  Preparing: [
+    "No orders being prepared",
+    "Orders you are preparing will appear here.",
+  ],
+  Ready: [
+    "No orders ready yet",
+    "Orders ready for pickup or delivery will appear here.",
+  ],
+  "Picked up": [
+    "No orders in transit",
+    "Orders collected by a rider will appear here.",
+  ],
+  Completed: [
+    "No completed orders yet",
+    "Orders will appear here after pickup or delivery is complete.",
+  ],
   Cancelled: ["No cancelled orders", "Cancelled orders will appear here."],
 } as const;
 
@@ -81,15 +100,17 @@ const VendorOrdersScreen = ({ accessLoading }: VendorAccessScreenProps) => {
         </ScrollView>
       </View>
 
-      <ScrollView
+      <FlatList
+        key={orderList.activeTab}
+        data={orderList.orders}
+        keyExtractor={(order) => order.id}
         alwaysBounceVertical
         className="flex-1"
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingHorizontal: 16,
-          paddingTop: 16,
-          paddingBottom: 40,
-        }}
+        contentContainerClassName="grow gap-4 px-4 pt-4 pb-10"
+        onEndReached={
+          orderList.moreError ? undefined : orderList.handleLoadMore
+        }
+        onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
             colors={[themeColors.primary]}
@@ -100,55 +121,55 @@ const VendorOrdersScreen = ({ accessLoading }: VendorAccessScreenProps) => {
           />
         }
         showsVerticalScrollIndicator={false}
-      >
-        {!orderList.loading && orderList.loadError ? (
-          <Text
-            accessibilityRole="alert"
-            className="mb-4 font-sans text-sm text-danger"
-          >
-            Couldn’t load your store’s orders. Pull down to try again.
-          </Text>
-        ) : null}
-
-        {orderList.loading ? (
-          <VendorOrdersLoadingSkeleton />
-        ) : orderList.orders.length === 0 && !orderList.loadError ? (
-          <View className="items-center justify-center px-4 py-16">
-            <View className="h-20 w-20 items-center justify-center rounded-full bg-primary-50">
-              <ClipboardList size={34} color={themeColors.primary} />
+        ListHeaderComponent={
+          orderList.loadError && !orderList.moreError ? (
+            <Text
+              accessibilityRole="alert"
+              className="font-sans text-sm text-danger"
+            >
+              Couldn’t load your store’s orders. Pull down to try again.
+            </Text>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          orderList.loading ? (
+            <VendorOrdersLoadingSkeleton />
+          ) : orderList.listLoaded ? (
+            <View className="items-center justify-center px-4 py-16">
+              <View className="h-20 w-20 items-center justify-center rounded-full bg-primary-50">
+                <ClipboardList size={34} color={themeColors.primary} />
+              </View>
+              <Text className="mt-5 text-center text-xl font-semibold text-brandBlack-500">
+                {emptyTitle}
+              </Text>
+              <Text className="mt-3 text-center font-sans text-base leading-6 text-white-700">
+                {emptyDescription}
+              </Text>
             </View>
-            <Text className="mt-5 text-center text-xl font-semibold text-brandBlack-500">
-              {emptyTitle}
-            </Text>
-            <Text className="mt-3 text-center font-sans text-base leading-6 text-white-700">
-              {emptyDescription}
-            </Text>
-          </View>
-        ) : (
-          <View className="gap-4">
-            {orderList.orders.map((order) => {
-              return (
-                <VendorOrderCard
-                  key={order.id}
-                  order={order}
-                  orderList={orderList}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/(app)/(vendor-screens)/orders/vendor-details",
-                      params: { id: order.id },
-                    })
-                  }
-                />
-              );
-            })}
-          </View>
+          ) : undefined
+        }
+        ListFooterComponent={
+          orderList.loadingMore ? (
+            <ActivityIndicator color={themeColors.primary} />
+          ) : orderList.moreError ? (
+            <Pressable
+              onPress={orderList.handleLoadMore}
+              className="items-center py-3"
+            >
+              <Text className="font-medium text-primary-500">
+                Retry loading more orders
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
+        renderItem={({ item: order }) => (
+          <VendorOrderCard
+            order={order}
+            orderList={orderList}
+            onPress={() => orderList.handleOpenOrder(order.id)}
+          />
         )}
-        {orderList.hasMore && (
-          <Pressable onPress={orderList.handleLoadMore} className="items-center py-4">
-            <Text className="font-medium text-primary-500">Load more orders</Text>
-          </Pressable>
-        )}
-      </ScrollView>
+      />
 
       {/* Modals */}
       {orderList.confirmation && (

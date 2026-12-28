@@ -26,6 +26,9 @@ importers:
       '@supabase/supabase-js':
         specifier: 2.94.0
         version: 2.94.0
+      '@tanstack/react-query':
+        specifier: ^5.108.11
+        version: 5.108.11(@types/react@19.3.3)(react@19.3.1)
       axios:
         specifier: 1.21.1
         version: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -108,6 +111,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.95.3
         version: 2.120.1
+      '@tanstack/react-query':
+        specifier: ^5.108.11
+        version: 5.108.11(@types/react@19.3.3)(react@19.3.0)
       axios:
         specifier: ^1.13.5
         version: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -244,6 +250,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.95.3
         version: 2.120.1
+      '@tanstack/react-query':
+        specifier: ^5.108.11
+        version: 5.108.11(@types/react@19.3.3)(react@19.3.0)
       axios:
         specifier: ^1.13.5
         version: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -2030,6 +2039,18 @@ packages:
 
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
+
+  '@tanstack/query-core@5.108.11':
+    resolution: {integrity: sha512-+sNEl9tmsH9Zb2uQYH72ykLzINthofxFpaJP0F4vXpER7ok+EDXeJDq4bv50rMEpADd/RsTWuVkFecUOmnfbhQ==}
+
+  '@tanstack/react-query@5.108.11':
+    resolution: {integrity: sha512-ehgquVaqgCi8s+HfFvqKx/EZkiO3+RdO969OsdRI5EyIN1jiHXRGymWcGyOapIaP+573eNsqOaNwzprciAKJNg==}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@tsconfig/node10@1.0.14':
     resolution: {integrity: sha512-UzoEnKAHteIy/qT3dM0eyyviwfJzEDnrLKALKCvu0ToklMLgiDW5waEu/0Pl+6w4nBxGIaUskiFg7NzvQpPs0g==}
@@ -6766,6 +6787,22 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       postcss: 8.5.34
       tailwindcss: 4.3.5
+
+  '@tanstack/query-core@5.108.11': {}
+
+  '@tanstack/react-query@5.108.11(@types/react@19.3.3)(react@19.3.0)':
+    dependencies:
+      '@tanstack/query-core': 5.108.11
+      react: 19.3.0
+    optionalDependencies:
+      '@types/react': 19.3.3
+
+  '@tanstack/react-query@5.108.11(@types/react@19.3.3)(react@19.3.1)':
+    dependencies:
+      '@tanstack/query-core': 5.108.11
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   '@tsconfig/node10@1.0.14': {}
 

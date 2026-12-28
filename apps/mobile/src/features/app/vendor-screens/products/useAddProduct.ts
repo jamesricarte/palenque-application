@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/src/config/supabaseClient";
 import { useProductGallery } from "@/src/features/app/vendor-screens/vendor-products/useProductGallery";
 import { useAuth } from "@/src/hooks/useAuth";
 import type { ProductOption } from "@/src/features/app/vendor-screens/vendor-products/types";
 import { createVendorProduct } from "@/src/features/app/vendor-screens/vendor-products/api";
+import { invalidateVendorProducts } from "@/src/features/app/vendor-screens/vendor-products/vendorProductQueries";
 import {
   isPortionUnit,
   validateProductStock,
@@ -18,6 +20,7 @@ import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 export const useAddProduct = (accessLoading = false) => {
   const auth = useAuth();
+  const queryClient = useQueryClient();
   const gallery = useProductGallery();
   const waitingForAccess = accessLoading || auth.isLoading;
   const savingLock = useRef(false);
@@ -251,6 +254,7 @@ export const useAddProduct = (accessLoading = false) => {
             : {}),
       });
 
+      void invalidateVendorProducts(queryClient, auth.session?.user.id ?? null);
       Alert.alert("Product saved", "Your product has been saved successfully.");
 
       setProductName("");

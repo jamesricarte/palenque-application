@@ -11,6 +11,7 @@ import { themeColors } from "@palenque/design-tokens";
 import { prettyLog } from "@palenque/shared-utils";
 import { DeliveryProvider } from "@/src/providers/DeliveryProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
+import { ServerStateProvider } from "@/src/providers/ServerStateProvider";
 import { SnackbarProvider } from "@/src/providers/SnackbarProvider";
 import useAuth from "@/src/hooks/useAuth";
 
@@ -55,12 +56,14 @@ const RootLayout = () => {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <SnackbarProvider>
-            <DeliveryProvider>
-              <StatusBar style="dark" />
-              <RiderStack />
-            </DeliveryProvider>
-          </SnackbarProvider>
+          <ServerStateProvider>
+            <SnackbarProvider>
+              <DeliveryProvider>
+                <StatusBar style="dark" />
+                <RiderStack />
+              </DeliveryProvider>
+            </SnackbarProvider>
+          </ServerStateProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

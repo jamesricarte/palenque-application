@@ -54,6 +54,8 @@ export type VendorProductList = VendorProductOptions & {
 };
 export type VendorProductListOptions = {
   category?: number;
+  beforeId?: number;
+  beforeCreatedAt?: string;
   offset?: number;
   limit?: number;
 };

@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { applicationFilters, pageSize } from "@/constants/applications";
-import { useApplicationsRealtime } from "@/hooks/useApplicationsRealtime";
+import { applicationPageKey } from "@/features/applications/applicationQueries";
 import { useAuth } from "@/hooks/useAuth";
 import { listApplications } from "@/services/applicationService";
-import type { ApplicationFilter, ApplicationList } from "@/types/applications";
+import type { ApplicationFilter } from "@/types/applications";
 
 export function useApplications() {
   const auth = useAuth();
-  const realtime = useApplicationsRealtime();
-  const realtimeRevision = realtime.changes.revision;
+  const queryClient = useQueryClient();
   const [parameters, setParameters] = useSearchParams();
   const rawStatus = parameters.get("status");
   const status =
@@ -20,15 +20,39 @@ export function useApplications() {
   const page = Number.isSafeInteger(rawPage)
     ? Math.min(10_000, Math.max(1, rawPage))
     : 1;
-  const token = auth.state.status === "authorized" ? auth.state.token : null;
-  const handleAccessError = auth.handleAccessError;
+  const session = auth.state.status === "authorized" ? auth.state : null;
+  const adminId = session?.admin.id;
+  const previousStatus = useRef(status);
 
   const [draft, setDraft] = useState(search);
-  const [data, setData] = useState<ApplicationList | null>(null);
-  const [working, setWorking] = useState(true);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);
+
+  const applications = useQuery({
+    queryKey: applicationPageKey(adminId, status, search, page),
+    enabled: Boolean(session),
+    staleTime: status === "all" || status === "submitted" ? 10_000 : 60_000,
+    gcTime: 10 * 60_000,
+    retry: false,
+    networkMode: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async ({ signal }) => {
+      if (!session) throw new Error("An admin session is required.");
+
+      try {
+        return await listApplications(
+          session.token,
+          { status, search, page, suggestions: search.length > 1 },
+          signal,
+        );
+      } catch (failure) {
+        if (!signal.aborted) auth.handleAccessError(failure);
+        throw failure;
+      }
+    },
+  });
+
+  const total = applications.data?.total;
 
   useEffect(() => {
     setDraft(search);
@@ -55,56 +79,32 @@ export function useApplications() {
   }, [draft, search, setParameters]);
 
   useEffect(() => {
-    if (!token) return;
+    if (previousStatus.current === status) return;
 
-    const request = new AbortController();
-    setError("");
-    setWorking(true);
+    previousStatus.current = status;
+    void queryClient.invalidateQueries(
+      {
+        queryKey: applicationPageKey(adminId, status, search, page),
+        exact: true,
+      },
+      { cancelRefetch: false },
+    );
+  }, [adminId, page, queryClient, search, status]);
 
-    void listApplications(
-      token,
-      { status, search, page, suggestions: search.length > 1 },
-      request.signal,
-    )
-      .then((result) => {
-        if (request.signal.aborted) return;
+  useEffect(() => {
+    if (total === undefined || page <= Math.max(1, Math.ceil(total / pageSize))) {
+      return;
+    }
 
-        if (page > Math.max(1, Math.ceil(result.total / pageSize))) {
-          setParameters(
-            (existing) => {
-              const next = new URLSearchParams(existing);
-              next.delete("page");
-              return next;
-            },
-            { replace: true, preventScrollReset: true },
-          );
-        } else {
-          setData(result);
-        }
-      })
-      .catch((failure: unknown) => {
-        if (request.signal.aborted || handleAccessError(failure)) return;
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Couldn't load vendor applications.",
-        );
-      })
-      .finally(() => {
-        if (!request.signal.aborted) setWorking(false);
-      });
-
-    return () => request.abort();
-  }, [
-    handleAccessError,
-    page,
-    reload,
-    realtimeRevision,
-    search,
-    setParameters,
-    status,
-    token,
-  ]);
+    setParameters(
+      (existing) => {
+        const next = new URLSearchParams(existing);
+        next.delete("page");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  }, [page, setParameters, total]);
 
   const updateQuery = (
     nextStatus: ApplicationFilter,
@@ -134,14 +134,16 @@ export function useApplications() {
     page,
     queryString: parameters.toString(),
     setDraft,
-    data,
-    working,
-    error,
+    data: applications.data,
+    loading: applications.isPending,
+    refreshing: applications.isFetching,
+    error: applications.error?.message ?? "",
     submitSearch,
-    suggestionsOpen: suggestionsOpen && !working && draft.trim() === search,
+    suggestionsOpen:
+      suggestionsOpen && !applications.isPending && draft.trim() === search,
     setSuggestionsOpen,
     selectStatus: (value: ApplicationFilter) => updateQuery(value, draft),
     selectPage: (value: number) => updateQuery(status, search, value),
-    refresh: () => setReload((count) => count + 1),
+    refresh: () => void applications.refetch({ cancelRefetch: false }),
   };
 }

@@ -5,17 +5,24 @@ const test = require("node:test");
 const vm = require("node:vm");
 const React = require("react");
 const renderer = require("react-test-renderer");
+const { QueryClient, QueryClientProvider, notifyManager } = require("@tanstack/react-query");
 const typescript = require("typescript");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+notifyManager.setScheduler(queueMicrotask);
 
 test("vendor orders wait for the selected filter and retain results during refresh", async () => {
   const auth = { isLoading: false, vendorData: { id: "3" } };
   const requests = [];
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const mocks = {
     react: React,
-    "expo-router": {
-      useFocusEffect: (effect) => React.useEffect(effect, [effect]),
+    "expo-router": {},
+    "@tanstack/react-query": require("@tanstack/react-query"),
+    "@palenque/shared-utils": {},
+    "@/src/hooks/useScreenFocus": { useScreenFocus: () => true },
+    "@/src/features/app/consumer-tabs/orders/orderQueries": {
+      consumerOrdersKey: () => ["consumer-orders"],
     },
     "@/src/hooks/useAuth": { useAuth: () => auth },
     "@/src/hooks/usePullToRefresh": {
@@ -25,6 +32,7 @@ test("vendor orders wait for the selected filter and retain results during refre
       supabase: {
         from() {
           let filter;
+          let cursor;
           const query = {
             select: () => query,
             order: () => query,
@@ -32,9 +40,14 @@ test("vendor orders wait for the selected filter and retain results during refre
               if (column === "status") filter = value;
               return query;
             },
-            range() {
+            limit: () => query,
+            lt(column, value) {
+              if (column === "id") cursor = value;
+              return query;
+            },
+            abortSignal(signal) {
               const request = Promise.withResolvers();
-              requests.push({ ...request, filter });
+              requests.push({ ...request, filter, cursor, signal });
               return request.promise;
             },
           };
@@ -48,18 +61,25 @@ test("vendor orders wait for the selected filter and retain results during refre
     "@/src/features/app/vendor-screens/orders/vendorDeliveryApi": {},
     "@/src/features/app/checkout/pickupWindows": {},
   };
-  const hookModule = { exports: {} };
-  const filename = path.join(__dirname, "../src/features/app/vendor-screens/orders/useVendorOrders.ts");
-  const source = typescript.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: typescript.ModuleKind.CommonJS },
-  }).outputText;
+  const load = (filename) => {
+    const loaded = { exports: {} };
+    const fullPath = path.join(__dirname, "../src/features/app/vendor-screens/orders", filename);
+    const source = typescript.transpileModule(fs.readFileSync(fullPath, "utf8"), {
+      compilerOptions: { module: typescript.ModuleKind.CommonJS },
+    }).outputText;
 
-  vm.runInNewContext(source, {
-    module: hookModule,
-    exports: hookModule.exports,
-    require: (name) => mocks[name],
-    console,
-  });
+    vm.runInNewContext(source, {
+      module: loaded,
+      exports: loaded.exports,
+      require: (name) => mocks[name],
+      console,
+    });
+
+    return loaded.exports;
+  };
+  mocks["@/src/features/app/vendor-screens/orders/vendorOrderQueries"] =
+    load("vendorOrderQueries.ts");
+  const hookModule = load("useVendorOrders.ts");
 
   const resolveOrders = (request, data) => renderer.act(async () => {
     request.resolve({ data, error: null });
@@ -69,18 +89,21 @@ test("vendor orders wait for the selected filter and retain results during refre
   let accessLoading = true;
 
   function Probe() {
-    list = hookModule.exports.useVendorOrders(undefined, accessLoading);
+    list = hookModule.useVendorOrders(undefined, accessLoading);
     return null;
   }
 
+  const renderProbe = () =>
+    React.createElement(QueryClientProvider, { client: queryClient }, React.createElement(Probe));
+
   await renderer.act(async () => {
-    root = renderer.create(React.createElement(Probe));
+    root = renderer.create(renderProbe());
   });
   assert.equal(list.loading, true);
   assert.equal(requests.length, 0);
 
   accessLoading = false;
-  await renderer.act(async () => root.update(React.createElement(Probe)));
+  await renderer.act(async () => root.update(renderProbe()));
   assert.equal(list.loading, true);
   await resolveOrders(requests[0], [{ id: 1, status: "pending" }]);
   assert.equal(list.loading, false);
@@ -90,6 +113,7 @@ test("vendor orders wait for the selected filter and retain results during refre
   assert.equal(requests[1].filter, "ready");
 
   await renderer.act(async () => list.setActiveTab("Completed"));
+  assert.equal(requests[1].signal.aborted, true);
   await resolveOrders(requests[1], []);
   assert.equal(list.loading, true);
   assert.equal(requests[2].filter, "completed");
@@ -98,11 +122,23 @@ test("vendor orders wait for the selected filter and retain results during refre
   assert.equal(list.loading, false);
   assert.equal(list.orders[0].id, "2");
 
+  await renderer.act(async () => list.setActiveTab("All"));
+  assert.equal(list.loading, false);
+  assert.equal(list.orders[0].id, "1");
+  await resolveOrders(requests[3], [{ id: 1, status: "pending" }]);
+
+  await renderer.act(async () => list.setActiveTab("Completed"));
+  assert.equal(list.loading, false);
+  assert.equal(list.orders[0].id, "2");
+  assert.equal(requests[4].filter, "completed");
+  await resolveOrders(requests[4], [{ id: 2, status: "completed" }]);
+
   await renderer.act(async () => { void list.handleRefresh(); });
   assert.equal(list.loading, false);
   assert.equal(list.orders[0].id, "2");
-  await resolveOrders(requests[3], []);
+  await resolveOrders(requests[5], []);
   assert.equal(list.loading, false);
   assert.equal(list.orders.length, 0);
   await renderer.act(async () => root.unmount());
+  queryClient.clear();
 });

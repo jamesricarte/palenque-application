@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { Alert } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import type {
   Delivery,
   DeliveryStatus,
@@ -14,9 +15,11 @@ import type {
 import { riderApi } from "@/src/config/riderApi";
 import useAuth from "@/src/hooks/useAuth";
 import { mapDelivery } from "@/src/features/deliveries/mapDelivery";
+import { deliveryListKey } from "@/src/features/deliveries/deliveryListQuery";
 
 const useDeliveryState = () => {
   const auth = useAuth();
+  const queryClient = useQueryClient();
   const accountId =
     auth.enrolled && auth.hasRiderRole && !auth.isAdmin
       ? auth.session?.user.id
@@ -92,16 +95,20 @@ const useDeliveryState = () => {
 
     return () => {
       requestVersion.current += 1;
+
+      if (accountId) {
+        queryClient.removeQueries({ queryKey: deliveryListKey(accountId) });
+      }
     };
-  }, [accountId]);
+  }, [accountId, queryClient]);
 
   const action = async (id: string, name: string) => {
-    if (actionPending.current) return;
+    if (!accountId || actionPending.current) return;
     actionPending.current = true;
     setProcessingId(id);
     try {
-      await riderApi(name, { deliveryId: Number(id) });
-      await refresh();
+      await riderApi(name, { deliveryId: Number(id) }, { accountId });
+      await refreshAfterUpdate(accountId);
     } catch (failure) {
       Alert.alert(
         "Delivery update",
@@ -125,15 +132,27 @@ const useDeliveryState = () => {
   };
 
   const setAvailability = async (online: boolean) => {
+    if (!accountId) return;
+
     try {
-      await riderApi("availability", { online });
-      await refresh();
+      await riderApi("availability", { online }, { accountId });
+      await refreshAfterUpdate(accountId);
     } catch (failure) {
       Alert.alert(
         "Availability",
         failure instanceof Error ? failure.message : "Please try again.",
       );
     }
+  };
+
+  const refreshAfterUpdate = async (account: string) => {
+    const queryKey = deliveryListKey(account);
+
+    await queryClient.cancelQueries({ queryKey });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey }),
+      currentAccount.current === account ? refresh() : undefined,
+    ]);
   };
 
   const loadDetail = async (id: string) => {

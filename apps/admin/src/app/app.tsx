@@ -7,6 +7,7 @@ import { LoginPage } from "@/app/login/page";
 import { Brand } from "@/components/ui/Brand";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner } from "@/components/ui/Spinner";
+import { AdminQueryProvider } from "@/providers/AdminQueryProvider";
 import { ApplicationRealtimeProvider } from "@/providers/ApplicationRealtimeProvider";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -52,9 +53,11 @@ export function App() {
     <Routes>
       <Route
         element={
-          <ApplicationRealtimeProvider>
-            <Layout />
-          </ApplicationRealtimeProvider>
+          <AdminQueryProvider key={auth.state.admin.id}>
+            <ApplicationRealtimeProvider>
+              <Layout />
+            </ApplicationRealtimeProvider>
+          </AdminQueryProvider>
         }
       >
         <Route path="/applications" element={<ApplicationsPage />} />
