@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { deleteVendorProduct } from "@/src/features/app/vendor-products/api";
+import { deleteVendorProduct } from "@/src/features/app/vendor-screens/vendor-products/api";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 type DeleteProductOptions = {

@@ -3,21 +3,21 @@ import {
   router,
   useFocusEffect,
   useLocalSearchParams,
-  type Href,
 } from "expo-router";
 
 import { useAuth } from "@/src/hooks/useAuth";
-import { getVendorProduct } from "@/src/features/app/vendor-products/api";
-import type { VendorProduct } from "@/src/features/app/vendor-products/types";
+import { getVendorProduct } from "@/src/features/app/vendor-screens/vendor-products/api";
+import type { VendorProduct } from "@/src/features/app/vendor-screens/vendor-products/types";
 import {
   formatProductDate,
   formatProductPrice,
   getProductStatusLabel,
-} from "@/src/features/app/vendor-products/formHelpers";
+} from "@/src/features/app/vendor-screens/vendor-products/formHelpers";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
-export const useVendorProductDetails = () => {
+export const useVendorProductDetails = (accessLoading = false) => {
   const auth = useAuth();
+  const waitingForAccess = accessLoading || auth.isLoading;
   const params = useLocalSearchParams<{ productId?: string | string[] }>();
   const productId = Number(
     Array.isArray(params.productId) ? params.productId[0] : params.productId,
@@ -30,6 +30,8 @@ export const useVendorProductDetails = () => {
   const [deleteVisible, setDeleteVisible] = useState(false);
 
   const fetchProduct = useCallback(async () => {
+    if (waitingForAccess) return;
+
     const requestId = ++requestVersion.current;
 
     if (!hasLoaded.current) setLoading(true);
@@ -60,16 +62,16 @@ export const useVendorProductDetails = () => {
         setLoading(false);
       }
     }
-  }, [auth.session?.user.id, productId]);
+  }, [auth.session?.user.id, productId, waitingForAccess]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!auth.isLoading) void fetchProduct();
+      void fetchProduct();
 
       return () => {
         requestVersion.current += 1;
       };
-    }, [auth.isLoading, fetchProduct]),
+    }, [fetchProduct]),
   );
 
   const handleBack = () => {
@@ -79,9 +81,9 @@ export const useVendorProductDetails = () => {
 
   return {
     product,
-    loading,
+    loading: waitingForAccess || loading,
     error,
-    deleteVisible,
+    deleteVisible: !waitingForAccess && deleteVisible,
     canManage: product?.status === "active" || product?.status === "disabled",
     canDelete: !!product,
     priceLabel: product ? formatProductPrice(product) : "",
@@ -90,10 +92,14 @@ export const useVendorProductDetails = () => {
     fetchProduct,
     handleBack,
     handleEdit: () =>
-      router.push(`/(app)/vendor-products/edit/${productId}` as Href),
+      router.push({
+        pathname: "/(app)/(vendor-screens)/vendor-products/edit/[productId]",
+        params: { productId },
+      }),
     handleOpenDelete: () => setDeleteVisible(true),
     handleCloseDelete: () => setDeleteVisible(false),
-    handleDeleted: () => router.dismissTo("/(app)/(vendor-tabs)/products"),
+    handleDeleted: () =>
+      router.dismissTo("/(app)/(vendor-tabs)/products"),
     handleSignIn: () => router.push("/(auth)/login"),
   };
 };

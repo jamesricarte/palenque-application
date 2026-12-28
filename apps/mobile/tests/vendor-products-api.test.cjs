@@ -7,7 +7,7 @@ const { createHash } = require("node:crypto");
 const typescript = require("typescript");
 const featureDirectory = path.resolve(
   __dirname,
-  "../src/features/app/vendor-products",
+  "../src/features/app/vendor-screens/vendor-products",
 );
 
 const loadModule = (filename, mocks, globals = {}) => {
@@ -97,7 +97,7 @@ const createApi = (
         },
       },
     },
-    "@/src/features/app/vendor-products/pendingCleanup": {
+    "@/src/features/app/vendor-screens/vendor-products/pendingCleanup": {
       readPendingProductCleanup: async (userId, productId) =>
         pending.get(`${userId}-${productId}`) ?? null,
       savePendingProductCleanup: async (userId, productId, value) =>

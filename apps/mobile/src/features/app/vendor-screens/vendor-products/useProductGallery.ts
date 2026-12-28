@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Alert } from "react-native";
 
-import type { ProductImage } from "@/src/features/app/vendor-products/formHelpers";
+import type { ProductImage } from "@/src/features/app/vendor-screens/vendor-products/formHelpers";
 import type { ImageSource } from "@/src/types/imagePicker";
 import { pickImage } from "@/src/utils/pickImage";
 

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { router, useFocusEffect, type Href } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import { useAuth } from "@/src/hooks/useAuth";
 import { useVendorOrderCount } from "@/src/hooks/useVendorOrderCount";
@@ -7,8 +7,8 @@ import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import {
   listVendorProducts,
   setVendorProductAvailability,
-} from "@/src/features/app/vendor-products/api";
-import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-products/types";
+} from "@/src/features/app/vendor-screens/vendor-products/api";
+import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-screens/vendor-products/types";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
 const pageSize = 12;
@@ -170,8 +170,13 @@ export const useProducts = () => {
     handleLoadMore,
     toggleAvailability,
     handleOpenProduct: (productId: number) =>
-      router.push(`/(app)/vendor-products/${productId}` as Href),
-    handleAddProduct: () => router.push("/(app)/products/add-products"),
-    handleOpenOrders: () => router.push("/(app)/orders/vendor-orders"),
+      router.push({
+        pathname: "/(app)/(vendor-screens)/vendor-products/[productId]",
+        params: { productId },
+      }),
+    handleAddProduct: () =>
+      router.push("/(app)/(vendor-screens)/products/add-products"),
+    handleOpenOrders: () =>
+      router.push("/(app)/(vendor-screens)/orders/vendor-orders"),
   };
 };

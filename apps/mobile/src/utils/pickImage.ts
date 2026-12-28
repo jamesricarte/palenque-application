@@ -7,12 +7,12 @@ import {
   productImageMimeTypes,
   profileImageMimeTypesByExtension,
 } from "@/src/constants/imagePicker";
-import type { ProductImage } from "@/src/features/app/vendor-products/formHelpers";
+import type { ProductImage } from "@/src/features/app/vendor-screens/vendor-products/formHelpers";
 import {
   getProductImageByteLength,
   getProductImageContentType,
   maximumProductImageBytes,
-} from "@/src/features/app/vendor-products/imageHelpers";
+} from "@/src/features/app/vendor-screens/vendor-products/imageHelpers";
 import type {
   ImagePickerOptions,
   ImageSource,

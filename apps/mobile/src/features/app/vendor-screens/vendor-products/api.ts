@@ -7,7 +7,7 @@ import {
   readPendingProductCleanup,
   savePendingProductCleanup,
   clearPendingProductCleanup,
-} from "@/src/features/app/vendor-products/pendingCleanup";
+} from "@/src/features/app/vendor-screens/vendor-products/pendingCleanup";
 import type {
   CreateVendorProductInput,
   UpdateVendorProductInput,
@@ -15,7 +15,7 @@ import type {
   VendorProductDetail,
   VendorProductList,
   VendorProductListOptions,
-} from "@/src/features/app/vendor-products/types";
+} from "@/src/features/app/vendor-screens/vendor-products/types";
 
 const getAuthorization = async () => {
   const result = await supabase.auth.getSession();

@@ -5,13 +5,18 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
 import { themeColors } from "@/src/constants/theme";
-import { useVendorProductDetails } from "@/src/features/app/vendor-products/useVendorProductDetails";
-import DeleteProductModal from "@/src/features/app/vendor-products/components/DeleteProductModal";
-import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
-import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
+import { useVendorProductDetails } from "@/src/features/app/vendor-screens/vendor-products/useVendorProductDetails";
+import DeleteProductModal from "@/src/features/app/vendor-screens/vendor-products/components/DeleteProductModal";
+import VendorProductLoadingSkeleton from "@/src/features/app/vendor-screens/vendor-products/components/VendorProductLoadingSkeleton";
+import {
+  withVendorAccess,
+  type VendorAccessScreenProps,
+} from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
-const VendorProductDetailsScreen = () => {
-  const details = useVendorProductDetails();
+const VendorProductDetailsScreen = ({
+  accessLoading,
+}: VendorAccessScreenProps) => {
+  const details = useVendorProductDetails(accessLoading);
 
   return (
     <SafeAreaView className="flex-1 bg-surface">

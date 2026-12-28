@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 
-import { useProductGallery } from "@/src/features/app/vendor-products/useProductGallery";
+import { useProductGallery } from "@/src/features/app/vendor-screens/vendor-products/useProductGallery";
 import { useAuth } from "@/src/hooks/useAuth";
 import {
   getVendorProduct,
   updateVendorProduct,
-} from "@/src/features/app/vendor-products/api";
+} from "@/src/features/app/vendor-screens/vendor-products/api";
 import type {
   ProductOption,
   VendorProduct,
-} from "@/src/features/app/vendor-products/types";
+} from "@/src/features/app/vendor-screens/vendor-products/types";
 import {
   getProductForm,
   hasProductChanges,
@@ -18,7 +18,7 @@ import {
   validateProductForm,
   type ProductForm,
   type ProductImage,
-} from "@/src/features/app/vendor-products/formHelpers";
+} from "@/src/features/app/vendor-screens/vendor-products/formHelpers";
 import { pickImage } from "@/src/utils/pickImage";
 import type { ImageSource } from "@/src/types/imagePicker";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
@@ -34,13 +34,18 @@ const emptyForm: ProductForm = {
   status: "active",
 };
 
-export const useEditVendorProduct = () => {
+export const useEditVendorProduct = (accessLoading = false) => {
   const auth = useAuth();
   const gallery = useProductGallery();
   const params = useLocalSearchParams<{ productId?: string | string[] }>();
+  const waitingForAccess = accessLoading || auth.isLoading;
   const productId = Number(
     Array.isArray(params.productId) ? params.productId[0] : params.productId,
   );
+  const productDetailsRoute = {
+    pathname: "/(app)/(vendor-screens)/vendor-products/[productId]",
+    params: { productId },
+  } satisfies Href;
   const requestVersion = useRef(0);
   const savingLock = useRef(false);
   const imageSelectionLock = useRef(false);
@@ -67,9 +72,16 @@ export const useEditVendorProduct = () => {
     hasProductChanges(form, product, !!approvedImage || gallery.changed);
   const validationError = validateProductForm(form, categories, units);
   const canSave =
-    canManage && hasChanges && !validationError && !pendingImage && !saving;
+    !waitingForAccess &&
+    canManage &&
+    hasChanges &&
+    !validationError &&
+    !pendingImage &&
+    !saving;
 
   const fetchProduct = useCallback(async () => {
+    if (waitingForAccess) return;
+
     const requestId = ++requestVersion.current;
 
     setLoadError("");
@@ -112,15 +124,15 @@ export const useEditVendorProduct = () => {
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [auth.session?.user.id, productId, gallery.initialize]);
+  }, [auth.session?.user.id, productId, gallery.initialize, waitingForAccess]);
 
   useEffect(() => {
-    if (!auth.isLoading) void fetchProduct();
+    void fetchProduct();
 
     return () => {
       requestVersion.current += 1;
     };
-  }, [auth.isLoading, fetchProduct]);
+  }, [fetchProduct]);
 
   const updateField = <Field extends keyof ProductForm>(
     field: Field,
@@ -171,11 +183,12 @@ export const useEditVendorProduct = () => {
     setApprovedImage(null);
 
     if (router.canGoBack()) router.back();
-    else router.replace(`/(app)/vendor-products/${productId}` as Href);
+    else router.replace(productDetailsRoute);
   };
 
   const handleSave = async () => {
     if (
+      waitingForAccess ||
       savingLock.current ||
       imageSelectionLock.current ||
       !product ||
@@ -225,7 +238,7 @@ export const useEditVendorProduct = () => {
       setApprovedImage(null);
 
       if (router.canGoBack()) router.back();
-      else router.replace(`/(app)/vendor-products/${productId}` as Href);
+      else router.replace(productDetailsRoute);
     } catch (failure) {
       setError(
         getErrorMessage(
@@ -249,16 +262,16 @@ export const useEditVendorProduct = () => {
       categories.find((category) => category.id === form.category) ?? null,
     selectedUnit,
     canOfferPortions,
-    loading,
+    loading: waitingForAccess || loading,
     saving,
     loadError,
     error,
     validationMessage: hasChanges ? validationError : "",
     pendingImage,
     approvedImage,
-    categoryOpen,
-    unitOpen,
-    imageSourceOpen,
+    categoryOpen: !waitingForAccess && categoryOpen,
+    unitOpen: !waitingForAccess && unitOpen,
+    imageSourceOpen: !waitingForAccess && imageSourceOpen,
     canManage,
     hasChanges,
     canSave,

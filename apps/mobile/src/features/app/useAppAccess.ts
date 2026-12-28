@@ -4,14 +4,10 @@ import { useAuth } from "@/src/hooks/useAuth";
 
 export function useAppAccess() {
   const auth = useAuth();
-  const [, section, screen] = useSegments();
+  const [, section] = useSegments();
 
   const isVendorRoute =
-    section === "(vendor-tabs)" ||
-    section === "vendor-products" ||
-    (section === "products" && screen === "add-products") ||
-    (section === "orders" &&
-      (screen === "vendor-orders" || screen === "vendor-details"));
+    section === "(vendor-tabs)" || section === "(vendor-screens)";
   const canUseApp =
     (isVendorRoute || auth.roles?.includes("consumer")) &&
     !auth.roles?.includes("admin") &&

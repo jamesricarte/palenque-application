@@ -1,8 +1,8 @@
 import { Image, Text, View } from "react-native";
 import { getInitials } from "@palenque/shared-utils";
 
-import type { VendorOrderCard } from "@/src/features/app/orders/useVendorOrders";
-import { formatVendorOrderTime } from "@/src/features/app/orders/useVendorOrders";
+import type { VendorOrderCard } from "@/src/features/app/vendor-screens/orders/useVendorOrders";
+import { formatVendorOrderTime } from "@/src/features/app/vendor-screens/orders/useVendorOrders";
 
 export default function VendorOrderRiderDetails({ delivery }: {
   delivery: NonNullable<VendorOrderCard["delivery"]>;

@@ -1,7 +1,7 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
 import type { SelectedImage } from "@/src/types/imagePicker";
-import { getProductImageByteLength } from "@/src/features/app/vendor-products/imageHelpers";
+import { getProductImageByteLength } from "@/src/features/app/vendor-screens/vendor-products/imageHelpers";
 import { maximumProfileImageBytes } from "@/src/constants/imagePicker";
 
 export type CropPosition = { x: number; y: number };

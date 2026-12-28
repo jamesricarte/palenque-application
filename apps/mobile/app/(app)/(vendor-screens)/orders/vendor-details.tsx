@@ -1,17 +1,22 @@
-import VendorOrderConfirmationModal from "@/src/features/app/orders/components/VendorOrderConfirmationModal";
+import VendorOrderConfirmationModal from "@/src/features/app/vendor-screens/orders/components/VendorOrderConfirmationModal";
 import { ArrowLeft } from "lucide-react-native";
 import { ActivityIndicator, Image, RefreshControl, ScrollView, Text, View, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
 import { themeColors } from "@/src/constants/theme";
-import { useVendorOrderDetails } from "@/src/features/app/orders/useVendorOrderDetails";
-import VendorOrderRiderDetails from "@/src/features/app/orders/components/VendorOrderRiderDetails";
-import VendorOrderActions from "@/src/features/app/orders/components/VendorOrderActions";
-import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
+import { useVendorOrderDetails } from "@/src/features/app/vendor-screens/orders/useVendorOrderDetails";
+import VendorOrderRiderDetails from "@/src/features/app/vendor-screens/orders/components/VendorOrderRiderDetails";
+import VendorOrderActions from "@/src/features/app/vendor-screens/orders/components/VendorOrderActions";
+import {
+  withVendorAccess,
+  type VendorAccessScreenProps,
+} from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
-const VendorOrderDetailsScreen = () => {
-  const details = useVendorOrderDetails();
+const VendorOrderDetailsScreen = ({
+  accessLoading,
+}: VendorAccessScreenProps) => {
+  const details = useVendorOrderDetails(accessLoading);
 
   return (
     <SafeAreaView className="flex-1 bg-surface">

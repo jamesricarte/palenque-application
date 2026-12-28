@@ -46,7 +46,8 @@ export const useHome = () => {
     loading: auth.isLoading,
     selectedPeriod,
     handleSelectSalesPeriod,
-    handleOpenOrders: () => router.push("/(app)/orders/vendor-orders"),
+    handleOpenOrders: () =>
+      router.push("/(app)/(vendor-screens)/orders/vendor-orders"),
     canRefresh,
     refreshing: refresh.refreshing,
     handleRefresh: refresh.handleRefresh,

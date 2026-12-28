@@ -41,7 +41,10 @@ type AuthContextType = {
   requiresSignIn: boolean;
   user: userType | null;
   vendorData: vendorDataType | null;
-  setVendorData: React.Dispatch<React.SetStateAction<vendorDataType | null>>;
+  setVendorData: {
+    (data: null): void;
+    (data: vendorDataType, expectedUserId: string): void;
+  };
   isLoading: boolean;
   profileError: string;
   fetchUserData: (session: Session | null) => Promise<userType | null>;
@@ -76,12 +79,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const mounted = useRef(false);
   const activeSession = useRef<Session | null>(null);
+  const activeRoles = useRef<readonly string[] | null>(null);
   const authEventVersion = useRef(0);
   const profileRequestVersion = useRef(0);
   const loggingOut = useRef(false);
   const requiresPhoneVerification = needsSocialPhoneVerification(session);
   const canRefreshVerifiedSession = Boolean(
     requiresPhoneVerification && getVerifiedPhone(session?.user),
+  );
+
+  const setAccountRoles = useCallback((nextRoles: readonly string[] | null) => {
+    activeRoles.current = nextRoles;
+    setRoles(nextRoles);
+
+    if (!nextRoles?.includes("vendor") || nextRoles.includes("admin")) {
+      setVendorData(null);
+    }
+  }, []);
+
+  const updateVendorData = useCallback(
+    (data: vendorDataType | null, expectedUserId?: string) => {
+      if (!mounted.current || loggingOut.current) return;
+
+      if (
+        data &&
+        (!expectedUserId ||
+          activeSession.current?.user.id !== expectedUserId ||
+          !activeRoles.current?.includes("vendor") ||
+          activeRoles.current.includes("admin"))
+      ) {
+        return;
+      }
+
+      setVendorData(data);
+    },
+    [],
   );
 
   const verifySession = useCallback(async (expectedSession: Session) => {
@@ -115,8 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRequiresSignIn(true);
       setSession(null);
       setUser(null);
-      setRoles(null);
-      setVendorData(null);
+      setAccountRoles(null);
       setProfileError("");
       setIsLoading(false);
       if (data.session) {
@@ -127,7 +158,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     return false;
-  }, []);
+  }, [setAccountRoles]);
 
   const refreshRoles = useCallback(async () => {
     const current = activeSession.current;
@@ -150,13 +181,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const currentRoles = data ?? [];
 
-    setRoles(currentRoles);
-    if (!currentRoles.includes("vendor") || currentRoles.includes("admin")) {
-      setVendorData(null);
-    }
+    setAccountRoles(currentRoles);
 
     return currentRoles;
-  }, [verifySession]);
+  }, [setAccountRoles, verifySession]);
 
   const fetchUserData = useCallback(
     async (nextSession: Session | null) => {
@@ -180,8 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           mounted.current &&
           requestVersion === profileRequestVersion.current
         ) {
-          setRoles(null);
-          setVendorData(null);
+          setAccountRoles(null);
           setProfileError("Couldn't verify your session. Try again.");
         }
 
@@ -239,12 +266,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (roleResult.error) {
-        setRoles(null);
+        setAccountRoles(null);
         setProfileError("Couldn't check your account access. Try again.");
         throw new Error(roleResult.error.message);
       }
 
-      setRoles(roleResult.data ?? []);
+      setAccountRoles(roleResult.data ?? []);
 
       if (roleResult.data?.includes("admin")) {
         setUser(null);
@@ -279,7 +306,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
       return nextUser;
     },
-    [verifySession],
+    [setAccountRoles, verifySession],
   );
 
   useEffect(() => {
@@ -302,8 +329,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (previousUserId !== nextUserId || phoneAccessChanged) {
         profileRequestVersion.current += 1;
         setUser(null);
-        setRoles(null);
-        setVendorData(null);
+        setAccountRoles(null);
         setProfileError("");
 
         if (nextSession) setIsLoading(true);
@@ -345,7 +371,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profileRequestVersion.current += 1;
       subscription.subscription.unsubscribe();
     };
-  }, []);
+  }, [setAccountRoles]);
 
   const sessionUserId = session?.user.id;
 
@@ -404,8 +430,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRequiresSignIn(false);
       setSession(null);
       setUser(null);
-      setRoles(null);
-      setVendorData(null);
+      setAccountRoles(null);
       setProfileError("");
 
       if (router.canDismiss?.()) {
@@ -431,7 +456,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         requiresSignIn,
         user,
         vendorData,
-        setVendorData,
+        setVendorData: updateVendorData,
         isLoading,
         profileError,
         fetchUserData,

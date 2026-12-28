@@ -128,7 +128,7 @@ export const useStore = () => {
   }, []);
 
   const handleOpenOrders = useCallback(() => {
-    router.push("/(app)/orders/vendor-orders");
+    router.push("/(app)/(vendor-screens)/orders/vendor-orders");
   }, []);
 
   const handleOpenProfile = useCallback(() => {

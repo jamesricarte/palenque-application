@@ -3,8 +3,8 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, View }
 import { CalendarDays, Clock3 } from "lucide-react-native";
 
 import { themeColors } from "@/src/constants/theme";
-import { useVendorOrderConfirmation } from "@/src/features/app/orders/hooks/modals/useVendorOrderConfirmation";
-import type { VendorOrderAction } from "@/src/features/app/orders/useVendorOrders";
+import { useVendorOrderConfirmation } from "@/src/features/app/vendor-screens/orders/hooks/modals/useVendorOrderConfirmation";
+import type { VendorOrderAction } from "@/src/features/app/vendor-screens/orders/useVendorOrders";
 
 const confirmationCopy = {
   confirmed: ["Accept order?", "Confirm that you can fulfill this order.", "Accept"],

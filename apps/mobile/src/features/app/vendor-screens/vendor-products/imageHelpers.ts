@@ -1,4 +1,4 @@
-import type { ProductImage } from "@/src/features/app/vendor-products/formHelpers";
+import type { ProductImage } from "@/src/features/app/vendor-screens/vendor-products/formHelpers";
 
 export const maximumProductImageBytes = 5 * 1024 * 1024;
 

@@ -470,13 +470,27 @@ test("account switching clears old data and rejects a refresh from the previous 
 });
 
 test("logout clears account and vendor data and blocks an in-flight profile response", async () => {
-  const harness = await createHarness();
+  const harness = await createHarness({
+    roles: { data: ["consumer", "vendor"], error: null },
+  });
+  const store = {
+    id: "vendor-one",
+    description: "",
+    vendor_status: "approved",
+    market_id: 2,
+  };
 
   try {
     await harness.resolveRequest(0, makeProfile());
     await renderer.act(async () => {
-      harness.current.setVendorData({ id: "vendor-one" });
+      harness.current.setVendorData(store, "previous-account");
     });
+    assert.equal(harness.current.vendorData, null);
+
+    await renderer.act(async () => {
+      harness.current.setVendorData(store, makeSession().user.id);
+    });
+    assert.equal(harness.current.vendorData?.id, store.id);
 
     const refresh = await harness.beginRefresh();
 

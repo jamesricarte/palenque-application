@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 
-import FindingRider from "@/src/features/app/orders/components/FindingRider";
-import type { VendorOrderCard, useVendorOrders } from "@/src/features/app/orders/useVendorOrders";
+import FindingRider from "@/src/features/app/vendor-screens/orders/components/FindingRider";
+import type { VendorOrderCard, useVendorOrders } from "@/src/features/app/vendor-screens/orders/useVendorOrders";
 
 const VendorOrderActions = ({ order, orderList }: {
   order: VendorOrderCard;

@@ -3,22 +3,23 @@ import { Alert } from "react-native";
 import { router } from "expo-router";
 
 import { supabase } from "@/src/config/supabaseClient";
-import { useProductGallery } from "@/src/features/app/vendor-products/useProductGallery";
+import { useProductGallery } from "@/src/features/app/vendor-screens/vendor-products/useProductGallery";
 import { useAuth } from "@/src/hooks/useAuth";
-import type { ProductOption } from "@/src/features/app/vendor-products/types";
-import { createVendorProduct } from "@/src/features/app/vendor-products/api";
+import type { ProductOption } from "@/src/features/app/vendor-screens/vendor-products/types";
+import { createVendorProduct } from "@/src/features/app/vendor-screens/vendor-products/api";
 import {
   isPortionUnit,
   validateProductStock,
   type ProductImage,
-} from "@/src/features/app/vendor-products/formHelpers";
+} from "@/src/features/app/vendor-screens/vendor-products/formHelpers";
 import { pickImage } from "@/src/utils/pickImage";
 import type { ImageSource } from "@/src/types/imagePicker";
 import { getErrorMessage } from "@/src/utils/getErrorMessage";
 
-export const useAddProduct = () => {
+export const useAddProduct = (accessLoading = false) => {
   const auth = useAuth();
   const gallery = useProductGallery();
+  const waitingForAccess = accessLoading || auth.isLoading;
   const savingLock = useRef(false);
   const imageSelectionLock = useRef(false);
 
@@ -37,12 +38,16 @@ export const useAddProduct = () => {
 
   const [categoryOptions, setCategoryOptions] = useState<ProductOption[]>([]);
   const [unitOptions, setUnitOptions] = useState<ProductOption[]>([]);
-  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState("");
 
   const canOfferPortions = isPortionUnit(unit?.name);
+  const loadingOptions = waitingForAccess || optionsLoading;
+  const fieldsDisabled = waitingForAccess || isSaving;
 
   const fetchOptions = useCallback(async () => {
+    if (waitingForAccess) return;
+
     setOptionsError("");
 
     try {
@@ -59,9 +64,9 @@ export const useAddProduct = () => {
     } catch {
       setOptionsError("Unable to load categories and units. Please try again.");
     } finally {
-      setLoadingOptions(false);
+      setOptionsLoading(false);
     }
-  }, []);
+  }, [waitingForAccess]);
 
   useEffect(() => {
     void fetchOptions();
@@ -74,7 +79,8 @@ export const useAddProduct = () => {
   };
 
   const handleSelectImage = () => {
-    if (savingLock.current || imageSelectionLock.current) return;
+    if (waitingForAccess || savingLock.current || imageSelectionLock.current)
+      return;
 
     setCategoryOpen(false);
     setUnitOpen(false);
@@ -82,7 +88,8 @@ export const useAddProduct = () => {
   };
 
   const handleSelectImageSource = async (source: ImageSource) => {
-    if (savingLock.current || imageSelectionLock.current) return;
+    if (waitingForAccess || savingLock.current || imageSelectionLock.current)
+      return;
 
     imageSelectionLock.current = true;
     setImageSourceOpen(false);
@@ -146,7 +153,8 @@ export const useAddProduct = () => {
   };
 
   const handleSaveProduct = async () => {
-    if (savingLock.current || imageSelectionLock.current) return;
+    if (waitingForAccess || savingLock.current || imageSelectionLock.current)
+      return;
 
     try {
       const vendorId = auth.vendorData?.id;
@@ -282,14 +290,15 @@ export const useAddProduct = () => {
     stock,
     selectedCategory: category,
     selectedUnit: unit,
-    categoryOpen,
-    unitOpen,
+    categoryOpen: !waitingForAccess && categoryOpen,
+    unitOpen: !waitingForAccess && unitOpen,
     unit: unit?.name ?? "",
     selectedImage: selectedImage?.uri ?? null,
     categoryOptions,
     unitOptions,
     isSaving,
-    imageSourceOpen,
+    fieldsDisabled,
+    imageSourceOpen: !waitingForAccess && imageSourceOpen,
     loadingOptions,
     optionsError,
     fetchOptions,

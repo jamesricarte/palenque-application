@@ -11,7 +11,7 @@ import { useAuth } from "@/src/hooks/useAuth";
 import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { requestVendorDelivery } from "@/src/features/app/orders/vendorDeliveryApi";
+import { requestVendorDelivery } from "@/src/features/app/vendor-screens/orders/vendorDeliveryApi";
 import { getPickupWindowLabel } from "@/src/features/app/checkout/pickupWindows";
 import { getInitials } from "@palenque/shared-utils";
 
@@ -130,9 +130,13 @@ export const formatVendorOrderTime = (value: string | null | undefined) => {
     return `${dateLabel}, ${timeLabel}`;
 };
 
-export const useVendorOrders = (selectedOrderId?: string) => {
+export const useVendorOrders = (
+    selectedOrderId?: string,
+    accessLoading = false,
+) => {
     const auth = useAuth();
-    const vendorId = auth.vendorData?.id ?? null;
+    const vendorId = accessLoading ? null : (auth.vendorData?.id ?? null);
+    const waitingForAccess = accessLoading || auth.isLoading;
     const requestVersion = useRef(0);
     const currentVendorId = useRef(vendorId);
     const currentRequestKey = useRef("");
@@ -151,7 +155,7 @@ export const useVendorOrders = (selectedOrderId?: string) => {
     const snapshotKey = JSON.stringify([vendorId, selectedOrderId, activeTab]);
     const requestKey = `${snapshotKey}:${pageSize}`;
     const currentSnapshot = snapshot?.key === snapshotKey ? snapshot : null;
-    const loading = auth.isLoading || !currentSnapshot;
+    const loading = waitingForAccess || !currentSnapshot;
 
     const setActiveTab = (tab: OrderTab) => {
         if (activeTab === tab) return;
@@ -170,7 +174,7 @@ export const useVendorOrders = (selectedOrderId?: string) => {
     };
 
     const fetchVendorOrders = useCallback(async () => {
-        if (auth.isLoading || currentRequestKey.current !== requestKey) return;
+        if (waitingForAccess || currentRequestKey.current !== requestKey) return;
 
         const requestId = ++requestVersion.current;
         const isCurrentRequest = () =>
@@ -355,7 +359,7 @@ export const useVendorOrders = (selectedOrderId?: string) => {
                 loadError: true,
             }));
         }
-    }, [auth.isLoading, vendorId, pageSize, selectedOrderId, activeTab, requestKey, snapshotKey]);
+    }, [waitingForAccess, vendorId, pageSize, selectedOrderId, activeTab, requestKey, snapshotKey]);
 
     const refresh = usePullToRefresh(
         fetchVendorOrders,
@@ -435,7 +439,7 @@ export const useVendorOrders = (selectedOrderId?: string) => {
         openConfirmation,
         closeConfirmation,
         confirmOrderAction,
-        confirmation,
+        confirmation: waitingForAccess ? null : confirmation,
         actionError,
     };
 };

@@ -2,7 +2,7 @@ import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Plus, X } from "lucide-react-native";
 
 import { themeColors } from "@/src/constants/theme";
-import type { useProductGallery } from "@/src/features/app/vendor-products/useProductGallery";
+import type { useProductGallery } from "@/src/features/app/vendor-screens/vendor-products/useProductGallery";
 import { ImageSourceBottomSheet } from "@/src/components/ui/ImageSourceBottomSheet";
 
 export const ProductGalleryEditor = ({

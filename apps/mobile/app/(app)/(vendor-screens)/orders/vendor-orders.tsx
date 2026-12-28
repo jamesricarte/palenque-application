@@ -1,9 +1,9 @@
-import VendorOrderConfirmationModal from "@/src/features/app/orders/components/VendorOrderConfirmationModal";
+import VendorOrderConfirmationModal from "@/src/features/app/vendor-screens/orders/components/VendorOrderConfirmationModal";
 import { ArrowLeft, ClipboardList } from "lucide-react-native";
 import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import { router } from "expo-router";
-import VendorOrderCard from "@/src/features/app/orders/components/VendorOrderCard";
+import VendorOrderCard from "@/src/features/app/vendor-screens/orders/components/VendorOrderCard";
 import {
   View,
   Text,
@@ -13,9 +13,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { useVendorOrders } from "@/src/features/app/orders/useVendorOrders";
-import VendorOrdersLoadingSkeleton from "@/src/features/app/orders/components/VendorOrdersLoadingSkeleton";
-import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
+import { useVendorOrders } from "@/src/features/app/vendor-screens/orders/useVendorOrders";
+import VendorOrdersLoadingSkeleton from "@/src/features/app/vendor-screens/orders/components/VendorOrdersLoadingSkeleton";
+import {
+  withVendorAccess,
+  type VendorAccessScreenProps,
+} from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
 const emptyStateCopy = {
   All: ["No orders yet", "Orders from customers will appear here."],
@@ -28,8 +31,8 @@ const emptyStateCopy = {
   Cancelled: ["No cancelled orders", "Cancelled orders will appear here."],
 } as const;
 
-const VendorOrdersScreen = () => {
-  const orderList = useVendorOrders();
+const VendorOrdersScreen = ({ accessLoading }: VendorAccessScreenProps) => {
+  const orderList = useVendorOrders(undefined, accessLoading);
   const [emptyTitle, emptyDescription] = emptyStateCopy[orderList.activeTab];
 
   return (
@@ -129,7 +132,12 @@ const VendorOrdersScreen = () => {
                   key={order.id}
                   order={order}
                   orderList={orderList}
-                  onPress={() => router.push({ pathname: "/(app)/orders/vendor-details", params: { id: order.id } })}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(app)/(vendor-screens)/orders/vendor-details",
+                      params: { id: order.id },
+                    })
+                  }
                 />
               );
             })}

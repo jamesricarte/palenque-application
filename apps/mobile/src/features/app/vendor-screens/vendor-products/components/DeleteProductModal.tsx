@@ -3,7 +3,7 @@ import React from "react";
 import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
-import { useDeleteProduct } from "@/src/features/app/vendor-products/hooks/modals/useDeleteProduct";
+import { useDeleteProduct } from "@/src/features/app/vendor-screens/vendor-products/hooks/modals/useDeleteProduct";
 
 type DeleteProductModalProps = {
   productId: number;

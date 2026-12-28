@@ -16,14 +16,17 @@ import { StatusBar } from "expo-status-bar";
 
 import { themeColors } from "@/src/constants/theme";
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
-import { ProductGalleryEditor } from "@/src/features/app/vendor-products/components/ProductGalleryEditor";
-import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
-import { useEditVendorProduct } from "@/src/features/app/vendor-products/edit/useEditVendorProduct";
-import VendorProductLoadingSkeleton from "@/src/features/app/vendor-products/components/VendorProductLoadingSkeleton";
-import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
+import { ProductGalleryEditor } from "@/src/features/app/vendor-screens/vendor-products/components/ProductGalleryEditor";
+import { ProductPortionToggle } from "@/src/features/app/vendor-screens/vendor-products/components/ProductPortionToggle";
+import { useEditVendorProduct } from "@/src/features/app/vendor-screens/vendor-products/edit/useEditVendorProduct";
+import VendorProductLoadingSkeleton from "@/src/features/app/vendor-screens/vendor-products/components/VendorProductLoadingSkeleton";
+import {
+  withVendorAccess,
+  type VendorAccessScreenProps,
+} from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
-const EditVendorProductScreen = () => {
-  const edit = useEditVendorProduct();
+const EditVendorProductScreen = ({ accessLoading }: VendorAccessScreenProps) => {
+  const edit = useEditVendorProduct(accessLoading);
 
   return (
     <SafeAreaView className="flex-1 bg-surface">

@@ -45,11 +45,11 @@ test("vendor orders wait for the selected filter and retain results during refre
     },
     "@/src/features/app/ordering/pricing": { formatMoney: String },
     "@/src/features/app/orders/orderPresentation": { formatOrderPayment: String },
-    "@/src/features/app/orders/vendorDeliveryApi": {},
+    "@/src/features/app/vendor-screens/orders/vendorDeliveryApi": {},
     "@/src/features/app/checkout/pickupWindows": {},
   };
   const hookModule = { exports: {} };
-  const filename = path.join(__dirname, "../src/features/app/orders/useVendorOrders.ts");
+  const filename = path.join(__dirname, "../src/features/app/vendor-screens/orders/useVendorOrders.ts");
   const source = typescript.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: typescript.ModuleKind.CommonJS },
   }).outputText;
@@ -66,15 +66,22 @@ test("vendor orders wait for the selected filter and retain results during refre
   });
   let list;
   let root;
+  let accessLoading = true;
 
   function Probe() {
-    list = hookModule.exports.useVendorOrders();
+    list = hookModule.exports.useVendorOrders(undefined, accessLoading);
     return null;
   }
 
   await renderer.act(async () => {
     root = renderer.create(React.createElement(Probe));
   });
+  assert.equal(list.loading, true);
+  assert.equal(requests.length, 0);
+
+  accessLoading = false;
+  await renderer.act(async () => root.update(React.createElement(Probe)));
+  assert.equal(list.loading, true);
   await resolveOrders(requests[0], [{ id: 1, status: "pending" }]);
   assert.equal(list.loading, false);
 

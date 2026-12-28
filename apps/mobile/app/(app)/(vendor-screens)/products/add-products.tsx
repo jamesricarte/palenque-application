@@ -13,13 +13,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
 import { OptionBottomSheet } from "@/src/components/ui/OptionBottomSheet";
-import { ProductGalleryEditor } from "@/src/features/app/vendor-products/components/ProductGalleryEditor";
-import { useAddProduct } from "@/src/features/app/products/useAddProduct";
-import { ProductPortionToggle } from "@/src/features/app/vendor-products/components/ProductPortionToggle";
-import { withVendorAccess } from "@/src/features/app/vendor-tabs/components/withVendorAccess";
+import { ProductGalleryEditor } from "@/src/features/app/vendor-screens/vendor-products/components/ProductGalleryEditor";
+import { useAddProduct } from "@/src/features/app/vendor-screens/products/useAddProduct";
+import { ProductPortionToggle } from "@/src/features/app/vendor-screens/vendor-products/components/ProductPortionToggle";
+import {
+  withVendorAccess,
+  type VendorAccessScreenProps,
+} from "@/src/features/app/vendor-tabs/components/withVendorAccess";
 
-const AddProductScreen = () => {
-  const addProduct = useAddProduct();
+const AddProductScreen = ({ accessLoading }: VendorAccessScreenProps) => {
+  const addProduct = useAddProduct(accessLoading);
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -54,11 +57,14 @@ const AddProductScreen = () => {
           Enter product details below.
         </Text>
 
-        <ProductGalleryEditor gallery={addProduct.gallery} disabled={addProduct.isSaving} />
+        <ProductGalleryEditor
+          gallery={addProduct.gallery}
+          disabled={addProduct.fieldsDisabled}
+        />
 
         {/* Product Name */}
         <TextInput
-          editable={!addProduct.isSaving}
+          editable={!addProduct.fieldsDisabled}
           accessibilityLabel="Product name"
           maxLength={120}
           value={addProduct.productName}
@@ -69,7 +75,7 @@ const AddProductScreen = () => {
         />
 
         <TextInput
-          editable={!addProduct.isSaving}
+          editable={!addProduct.fieldsDisabled}
           accessibilityLabel="Product description (optional)"
           maxLength={1000}
           multiline
@@ -127,7 +133,7 @@ const AddProductScreen = () => {
             <TextInput
               value={addProduct.price}
               onChangeText={addProduct.setPrice}
-              editable={!addProduct.isSaving}
+              editable={!addProduct.fieldsDisabled}
               accessibilityLabel="Price in Philippine pesos"
               placeholder="Price"
               placeholderTextColor={themeColors.muted}
@@ -160,7 +166,7 @@ const AddProductScreen = () => {
         <TextInput
           value={addProduct.stock}
           onChangeText={addProduct.setStock}
-          editable={!addProduct.isSaving}
+          editable={!addProduct.fieldsDisabled}
           accessibilityLabel="Current stock"
           placeholder="Current stock"
           placeholderTextColor={themeColors.muted}
@@ -179,7 +185,7 @@ const AddProductScreen = () => {
             <ProductPortionToggle
               value={addProduct.allowsPortions}
               onValueChange={addProduct.setAllowsPortions}
-              disabled={addProduct.isSaving}
+              disabled={addProduct.fieldsDisabled}
             />
           </View>
         )}

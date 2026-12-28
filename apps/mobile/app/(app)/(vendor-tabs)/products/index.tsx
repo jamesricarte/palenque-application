@@ -25,7 +25,7 @@ import { useProducts } from "@/src/features/app/vendor-tabs/products/useProducts
 import {
   formatProductPrice,
   getProductStatusLabel,
-} from "@/src/features/app/vendor-products/formHelpers";
+} from "@/src/features/app/vendor-screens/vendor-products/formHelpers";
 import ProductsLoadingSkeleton from "@/src/features/app/vendor-tabs/products/components/ProductsLoadingSkeleton";
 
 const MyProductsScreen = () => {

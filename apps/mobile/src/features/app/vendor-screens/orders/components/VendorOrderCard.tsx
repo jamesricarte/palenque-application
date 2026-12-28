@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { themeColors } from "@/src/constants/theme";
-import { type VendorOrderCard as VendorOrder } from "@/src/features/app/orders/useVendorOrders";
-import type { useVendorOrders } from "@/src/features/app/orders/useVendorOrders";
-import VendorOrderActions from "@/src/features/app/orders/components/VendorOrderActions";
+import { type VendorOrderCard as VendorOrder } from "@/src/features/app/vendor-screens/orders/useVendorOrders";
+import type { useVendorOrders } from "@/src/features/app/vendor-screens/orders/useVendorOrders";
+import VendorOrderActions from "@/src/features/app/vendor-screens/orders/components/VendorOrderActions";
 import OrderProductsToggle from "@/src/features/app/orders/components/OrderProductsToggle";
 
 const statusLabelMap = {

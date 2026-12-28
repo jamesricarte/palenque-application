@@ -178,6 +178,65 @@ const mountStore = async (options = {}) => {
   return { auth, database, events, getStore: () => store, root, loadingStates };
 };
 
+test("Expo resolves vendor routes in the app stack and preserves existing deep links", () => {
+  const { getRoutes } = require("expo-router/build/getRoutes");
+  const {
+    getReactNavigationConfig,
+  } = require("expo-router/build/getReactNavigationConfig");
+  const { getStateFromPath } = require("expo-router/build/fork/getStateFromPath");
+  const makeContext =
+    require("expo-router/build/testing-library/require-context-ponyfill").default;
+  const files = makeContext(path.join(projectRoot, "app"));
+  const context = Object.assign(() => ({ default: () => null }), {
+    keys: files.keys,
+  });
+  const routeTree = getRoutes(context, { skipGenerated: true });
+  const config = getReactNavigationConfig(routeTree);
+  const vendorGroup = "(vendor-screens)";
+  const vendorTabs = "(vendor-tabs)";
+  const cases = [
+    ["/(app)/(vendor-tabs)/home", vendorTabs, "home/index"],
+    ["/(app)/(vendor-tabs)/products", vendorTabs, "products/index"],
+    ["/store", vendorTabs, "store/index"],
+    ["/orders/vendor-orders", `${vendorGroup}/orders/vendor-orders`],
+    [
+      "/orders/vendor-details?id=27",
+      `${vendorGroup}/orders/vendor-details`,
+      undefined,
+      { id: "27" },
+    ],
+    ["/products/add-products", `${vendorGroup}/products/add-products`],
+    [
+      "/vendor-products/42",
+      `${vendorGroup}/vendor-products/[productId]`,
+      undefined,
+      { productId: "42" },
+    ],
+    [
+      "/vendor-products/edit/42",
+      `${vendorGroup}/vendor-products/edit/[productId]`,
+      undefined,
+      { productId: "42" },
+    ],
+    ["/home", "(consumer-tabs)", "home/index"],
+    ["/products/42", "products/[productId]", undefined, { productId: "42" }],
+    [
+      "/vendor-application/vendor-application",
+      "vendor-application/vendor-application",
+    ],
+  ];
+
+  for (const [href, stackName, tabName, params] of cases) {
+    const state = getStateFromPath(href, config);
+    const appRoute = state?.routes.at(-1);
+    const stackRoute = appRoute?.state?.routes.at(-1);
+    assert.equal(appRoute?.name, "(app)", href);
+    assert.equal(stackRoute?.name, stackName, href);
+    assert.equal(stackRoute.state?.routes.at(-1)?.name, tabName, href);
+    if (params) assert.deepEqual(stackRoute.params, params, href);
+  }
+});
+
 test("switching modes resets the actual Expo app stack and cannot return to vendor history", () => {
   const {
     StackRouter,
@@ -342,10 +401,10 @@ test("unmounting store cancels pending results", async () => {
 
 test("vendor guard requires role and approval, then exits only on request", async () => {
   const pendingResponse = deferred();
-  const auth = makeAuth();
+  const auth = { ...makeAuth(), vendorData: null, roles: ["consumer", "vendor"] };
   const events = [];
   let vendorResponse = pendingResponse.promise;
-  let roles = ["consumer", "vendor"];
+  let storeChecks = 0;
   const database = {
     from: () => ({
       select() {
@@ -354,11 +413,13 @@ test("vendor guard requires role and approval, then exits only on request", asyn
       eq() {
         return this;
       },
-      maybeSingle: () => vendorResponse,
+      maybeSingle() {
+        storeChecks += 1;
+        return vendorResponse;
+      },
     }),
   };
   auth.setVendorData = (value) => events.push({ vendorData: value });
-  auth.refreshRoles = async () => (auth.roles = roles);
   const vendorAccess = loadTypeScript(
     "src/features/app/vendor-tabs/useVendorAccess.ts",
     {
@@ -418,18 +479,19 @@ test("vendor guard requires role and approval, then exits only on request", asyn
     root = renderer.create(React.createElement(Harness));
   });
   assert.equal(guard.hasAccess, false);
-  assert.deepEqual(events[0], { vendorData: null });
+  assert.equal(guard.loading, false);
+  assert.equal(events.length, 0);
   await renderer.act(async () => {
     guard.handleSwitchToConsumer();
   });
-  assert.equal(events[1].reset.routes[0].name, "(consumer-tabs)");
-  assert.equal(events[2].vendorData, null);
+  assert.equal(events[0].reset.routes[0].name, "(consumer-tabs)");
+  assert.equal(events[1].vendorData, null);
   assert.equal(auth.session.access_token, "unchanged-session");
   await renderer.act(async () => {
     root.unmount();
   });
 
-  roles = ["consumer"];
+  auth.roles = ["consumer"];
   vendorResponse = Promise.resolve({
     data: { id: 7, vendor_status: "approved", market_id: 2 },
     error: null,
@@ -439,19 +501,22 @@ test("vendor guard requires role and approval, then exits only on request", asyn
   });
   assert.equal(guard.hasAccess, false);
   assert.equal(guard.loading, false);
+  assert.equal(storeChecks, 2);
   await renderer.act(async () => {
     root.unmount();
   });
 });
 
-test("opening vendor orders keeps the app stack mounted while vendor access is verified", async () => {
-  const pendingRoles = deferred();
+test("vendor screens reuse verified access and show their own loading UI on direct entry", async () => {
+  const pendingStore = deferred();
+  const refreshRoles = test.mock.fn(async () => ["vendor"]);
   const auth = {
     ...makeAuth(),
-    roles: ["consumer", "vendor"],
+    roles: ["vendor"],
     vendorData: null,
-    refreshRoles: () => pendingRoles.promise,
-    setVendorData: (store) => {
+    refreshRoles,
+    setVendorData: (store, accountId) => {
+      assert.equal(accountId, auth.session.user.id);
       auth.vendorData = store;
     },
   };
@@ -460,7 +525,7 @@ test("opening vendor orders keeps the app stack mounted while vendor access is v
   const loadingModule = {
     AuthScreenLoading: () => React.createElement("AccessLoading"),
   };
-  const approvedStore = makeSupabase();
+  const approvedStore = makeSupabase({ vendorResponse: pendingStore.promise });
   let segments = ["(app)", "(vendor-tabs)", "home"];
   let activeScreen = () => React.createElement("VendorHome");
   let stackMounts = 0;
@@ -502,8 +567,9 @@ test("opening vendor orders keeps the app stack mounted while vendor access is v
       "expo-router": router,
       "@/src/features/app/vendor-tabs/useVendorAccess": vendorAccess,
       "@/src/features/app/vendor-tabs/components/VendorAccessError": {},
-      "@/src/features/app/vendor-tabs/components/VendorPermission": {},
-      "@/src/features/auth/components/AuthScreenLoading": loadingModule,
+      "@/src/features/app/vendor-tabs/components/VendorPermission": {
+        VendorPermission: () => React.createElement("VendorPermission"),
+      },
       "@/src/features/auth/phoneAuth": phoneAuth,
     },
   );
@@ -512,22 +578,42 @@ test("opening vendor orders keeps the app stack mounted while vendor access is v
   await renderer.act(async () => {
     root = renderer.create(React.createElement(AppLayout));
   });
+  assert.equal(root.root.findAllByType("VendorHome").length, 1);
 
-  segments = ["(app)", "orders", "vendor-orders"];
-  activeScreen = withVendorAccess(() => React.createElement("VendorOrders"));
+  segments = ["(app)", "(vendor-screens)", "orders", "vendor-orders"];
+  activeScreen = withVendorAccess(({ accessLoading }) =>
+    React.createElement("VendorOrders", { loading: accessLoading }),
+  );
 
   await renderer.act(async () => root.update(React.createElement(AppLayout)));
   assert.equal(root.root.findAllByType(Stack).length, 1);
-  assert.equal(root.root.findAllByType("AccessLoading").length, 1);
-  assert.equal(root.root.findAllByType("VendorOrders").length, 0);
+  assert.equal(root.root.findAllByType("AccessLoading").length, 0);
+  assert.equal(root.root.findByType("VendorOrders").props.loading, true);
 
-  await renderer.act(async () => pendingRoles.resolve(auth.roles));
-  assert.equal(root.root.findAllByType("VendorOrders").length, 1);
+  await renderer.act(async () => {
+    pendingStore.resolve({
+      data: { id: 7, vendor_status: "approved", market_id: 2 },
+      error: null,
+    });
+  });
+  await renderer.act(async () => root.update(React.createElement(AppLayout)));
+  assert.equal(root.root.findByType("VendorOrders").props.loading, false);
   assert.equal(auth.vendorData.id, "7");
 
-  auth.roles = ["vendor"];
+  segments = ["(app)", "(vendor-screens)", "orders", "vendor-details"];
+  activeScreen = withVendorAccess(({ accessLoading }) =>
+    React.createElement("VendorDetails", { loading: accessLoading }),
+  );
+
   await renderer.act(async () => root.update(React.createElement(AppLayout)));
-  assert.equal(root.root.findAllByType("VendorOrders").length, 1);
+  assert.equal(root.root.findByType("VendorDetails").props.loading, false);
+  assert.equal(approvedStore.queries.length, 1);
+  assert.equal(refreshRoles.mock.callCount(), 0);
+
+  auth.roles = ["consumer"];
+  await renderer.act(async () => root.update(React.createElement(AppLayout)));
+  assert.equal(root.root.findAllByType("VendorDetails").length, 0);
+  assert.equal(root.root.findAllByType("VendorPermission").length, 1);
   assert.equal(stackMounts, 1);
   await renderer.act(async () => root.unmount());
 });

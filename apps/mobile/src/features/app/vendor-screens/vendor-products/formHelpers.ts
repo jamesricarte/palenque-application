@@ -1,4 +1,4 @@
-import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-products/types";
+import type { ProductOption, VendorProduct } from "@/src/features/app/vendor-screens/vendor-products/types";
 
 export type ProductForm = {
   name: string;

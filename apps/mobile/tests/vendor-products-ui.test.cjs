@@ -34,9 +34,9 @@ const loadModule = (relativePath, mocks = {}, globals = {}) => {
   });
   return loaded.exports;
 };
-const helpers = loadModule("src/features/app/vendor-products/formHelpers.ts");
+const helpers = loadModule("src/features/app/vendor-screens/vendor-products/formHelpers.ts");
 const imageHelpers = loadModule(
-  "src/features/app/vendor-products/imageHelpers.ts",
+  "src/features/app/vendor-screens/vendor-products/imageHelpers.ts",
 );
 const pullToRefresh = loadModule("src/hooks/usePullToRefresh.ts");
 const product = {
@@ -90,7 +90,7 @@ const mountEdit = async ({ update, permission = true } = {}) => {
   const navigation = [];
   let pickerCalls = 0;
   const loaded = loadModule(
-    "src/features/app/vendor-products/edit/useEditVendorProduct.ts",
+    "src/features/app/vendor-screens/vendor-products/edit/useEditVendorProduct.ts",
     {
       "expo-router": {
         useLocalSearchParams: () => ({ productId: "21" }),
@@ -120,11 +120,11 @@ const mountEdit = async ({ update, permission = true } = {}) => {
           };
         },
       },
-      "@/src/features/app/vendor-products/useProductGallery": {
+      "@/src/features/app/vendor-screens/vendor-products/useProductGallery": {
         useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
       },
       "@/src/hooks/useAuth": { useAuth: () => auth },
-      "@/src/features/app/vendor-products/api": {
+      "@/src/features/app/vendor-screens/vendor-products/api": {
         getVendorProduct: async () => ({
           product: { ...product },
           categories: [
@@ -141,8 +141,8 @@ const mountEdit = async ({ update, permission = true } = {}) => {
           return update ? update(input) : { product: { ...product, ...input } };
         },
       },
-      "@/src/features/app/vendor-products/formHelpers": helpers,
-      "@/src/features/app/vendor-products/imageHelpers": imageHelpers,
+      "@/src/features/app/vendor-screens/vendor-products/formHelpers": helpers,
+      "@/src/features/app/vendor-screens/vendor-products/imageHelpers": imageHelpers,
       "@/src/utils/getErrorMessage": { getErrorMessage },
     },
   );
@@ -285,9 +285,9 @@ test("delete ignores duplicates and closing while busy, then retries incomplete 
   let closeCalls = 0;
   let successCalls = 0;
   const loaded = loadModule(
-    "src/features/app/vendor-products/hooks/modals/useDeleteProduct.ts",
+    "src/features/app/vendor-screens/vendor-products/hooks/modals/useDeleteProduct.ts",
     {
-      "@/src/features/app/vendor-products/api": {
+      "@/src/features/app/vendor-screens/vendor-products/api": {
         deleteVendorProduct: async () => {
           deleteCalls += 1;
           if (deleteCalls === 1) return pending.promise;
@@ -341,7 +341,7 @@ test("list availability sends only ID and status and adopts current server inven
         router: {},
         useFocusEffect: (callback) => React.useEffect(callback, [callback]),
       },
-      "@/src/features/app/vendor-products/useProductGallery": {
+      "@/src/features/app/vendor-screens/vendor-products/useProductGallery": {
         useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
       },
       "@/src/hooks/useAuth": { useAuth: () => auth },
@@ -352,7 +352,7 @@ test("list availability sends only ID and status and adopts current server inven
         }),
       },
       "@/src/hooks/usePullToRefresh": pullToRefresh,
-      "@/src/features/app/vendor-products/api": {
+      "@/src/features/app/vendor-screens/vendor-products/api": {
         listVendorProducts: async () => ({
           products: [{ ...product }],
           categories: [{ id: 5, name: "Seafood" }],
@@ -390,7 +390,7 @@ test("pulling to refresh vendor products resets pagination for the selected cate
         router: {},
         useFocusEffect: (callback) => React.useEffect(callback, [callback]),
       },
-      "@/src/features/app/vendor-products/useProductGallery": {
+      "@/src/features/app/vendor-screens/vendor-products/useProductGallery": {
         useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
       },
       "@/src/hooks/useAuth": { useAuth: () => auth },
@@ -401,7 +401,7 @@ test("pulling to refresh vendor products resets pagination for the selected cate
         }),
       },
       "@/src/hooks/usePullToRefresh": pullToRefresh,
-      "@/src/features/app/vendor-products/api": {
+      "@/src/features/app/vendor-screens/vendor-products/api": {
         listVendorProducts: async ({ category, offset }) => {
           requests.push({ category, offset });
           if (offset > 0) return pendingPage.promise;
@@ -697,7 +697,7 @@ test("category fallback queries use numeric references and display joined lookup
   const loaded = loadModule(
     "src/features/app/categories/useCategoryDetails.ts",
     {
-      "@/src/features/app/vendor-products/useProductGallery": {
+      "@/src/features/app/vendor-screens/vendor-products/useProductGallery": {
         useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
       },
       "@/src/config/supabaseClient": { supabase },
@@ -750,20 +750,20 @@ const mountAdd = async ({ create, unitName = "sack" } = {}) => {
     storage: { from: () => ({ upload: async () => ({ error: null }) }) },
   };
   const loaded = loadModule(
-    "src/features/app/products/useAddProduct.ts",
+    "src/features/app/vendor-screens/products/useAddProduct.ts",
     {
-      "@/src/features/app/vendor-products/useProductGallery": {
+      "@/src/features/app/vendor-screens/vendor-products/useProductGallery": {
         useProductGallery: () => ({ initialize: React.useCallback(() => {}, []), changed: false, images: [] }),
       },
       "@/src/config/supabaseClient": { supabase },
-      "@/src/features/app/vendor-products/api": {
+      "@/src/features/app/vendor-screens/vendor-products/api": {
         createVendorProduct: async (input) => {
           writes.push(input);
           return create ? create(input) : { product: { id: 22, ...input } };
         },
       },
-      "@/src/features/app/vendor-products/formHelpers": helpers,
-      "@/src/features/app/vendor-products/imageHelpers": imageHelpers,
+      "@/src/features/app/vendor-screens/vendor-products/formHelpers": helpers,
+      "@/src/features/app/vendor-screens/vendor-products/imageHelpers": imageHelpers,
       "@/src/utils/getErrorMessage": { getErrorMessage },
       "@/src/hooks/useAuth": { useAuth: () => ({ vendorData: { id: 3 } }) },
       "expo-router": { router: { canGoBack: () => false } },
