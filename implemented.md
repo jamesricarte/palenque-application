@@ -1,5 +1,7 @@
 # Implemented Features
 
+- Seed the consumer dashboard role for all three dummy buyers and both dashboard roles for all three approved vendors so they can switch between dashboards on fresh local Supabase installs.
+
 - Fixed local Storage restore when Supabase reports a missing object with HTTP 400 and a Storage status of 404. The restore uploads the missing file and verifies its contents.
 
 - Refreshed the local Supabase seed from the current dummy accounts and marketplace data, including rider profiles. The seed keeps sign-in identities and excludes Auth logs, sessions, refresh tokens, MFA claims, and one-time codes. Storage restore uploads the repository's 39 files, including the three new profile photos, and verifies matching files without re-uploading them.

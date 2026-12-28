@@ -275,6 +275,15 @@ ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "public"."user_roles" ("user_id", "role_id") VALUES
 	('0a87b27f-8435-4bac-9745-d41da2675ad5', 3),
+	('e4beb2b3-d335-4f02-bd4b-76fcf3e6539c', 2),
+	('e4beb2b3-d335-4f02-bd4b-76fcf3e6539c', 1),
+	('910c080c-64de-42dd-a109-69eb70b72b3b', 2),
+	('910c080c-64de-42dd-a109-69eb70b72b3b', 1),
+	('70089765-9427-42a1-9375-af773c4c7594', 2),
+	('70089765-9427-42a1-9375-af773c4c7594', 1),
+	('ac5303f8-82f4-45bb-91cf-9ecfaa950ffc', 1),
+	('76dbbdd6-cae3-446e-8755-d96a7df4a507', 1),
+	('81271431-1395-41dc-bd66-d2d833f4ad77', 1),
 	('2934b873-6abb-40ff-a417-cbf28b66ad89', 4),
 	('aedd98b3-43fd-4024-bdfd-e13e39321d9d', 4),
 	('272665d7-8619-4996-a06b-ab1a7049b58a', 4);
