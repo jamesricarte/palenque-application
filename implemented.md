@@ -274,3 +274,5 @@
 - Verified a closed-app Android push tap in a local standalone build. The push opened the authenticated profile and marked the original notification read. Renamed the Explore meat category image to `MeatCategory.png` to give both existing meat images distinct Android resource names.
 
 - Mobile and Rider share the Expo launcher under packages. Each development command refreshes its own Supabase host using the machine’s current IPv4 address. The workspace command `pnpm dev:rider:android` builds and launches the Rider Android development client.
+
+- `pnpm supabase:start` now restores the local mobile push worker Vault entries before restoring Storage, including after a clean stop with `--no-backup`. `pnpm supabase:push:vault` can restore just those entries while local Supabase is running.

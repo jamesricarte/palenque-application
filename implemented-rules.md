@@ -94,3 +94,5 @@
 - Provide remote push through Expo and FCM for Android. Keep Firebase sending credentials in EAS and runtime secrets in Supabase. Use the existing development builds and local stack when verifying device delivery.
 
 - Reuse the shared Expo launcher for mobile app run scripts. Resolve each app’s own local environment and Expo CLI from its package directory. Provide a Rider Android workspace command.
+
+- Use the local Supabase startup command to recreate push worker Vault entries after clean database resets. Keep the worker secret in the ignored Edge Function environment file and out of migrations and seeds.

@@ -18,7 +18,8 @@
     "storage:migrate-categories": "node ./apps/server/scripts/migrate-category-storage.mjs",
     "storage:migrate-markets": "node ./apps/server/scripts/migrate-market-storage.mjs",
     "storage:restore": "node ./apps/server/scripts/restore-local-storage.mjs",
-    "supabase:start": "supabase start && pnpm storage:restore",
+    "supabase:push:vault": "node ./apps/server/scripts/bootstrap-local-push-vault.mjs",
+    "supabase:start": "supabase start && pnpm supabase:push:vault && pnpm storage:restore",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck"
   },

@@ -143,13 +143,13 @@ Consumer and vendor notifications use separate inboxes and unseen counts. Riders
 
 ### Worker and scheduler
 
-Apply the Supabase migrations. For hosted Supabase, deploy `mobile-push-worker`. Set `PUSH_WORKER_SECRET` in the Edge Function environment to a randomly generated secret, such as the output of `openssl rand -hex 32`. For local development, put both Edge Function secrets in the ignored `supabase/functions/.env` and restart the local stack after updating it.
+For local development, put `EXPO_ACCESS_TOKEN` and `PUSH_WORKER_SECRET` in the ignored `supabase/functions/.env`. Generate the worker secret with `openssl rand -hex 32`. Use `pnpm supabase:start` to start Supabase, configure the two push worker Vault entries, and restore Storage. This also recreates the entries after `supabase stop --no-backup`. Run `pnpm supabase:push:vault` to restore just the Vault entries on an already running local stack. Restart the stack with `pnpm supabase:start` after changing either Edge Function secret so the runtime and Vault use the current settings.
 
-In Supabase Vault, add these values through the dashboard or a trusted database connection:
+For hosted Supabase, apply the migrations, deploy `mobile-push-worker`, and set both Edge Function secrets. Add these Vault entries through the dashboard or a trusted database connection:
 
 | Vault name | Value |
 | --- | --- |
-| `mobile_push_worker_url` | The full Edge Function URL ending in `/functions/v1/mobile-push-worker`, reachable from Postgres. Use the hosted project API origin or, for the default local Docker network, `http://supabase_kong_palenque:8000/functions/v1/mobile-push-worker`. |
+| `mobile_push_worker_url` | The full Edge Function URL ending in `/functions/v1/mobile-push-worker`, reachable from Postgres. Use the hosted project API origin. The local bootstrap uses `http://supabase_kong_palenque:8000/functions/v1/mobile-push-worker`. |
 | `mobile_push_worker_secret` | The same secret configured as `PUSH_WORKER_SECRET` in the Edge Function environment. |
 
 The database queues jobs with the in-app notification and invokes the worker through `pg_net` after commit. Supabase Cron invokes the same worker every minute for due jobs, retrying temporary errors and checking Expo receipts. No separate worker or scheduler process is required when the Supabase stack includes its Edge Runtime and Cron. The worker uses Supabase's runtime-provided privileged credentials to claim and finish jobs. See [Supabase's scheduling documentation](https://supabase.com/docs/guides/functions/schedule-functions).
