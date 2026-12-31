@@ -2,10 +2,11 @@ import { themeColors } from "@/src/constants/theme";
 import React from "react";
 import { Tabs } from "expo-router";
 
-import { House, ShoppingBasket, Store } from "lucide-react-native";
+import { Bell, House, ShoppingBasket, Store } from "lucide-react-native";
 import { useVendorTabs } from "@/src/features/app/vendor-tabs/useVendorTabs";
 import { VendorAccessError } from "@/src/features/app/vendor-tabs/components/VendorAccessError";
 import { VendorPermission } from "@/src/features/app/vendor-tabs/components/VendorPermission";
+import { useNotifications } from "@/src/providers/NotificationProvider";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -17,6 +18,8 @@ export const unstable_settings = { anchor: "home/index" };
 const VendorTabsLayout = () => {
   const insets = useSafeAreaInsets();
   const vendorTabs = useVendorTabs();
+  const notifications = useNotifications();
+  const unseen = notifications.unseen.vendor;
 
   if (vendorTabs.error) {
     return (
@@ -88,6 +91,24 @@ const VendorTabsLayout = () => {
           title: "My Products",
           tabBarIcon: ({ color }) => (
             <ShoppingBasket
+              size={24}
+              strokeWidth={1.5}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="notifications/index"
+        options={{
+          title: "Notifications",
+          tabBarBadge: unseen > 0 ? (unseen > 99 ? "99+" : unseen) : undefined,
+          tabBarBadgeStyle: { backgroundColor: themeColors.danger },
+          tabBarAccessibilityLabel: unseen > 0 ? `Notifications, ${unseen} new` : "Notifications",
+          tabBarIcon: ({ color }) => (
+            <Bell
               size={24}
               strokeWidth={1.5}
               color={

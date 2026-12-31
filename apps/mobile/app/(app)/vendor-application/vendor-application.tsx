@@ -154,6 +154,12 @@ const VendorApplicationScreen = () => {
               </View>
             )}
           </View>
+        ) : application.requestedApplicationUnavailable ? (
+          <View className="items-center px-4 py-10">
+            <Text className="text-center font-sans text-base text-muted">
+              This vendor application is no longer available.
+            </Text>
+          </View>
         ) : (
           <View className="px-4 pt-6">
             {/* Title */}

@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { themeColors } from "@palenque/design-tokens";
 import { prettyLog } from "@palenque/shared-utils";
 import { DeliveryProvider } from "@/src/providers/DeliveryProvider";
+import { NotificationProvider } from "@/src/providers/NotificationProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
 import { ServerStateProvider } from "@/src/providers/ServerStateProvider";
 import { SnackbarProvider } from "@/src/providers/SnackbarProvider";
@@ -58,10 +59,12 @@ const RootLayout = () => {
         <AuthProvider>
           <ServerStateProvider>
             <SnackbarProvider>
-              <DeliveryProvider>
-                <StatusBar style="dark" />
-                <RiderStack />
-              </DeliveryProvider>
+              <NotificationProvider>
+                <DeliveryProvider>
+                  <StatusBar style="dark" />
+                  <RiderStack />
+                </DeliveryProvider>
+              </NotificationProvider>
             </SnackbarProvider>
           </ServerStateProvider>
         </AuthProvider>

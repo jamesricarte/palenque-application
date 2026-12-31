@@ -353,6 +353,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      "notifications": {
+        Row: {
+          "audience": string;
+          "body": string;
+          "created_at": string;
+          "entity_id": number | null;
+          "event_key": string;
+          "id": number;
+          "read_at": string | null;
+          "title": string;
+          "type": string;
+          "user_id": string;
+        };
+        ComputedFields: never;
+        Insert: {
+          "audience": string;
+          "body": string;
+          "created_at"?: string;
+          "entity_id"?: number | null;
+          "event_key": string;
+          "id"?: never;
+          "read_at"?: string | null;
+          "title": string;
+          "type": string;
+          "user_id": string;
+        };
+        Update: {
+          "audience"?: string;
+          "body"?: string;
+          "created_at"?: string;
+          "entity_id"?: number | null;
+          "event_key"?: string;
+          "id"?: never;
+          "read_at"?: string | null;
+          "title"?: string;
+          "type"?: string;
+          "user_id"?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["user_id"];
+          },
+        ];
+      };
       "order_items": {
         Row: {
           "category": string;
@@ -900,6 +948,26 @@ export type Database = {
         };
         Returns: Json;
       };
+      "claim_mobile_push_deliveries": {
+        Args: { "batch_size"?: number };
+        Returns: {
+          "application": string;
+          "attempts": number;
+          "body": string;
+          "delivery_id": number;
+          "device_id": number;
+          "expires_at": string;
+          "expo_push_token": string;
+          "expo_ticket_at": string | null;
+          "expo_ticket_id": string | null;
+          "lease_token": string;
+          "mode": string;
+          "notification_id": number;
+          "notification_type": string;
+          "project_id": string;
+          "title": string;
+        }[];
+      };
       "complete_phone_profile": {
         Args: {
           "email_input"?: string;
@@ -919,6 +987,17 @@ export type Database = {
           "p_status"?: string;
         };
         Returns: Json;
+      };
+      "finish_mobile_push_delivery": {
+        Args: {
+          "delivery_id": number;
+          "error_code"?: string;
+          "lease_token": string;
+          "next_attempt_at"?: string;
+          "result_status": string;
+          "ticket_id"?: string;
+        };
+        Returns: boolean;
       };
       "get_home_popular_products": {
         Args: {
@@ -1083,6 +1162,16 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
+      "register_mobile_push_device": {
+        Args: {
+          "application": string;
+          "eas_project_id": string;
+          "expo_push_token": string;
+          "installation_id": string;
+          "installation_secret": string;
+        };
+        Returns: undefined;
+      };
       "register_rider": {
         Args: { "p_actor": string; "p_first": string; "p_last": string };
         Returns: undefined;
@@ -1122,6 +1211,18 @@ export type Database = {
           "vendor_last_name": string;
           "vendor_profile_image_path": string;
         }[];
+      };
+      "unregister_mobile_push_device": {
+        Args: {
+          "application": string;
+          "installation_id": string;
+          "installation_secret": string;
+        };
+        Returns: undefined;
+      };
+      "verify_mobile_push_delivery": {
+        Args: { "delivery_id": number; "lease_token": string };
+        Returns: boolean;
       };
     };
     Enums: {

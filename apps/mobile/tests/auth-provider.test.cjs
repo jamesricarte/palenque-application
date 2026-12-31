@@ -213,6 +213,15 @@ async function createHarness(options = {}) {
               session?.access_token === "pending-phone",
           };
         }
+        if (moduleName === "@palenque/native-notifications") {
+          return {
+            async signOutWithPushCleanup(client, application, signOutOptions) {
+              assert.equal(application, "mobile");
+              if (options.pushCleanupError) throw options.pushCleanupError;
+              return client.auth.signOut(signOutOptions);
+            },
+          };
+        }
         if (moduleName === "expo-router") {
           return {
             router: {
@@ -505,6 +514,25 @@ test("logout clears account and vendor data and blocks an in-flight profile resp
     assert.equal(harness.current.user, null);
     assert.equal(harness.current.vendorData, null);
     assert.equal(harness.current.isLoading, false);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test("logout keeps the authenticated session available if push cleanup fails", async () => {
+  const cleanupError = new Error("Unable to unregister this installation.");
+  const harness = await createHarness({ pushCleanupError: cleanupError });
+
+  try {
+    await harness.resolveRequest(0, makeProfile());
+
+    const logout = await harness.beginLogout();
+
+    assert.equal((await logout.result).error, cleanupError);
+    assert.equal(harness.signOutCalls, 0);
+    assert.equal(harness.current.session.user.id, makeSession().user.id);
+    assert.equal(harness.current.isLoading, false);
+    assert.deepEqual(harness.navigation, []);
   } finally {
     await harness.unmount();
   }

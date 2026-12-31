@@ -88,3 +88,9 @@
 - For the four native order, product, and delivery filter screens, use the shared horizontal panel transition and automatic chip scrolling. Keep the header, chip styling, and floating actions in place while the panel moves.
 
 - Recognize filter navigation only after a clear horizontal drag begins in the list pane. Keep scrolling, pull-to-refresh, taps, and child controls available. Select and refresh a neighbor on an accepted release, and preserve the existing tap animation and chip recentering.
+
+- Keep consumer account, order, and vendor-application notifications in the consumer inbox. Place new orders and accepted or completed deliveries in the vendor inbox. Show new delivery requests in-app to eligible online riders and retain rider history in the database.
+- Use private Supabase Broadcast channels to refresh server-backed notifications. Keep the seen badge local to the account and installation, and persist the read state in the database.
+- Provide remote push through Expo and FCM for Android. Keep Firebase sending credentials in EAS and runtime secrets in Supabase. Use the existing development builds and local stack when verifying device delivery.
+
+- Reuse the shared Expo launcher for mobile app run scripts. Resolve each app’s own local environment and Expo CLI from its package directory. Provide a Rider Android workspace command.

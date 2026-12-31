@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { SnackbarProvider } from "@/src/providers/SnackbarProvider";
+import { NotificationProvider } from "@/src/providers/NotificationProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
 import { ServerStateProvider } from "@/src/providers/ServerStateProvider";
 import { SelectedDeliveryAddressProvider } from "@/src/providers/SelectedDeliveryAddressProvider";
@@ -37,10 +38,12 @@ const RootLayout = () => {
       <SnackbarProvider>
         <AuthProvider>
           <ServerStateProvider>
-            <SelectedDeliveryAddressProvider>
-              <StatusBar style="dark" />
-              <Stack screenOptions={{ headerShown: false }} />
-            </SelectedDeliveryAddressProvider>
+            <NotificationProvider>
+              <SelectedDeliveryAddressProvider>
+                <StatusBar style="dark" />
+                <Stack screenOptions={{ headerShown: false }} />
+              </SelectedDeliveryAddressProvider>
+            </NotificationProvider>
           </ServerStateProvider>
         </AuthProvider>
       </SnackbarProvider>

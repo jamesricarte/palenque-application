@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Palenque Rider",
-    "slug": "palenque-rider",
+    "slug": "palenque",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./src/assets/images/icon.png",
@@ -17,7 +17,8 @@
         "foregroundImage": "./src/assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",
@@ -43,11 +44,26 @@
           "microphonePermission": false
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-notifications",
+        {
+          "icon": "./src/assets/images/notification-icon.png",
+          "color": "#F26A3D",
+          "defaultChannel": "marketplace",
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "autolinkingModuleResolution": true
+    },
+    "owner": "palenque-mobile",
+    "extra": {
+      "eas": {
+        "projectId": "491df0c3-196b-4c6d-bc7d-2620edad04c3"
+      }
     }
   }
 }

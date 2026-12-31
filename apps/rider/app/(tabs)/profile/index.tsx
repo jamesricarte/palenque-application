@@ -13,6 +13,7 @@ import { DeleteProfileImageModal } from "@/src/features/profile/components/Delet
 import { ImageSourceBottomSheet } from "@/src/features/profile/components/ImageSourceBottomSheet";
 import { ProfileImageCropModal } from "@/src/features/profile/components/ProfileImageCropModal";
 import { ProfilePhoto } from "@/src/features/profile/components/ProfilePhoto";
+import { PushSettings } from "@/src/features/profile/components/PushSettings";
 import SignOutConfirmationModal from "@/src/features/profile/components/SignOutConfirmationModal";
 import useProfile from "@/src/features/profile/useProfile";
 import { themeColors } from "@palenque/design-tokens";
@@ -124,6 +125,7 @@ const ProfileScreen = () => {
             onValueChange={profile.setAvailability}
           />
         </View>
+        <PushSettings />
         <Pressable
           accessibilityRole="button"
           disabled={profile.photo.busy}

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 
+import { signOutWithPushCleanup } from "@palenque/native-notifications";
 import { supabase } from "@/src/config/supabaseClient";
 import useAuth from "@/src/hooks/useAuth";
 
@@ -37,7 +38,7 @@ export default function usePermissionError() {
     setError("");
 
     try {
-      const result = await supabase.auth.signOut({ scope: "local" });
+      const result = await signOutWithPushCleanup(supabase, "rider", { scope: "local" });
 
       if (result.error) throw result.error;
       router.replace("/login");

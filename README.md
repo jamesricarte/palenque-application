@@ -126,6 +126,32 @@ Hosted deployment also requires the SQL migration and updated `vendor-products` 
 
 The rider app uses Supabase phone OTP sign-in and a verified-phone registration endpoint that creates the rider role and profile. Apply the rider delivery migrations before starting either app, and serve or deploy both `rider-deliveries` and `vendor-deliveries` Edge Functions. The functions validate the caller and use restricted server operations for assignment, payments, and status changes.
 
-Configure the rider's `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the same project as mobile. Use a device-reachable API URL. Native sessions are persisted with SecureStore. Production SMS delivery requires the project's configured SMS provider.
+Configure the rider's `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the same project as mobile. Run `pnpm dev:rider:android` from the workspace root to build and launch the Rider Android development client. If Mobile is already using port 8081, pass `-- --port 8082` to the workspace command. Both apps use the shared Expo launcher to update the host in their own `.env.local` during development while preserving the Supabase port. Native sessions are persisted with SecureStore. Production SMS delivery requires the project's configured SMS provider.
 
 Delivery orders become offers when the vendor marks them ready. Every online rider can see the offer until one accepts it. Acceptance locks the delivery row and rejects a competing request. Declining hides the offer for that rider. Screens refresh on focus and support manual refresh without Realtime. Vendors record pickup payments and can complete pickup orders after handover. Riders record delivery pickup and cash payment before completion. Apply migrations and deploy both functions separately to each hosted environment.
+
+## Android notifications
+
+Consumer and vendor notifications use separate inboxes and unseen counts. Riders receive new delivery-request alerts, and Supabase keeps their notification history. In-app history and realtime updates work independently of Android push permission. To enable Android push, turn on **Push notifications** in Profile or My Store and grant Android notification permission. The setting applies to that account on the current installation.
+
+### Firebase and Expo
+
+1. In Firebase project `palenque-c4002`, enable FCM v1 and register Android apps for `com.palenque.mobile` and `com.palenque.rider`. Use the matching public `google-services.json` for each build.
+2. Both Android application IDs use the `palenque-mobile/palenque` EAS project. Upload the Firebase service-account JSON under the FCM v1 credentials for each Android application ID. Keep the service-account JSON outside the repository.
+3. Enable Enhanced Push Security for the Expo project. Generate an Expo access token with access to the project and configure it in the Supabase Edge Function environment as `EXPO_ACCESS_TOKEN`. See [Expo's instructions for sending notifications](https://docs.expo.dev/push-notifications/sending-notifications/) and [FCM credentials setup](https://docs.expo.dev/push-notifications/fcm-credentials/).
+4. Rebuild both Android development clients using the native `android` commands or the configured EAS development builds. Install them on a physical Android device with Google Play services. In Expo Go, remote notifications are unavailable.
+
+### Worker and scheduler
+
+Apply the Supabase migrations. For hosted Supabase, deploy `mobile-push-worker`. Set `PUSH_WORKER_SECRET` in the Edge Function environment to a randomly generated secret, such as the output of `openssl rand -hex 32`. For local development, put both Edge Function secrets in the ignored `supabase/functions/.env` and restart the local stack after updating it.
+
+In Supabase Vault, add these values through the dashboard or a trusted database connection:
+
+| Vault name | Value |
+| --- | --- |
+| `mobile_push_worker_url` | The full Edge Function URL ending in `/functions/v1/mobile-push-worker`, reachable from Postgres. Use the hosted project API origin or, for the default local Docker network, `http://supabase_kong_palenque:8000/functions/v1/mobile-push-worker`. |
+| `mobile_push_worker_secret` | The same secret configured as `PUSH_WORKER_SECRET` in the Edge Function environment. |
+
+The database queues jobs with the in-app notification and invokes the worker through `pg_net` after commit. Supabase Cron invokes the same worker every minute for due jobs, retrying temporary errors and checking Expo receipts. No separate worker or scheduler process is required when the Supabase stack includes its Edge Runtime and Cron. The worker uses Supabase's runtime-provided privileged credentials to claim and finish jobs. See [Supabase's scheduling documentation](https://supabase.com/docs/guides/functions/schedule-functions).
+
+To smoke-test a configured installation, generate an event while the app is foregrounded, then repeat with the app in the background and normally closed. Tap the notification and verify that it opens the signed-in account's matching order, application, profile, or delivery request. Inspect the `mobile-push-worker` logs for credential errors. An accepted Expo receipt confirms that FCM accepted the notification. Device display is verified on the Android device.

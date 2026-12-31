@@ -16,6 +16,7 @@ import { useProfile } from "@/src/features/app/consumer-tabs/profile/useProfile"
 import { useBasketCount } from "@/src/hooks/useBasketCount";
 import ProfileLoadingSkeleton from "@/src/features/app/consumer-tabs/profile/components/ProfileLoadingSkeleton";
 import { LogoutConfirmationModal } from "@/src/features/app/consumer-tabs/profile/components/LogoutConfirmationModal";
+import { PushSettings } from "@/src/features/app/notifications/components/PushSettings";
 
 const ProfileScreen = () => {
   const profile = useProfile();
@@ -163,6 +164,8 @@ const ProfileScreen = () => {
                   </Pressable>
                 )}
               </View>
+
+              <PushSettings />
 
               {/* Logout Button */}
               <Pressable

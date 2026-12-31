@@ -7,7 +7,7 @@ import type {
 export const exploreCategories: ExploreCategory[] = [
   { name: "All" },
   { name: "Seafood", image: require("@/src/assets/Seafood.png") },
-  { name: "Meat", image: require("@/src/assets/Meat.png") },
+  { name: "Meat", image: require("@/src/assets/MeatCategory.png") },
   { name: "Poultry", image: require("@/src/assets/Poultry.png") },
   { name: "Vegetables", image: require("@/src/assets/Vegetables.png") },
   { name: "Fruits", image: require("@/src/assets/Fruits.png") },

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { ApplicationStatus } from "@palenque/shared-types";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import VendorApplicationImage from "@/src/assets/VendorApplication.jpg";
 
 import { useAuth } from "@/src/hooks/useAuth";
@@ -18,13 +18,18 @@ type ExistingApplication = {
 
 type ApplicationResult = {
   userId: string;
+  requestedApplicationId: string | undefined;
   application: ExistingApplication | null;
   error: boolean;
 };
 
 export const useVendorApplication = () => {
   const auth = useAuth();
+  const params = useLocalSearchParams<{ applicationId?: string | string[] }>();
   const userId = auth.session?.user.id;
+  const requestedApplicationId = Array.isArray(params.applicationId)
+    ? ""
+    : params.applicationId;
 
   const [result, setResult] = useState<ApplicationResult | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -33,6 +38,26 @@ export const useVendorApplication = () => {
     useCallback(
       async (isCurrent) => {
         if (!userId) return;
+
+        const exactApplicationRequested = requestedApplicationId !== undefined;
+        const applicationId = Number(requestedApplicationId);
+
+        if (
+          exactApplicationRequested &&
+          (!/^\d+$/.test(requestedApplicationId) ||
+            !Number.isSafeInteger(applicationId) ||
+            applicationId < 1)
+        ) {
+          if (isCurrent()) {
+            setResult({
+              userId,
+              requestedApplicationId,
+              application: null,
+              error: false,
+            });
+          }
+          return;
+        }
 
         const applicationQuery = () =>
           supabase
@@ -49,41 +74,64 @@ export const useVendorApplication = () => {
             .overrideTypes<ExistingApplication, { merge: false }>();
 
         try {
-          const active = await mostRecent(
-            applicationQuery()
-              .in("status", ["approved", "submitted"])
-              .order("status", { ascending: false }),
-          );
+          const active = exactApplicationRequested
+            ? await applicationQuery()
+                .eq("id", applicationId)
+                .maybeSingle()
+                .overrideTypes<ExistingApplication, { merge: false }>()
+            : await mostRecent(
+                applicationQuery()
+                  .in("status", ["approved", "submitted"])
+                  .order("status", { ascending: false }),
+              );
 
           if (!isCurrent()) return;
           if (active.error) throw active.error;
 
-          const response = active.data
-            ? active
-            : await mostRecent(applicationQuery().eq("status", "rejected"));
+          const response =
+            exactApplicationRequested || active.data
+              ? active
+              : await mostRecent(applicationQuery().eq("status", "rejected"));
 
           if (response.error) throw response.error;
 
           if (isCurrent()) {
-            setResult({ userId, application: response.data, error: false });
+            setResult({
+              userId,
+              requestedApplicationId,
+              application: response.data,
+              error: false,
+            });
           }
         } catch (error) {
           console.error(error);
 
           if (isCurrent()) {
             setResult((previous) =>
-              previous?.userId === userId && !previous.error
+              previous?.userId === userId &&
+              previous.requestedApplicationId === requestedApplicationId &&
+              !previous.error
                 ? previous
-                : { userId, application: null, error: true },
+                : {
+                    userId,
+                    requestedApplicationId,
+                    application: null,
+                    error: true,
+                  },
             );
           }
         }
       },
-      [userId, retryCount],
+      [userId, requestedApplicationId, retryCount],
     ),
   );
 
-  const currentResult = result?.userId === userId ? result : null;
+  const currentResult =
+    result &&
+    result.userId === userId &&
+    result.requestedApplicationId === requestedApplicationId
+      ? result
+      : null;
   const existingApplication = currentResult?.application ?? null;
   const status = existingApplication
     ? vendorApplicationStatus[existingApplication.status]
@@ -108,6 +156,8 @@ export const useVendorApplication = () => {
     status,
     loading: auth.isLoading || Boolean(userId && !currentResult),
     error: currentResult?.error ?? false,
+    requestedApplicationUnavailable:
+      requestedApplicationId !== undefined && !existingApplication,
     retry,
   };
 };

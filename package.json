@@ -12,6 +12,7 @@
     "dev:mobile:android": "turbo run android --filter=mobile",
     "dev:mobile:ios": "turbo run ios --filter=mobile",
     "dev:rider": "turbo run start --filter=rider",
+    "dev:rider:android": "turbo run android --filter=rider",
     "dev:server": "turbo run dev --filter=server",
     "lint": "turbo run lint",
     "storage:migrate-categories": "node ./apps/server/scripts/migrate-category-storage.mjs",

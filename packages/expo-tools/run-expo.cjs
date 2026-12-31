@@ -1,14 +1,22 @@
 const { spawn } = require("node:child_process");
 const { readFile, writeFile } = require("node:fs/promises");
+const { createRequire } = require("node:module");
 const { networkInterfaces } = require("node:os");
 const { join } = require("node:path");
 
+const projectRoot = process.cwd();
+const resolveFromProject = createRequire(join(projectRoot, "package.json"));
 const command = process.argv[2];
 const extraArguments = process.argv.slice(3);
+const deviceArguments = extraArguments.some((argument) =>
+  /^(?:--device|-d)(?:=|$)/.test(argument),
+)
+  ? []
+  : ["--device"];
 const expoArguments = {
   start: ["start", "-c"],
-  android: ["run:android", "--device"],
-  ios: ["run:ios", "--device"],
+  android: ["run:android", ...deviceArguments],
+  ios: ["run:ios", ...deviceArguments],
   web: ["start", "--web"],
 };
 
@@ -49,14 +57,14 @@ function getOptionValue(option) {
 }
 
 async function updateSupabaseUrl() {
-  const environmentPath = join(__dirname, "..", ".env.local");
+  const environmentPath = join(projectRoot, ".env.local");
   const contents = await readFile(environmentPath, "utf8");
   const urlLine = /^EXPO_PUBLIC_SUPABASE_URL=(.*)$/m;
   const match = contents.match(urlLine);
 
   if (!match) {
     throw new Error(
-      "EXPO_PUBLIC_SUPABASE_URL is missing from apps/mobile/.env.local.",
+      `EXPO_PUBLIC_SUPABASE_URL is missing from ${environmentPath}.`,
     );
   }
 
@@ -98,7 +106,9 @@ async function main() {
     throw new Error(`Unknown Expo command: ${command}`);
   }
 
+  const expoPath = resolveFromProject.resolve("expo/bin/cli");
   const isDevelopment =
+    !extraArguments.some((argument) => argument === "--help" || argument === "-h") &&
     !["production", "test"].includes(process.env.NODE_ENV) &&
     !extraArguments.includes("--no-dev") &&
     !(
@@ -114,12 +124,11 @@ async function main() {
     await updateSupabaseUrl();
   }
 
-  const expoPath = require.resolve("expo/bin/cli");
   const child = spawn(
     process.execPath,
     [expoPath, ...expoArguments[command], ...extraArguments],
     {
-      cwd: join(__dirname, ".."),
+      cwd: projectRoot,
       stdio: "inherit",
       env: {
         ...process.env,

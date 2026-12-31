@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { signOutWithPushCleanup } from "@palenque/native-notifications";
 import { supabase } from "@/src/config/supabaseClient";
 import { Session } from "@supabase/supabase-js";
 import { router } from "expo-router";
@@ -420,8 +421,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profileRequestVersion.current += 1;
 
       const { error } = needsSocialPhoneVerification(activeSession.current)
-        ? await supabase.auth.signOut({ scope: "local" })
-        : await supabase.auth.signOut();
+        ? await signOutWithPushCleanup(supabase, "mobile", { scope: "local" })
+        : await signOutWithPushCleanup(supabase, "mobile");
 
       if (error) throw error;
       if (!mounted.current) return;

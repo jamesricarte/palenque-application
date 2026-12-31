@@ -23,7 +23,8 @@ const secretKey = getDefaultSecretKey();
 const fetchWithSecretApiKeyOnly: typeof fetch = (input, init) => {
   const headers = new Headers(input instanceof Request ? input.headers : undefined);
 
-  new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
+  const initHeaders = init && "headers" in init ? init.headers : undefined;
+  new Headers(initHeaders).forEach((value, name) => headers.set(name, value));
 
   if (headers.get("Authorization") === `Bearer ${secretKey}`)
     headers.delete("Authorization");

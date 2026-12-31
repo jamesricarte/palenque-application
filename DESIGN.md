@@ -51,7 +51,11 @@ For dashboard permission errors, center a 40px orange shield in a pale orange ci
 
 ## Navigation and safe areas
 
-Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, 24px Lucide outline icons with a 1.5px stroke, and 10px Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, Explore, Orders, Notifications, and Profile, in that order; Orders uses Lucide ClipboardList. Vendor tabs are Home, My Products, and My Store.
+Both consumer and vendor bottom tab bars use a full-width white background, a subtle gray top border, square outer edges, 24px Lucide outline icons with a 1.5px stroke, and 10px Poppins Medium labels. The active icon and label are orange; inactive items are muted gray. Consumer tabs are Home, Explore, Orders, Notifications, and Profile, in that order; Orders uses Lucide ClipboardList. Vendor tabs are Home, My Products, Notifications, and My Store. The Notifications tab badge counts alerts the user has yet to see on the current installation.
+
+The Notifications inbox uses white rows with a pale orange background and orange dot for unread alerts. Each row shows a Lucide icon, title, body, and readable timestamp. Tapping the row opens its related screen and marks the notification as read.
+
+Android push settings use a Palenque-branded switch for the user's preference on that device. A separate status shows whether delivery is active, paused, updating, or off. When Android permission prevents delivery, the card provides an Open Android settings action.
 
 Tab bars reserve at least 78px with a minimum of 14px bottom padding, expanded for the device's bottom safe-area inset. Keep content clear of the tab bar and gesture indicator. Detail screens remain outside the tab layouts. Use custom headers and SafeAreaView for screen content, including authentication screens.
 

@@ -8,6 +8,7 @@ import {
   UserRound,
 } from "lucide-react-native";
 import { VendorOrderBadge } from "@/src/features/app/vendor-tabs/components/VendorOrderBadge";
+import { PushSettings } from "@/src/features/app/notifications/components/PushSettings";
 import React from "react";
 import {
   View,
@@ -213,6 +214,10 @@ const MyStoreScreen = () => {
             ) : null}
           </View>
         )}
+
+        <View className="mx-4">
+          <PushSettings />
+        </View>
 
         <View className="mx-4 mt-6 rounded-lg border border-border bg-white p-4">
           <Text className="font-semibold text-base text-ink">

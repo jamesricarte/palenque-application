@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 
+import { signOutWithPushCleanup } from "@palenque/native-notifications";
 import { supabase } from "@/src/config/supabaseClient";
 import { useSnackbar } from "@/src/hooks/useSnackbar";
 import { useDeliveryStateContext } from "@/src/providers/DeliveryProvider";
@@ -22,7 +23,7 @@ export default function useSignOutConfirmation(onClose: () => void) {
     try {
       await deliveries.setAvailability(false);
 
-      const result = await supabase.auth.signOut();
+      const result = await signOutWithPushCleanup(supabase, "rider");
 
       if (result.error) throw result.error;
       snackbar.showSnackbarOnEntry("You’ve signed out.", { route: "login" });

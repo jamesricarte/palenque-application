@@ -11,13 +11,16 @@ import {
   UserRound,
 } from "lucide-react-native";
 import { useAuth } from "@/src/hooks/useAuth";
+import { useNotifications } from "@/src/providers/NotificationProvider";
 
 export const unstable_settings = { anchor: "home/index" };
 
 const ConsumerTabsLayout = () => {
   const insets = useSafeAreaInsets();
   const auth = useAuth();
+  const notifications = useNotifications();
   const isLoggedIn = !!auth.session;
+  const unseen = notifications.unseen.consumer;
 
   return (
     <Tabs
@@ -99,6 +102,9 @@ const ConsumerTabsLayout = () => {
         options={{
           title: "Notifications",
           href: isLoggedIn ? undefined : null,
+          tabBarBadge: unseen > 0 ? (unseen > 99 ? "99+" : unseen) : undefined,
+          tabBarBadgeStyle: { backgroundColor: themeColors.danger },
+          tabBarAccessibilityLabel: unseen > 0 ? `Notifications, ${unseen} new` : "Notifications",
           tabBarIcon: ({ color }) => (
             <Bell
               size={24}

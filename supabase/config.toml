@@ -468,3 +468,6 @@ verify_jwt = false
 
 [functions.vendor-deliveries]
 verify_jwt = false
+
+[functions.mobile-push-worker]
+verify_jwt = false
