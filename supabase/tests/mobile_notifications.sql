@@ -50,6 +50,15 @@ BEGIN
         RAISE EXCEPTION 'Welcome should be recorded without a push job before opt-in';
     END IF;
 
+    BEGIN
+        UPDATE public.notifications
+        SET type = 'unsupported_notification_type'
+        WHERE user_id = buyer AND type = 'account_welcome';
+        RAISE EXCEPTION 'Notification type accepted an unsupported value';
+    EXCEPTION WHEN invalid_text_representation THEN
+        NULL;
+    END;
+
     PERFORM set_config('request.jwt.claim.sub', buyer::text, true);
     SET LOCAL ROLE authenticated;
     PERFORM public.register_mobile_push_device(installation, proof,

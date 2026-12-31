@@ -354,7 +354,7 @@ export type Database = {
             };
             "notifications": {
                 Row: {
-                    "audience": string;
+                    "audience": Database["public"]["Enums"]["notifications_audience_enum"];
                     "body": string;
                     "created_at": string;
                     "entity_id": number | null;
@@ -362,12 +362,12 @@ export type Database = {
                     "id": number;
                     "read_at": string | null;
                     "title": string;
-                    "type": string;
+                    "type": Database["public"]["Enums"]["notifications_type_enum"];
                     "user_id": string;
                 };
                 ComputedFields: never;
                 Insert: {
-                    "audience": string;
+                    "audience": Database["public"]["Enums"]["notifications_audience_enum"];
                     "body": string;
                     "created_at"?: string;
                     "entity_id"?: number | null;
@@ -375,11 +375,11 @@ export type Database = {
                     "id"?: never;
                     "read_at"?: string | null;
                     "title": string;
-                    "type": string;
+                    "type": Database["public"]["Enums"]["notifications_type_enum"];
                     "user_id": string;
                 };
                 Update: {
-                    "audience"?: string;
+                    "audience"?: Database["public"]["Enums"]["notifications_audience_enum"];
                     "body"?: string;
                     "created_at"?: string;
                     "entity_id"?: number | null;
@@ -387,7 +387,7 @@ export type Database = {
                     "id"?: never;
                     "read_at"?: string | null;
                     "title"?: string;
-                    "type"?: string;
+                    "type"?: Database["public"]["Enums"]["notifications_type_enum"];
                     "user_id"?: string;
                 };
                 Relationships: [
@@ -1305,6 +1305,8 @@ export type Database = {
             "application_status_enum": "submitted" | "approved" | "rejected";
             "deliveries_status_enum": "offered" | "assigned" | "picked_up" | "delivered";
             "market_status_enum": "open" | "closed";
+            "notifications_audience_enum": "consumer" | "vendor" | "rider";
+            "notifications_type_enum": "account_welcome" | "account_password_reset_requested" | "account_password_changed" | "account_email_changed" | "account_phone_changed" | "order_status" | "vendor_application_status" | "vendor_new_order" | "vendor_delivery_assigned" | "vendor_delivery_delivered" | "rider_delivery_offer";
             "orders_fulfillment_enum": "pickup" | "delivery";
             "orders_status_enum": "pending_payment" | "paid" | "cancelled" | "completed";
             "owner_type_enum": "user" | "vendor";
@@ -1378,6 +1380,8 @@ export declare const Constants: {
             readonly application_status_enum: readonly ["submitted", "approved", "rejected"];
             readonly deliveries_status_enum: readonly ["offered", "assigned", "picked_up", "delivered"];
             readonly market_status_enum: readonly ["open", "closed"];
+            readonly notifications_audience_enum: readonly ["consumer", "vendor", "rider"];
+            readonly notifications_type_enum: readonly ["account_welcome", "account_password_reset_requested", "account_password_changed", "account_email_changed", "account_phone_changed", "order_status", "vendor_application_status", "vendor_new_order", "vendor_delivery_assigned", "vendor_delivery_delivered", "rider_delivery_offer"];
             readonly orders_fulfillment_enum: readonly ["pickup", "delivery"];
             readonly orders_status_enum: readonly ["pending_payment", "paid", "cancelled", "completed"];
             readonly owner_type_enum: readonly ["user", "vendor"];

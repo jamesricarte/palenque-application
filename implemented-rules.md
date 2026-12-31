@@ -96,3 +96,5 @@
 - Reuse the shared Expo launcher for mobile app run scripts. Resolve each app’s own local environment and Expo CLI from its package directory. Provide a Rider Android workspace command.
 
 - Use the local Supabase startup command to recreate push worker Vault entries after clean database resets. Keep the worker secret in the ignored Edge Function environment file and out of migrations and seeds.
+
+- Use PostgreSQL enums for notification columns with a fixed set of values. Use text for open-ended values such as custom messages and provider errors.

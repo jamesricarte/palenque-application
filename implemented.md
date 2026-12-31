@@ -276,3 +276,5 @@
 - Mobile and Rider share the Expo launcher under packages. Each development command refreshes its own Supabase host using the machine’s current IPv4 address. The workspace command `pnpm dev:rider:android` builds and launches the Rider Android development client.
 
 - `pnpm supabase:start` now restores the local mobile push worker Vault entries before restoring Storage, including after a clean stop with `--no-backup`. `pnpm supabase:push:vault` can restore just those entries while local Supabase is running.
+
+- Migrated notification audiences and types, push device applications and platforms, and push delivery statuses to PostgreSQL enums. Existing rows and push RPC signatures are preserved.
