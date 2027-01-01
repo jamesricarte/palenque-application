@@ -232,12 +232,12 @@ const DeliveryDetailsScreen = () => {
         </>
       ) : (
         <Text className="p-4 font-sans text-base text-white-700">
-          Delivery not found.
+          {details.error || "Delivery not found."}
         </Text>
       )}
 
       {/* Modals */}
-      <DeliveryActionModal actions={details.actions} />
+      {delivery && <DeliveryActionModal actions={details.actions} />}
     </SafeAreaView>
   );
 };

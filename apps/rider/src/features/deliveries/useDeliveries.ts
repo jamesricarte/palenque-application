@@ -14,17 +14,15 @@ import {
 import type { RiderAction } from "@/src/features/deliveries/deliveryActionCopy";
 import { useDeliveryActionConfirmation } from "@/src/features/deliveries/hooks/modals/useDeliveryActionConfirmation";
 import { useDeliveryStateContext } from "@/src/providers/DeliveryProvider";
-import useAuth from "@/src/hooks/useAuth";
 import { useScreenFocus } from "@/src/hooks/useScreenFocus";
 
 const useDeliveries = () => {
   const router = useRouter();
-  const auth = useAuth();
   const deliveryState = useDeliveryStateContext();
   const actions = useDeliveryActionConfirmation();
   const queryClient = useQueryClient();
   const focused = useScreenFocus();
-  const accountId = auth.session?.user.id;
+  const accountId = deliveryState.accountId;
 
   const [selectedFilter, setSelectedFilter] = useState<DeliveryFilter>("All");
 

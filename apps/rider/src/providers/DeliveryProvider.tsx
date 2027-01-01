@@ -1,134 +1,154 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
-  useState,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { Alert } from "react-native";
-import { useQueryClient } from "@tanstack/react-query";
-import type {
-  Delivery,
-  DeliveryStatus,
-} from "@/src/features/deliveries/deliveryData";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryFilters,
+} from "@tanstack/react-query";
+
+import {
+  useMarketplaceBroadcast,
+  type MarketplaceChange,
+} from "@palenque/native-notifications";
 import { riderApi } from "@/src/config/riderApi";
-import useAuth from "@/src/hooks/useAuth";
-import { mapDelivery } from "@/src/features/deliveries/mapDelivery";
+import { supabase } from "@/src/config/supabaseClient";
+import type { RiderAction } from "@/src/features/deliveries/deliveryActionCopy";
+import type { Delivery } from "@/src/features/deliveries/deliveryData";
 import { deliveryListKey } from "@/src/features/deliveries/deliveryListQuery";
+import { mapDelivery } from "@/src/features/deliveries/mapDelivery";
+import useAuth from "@/src/hooks/useAuth";
+
+const dashboardKey = (accountId: string | undefined) =>
+  [...deliveryListKey(accountId), "dashboard"] as const;
+const emptyStats = { deliveredToday: 0, activeCount: 0 };
 
 const useDeliveryState = () => {
   const auth = useAuth();
   const queryClient = useQueryClient();
   const accountId =
-    auth.enrolled && auth.hasRiderRole && !auth.isAdmin
+    !auth.loading && auth.enrolled && auth.hasRiderRole && !auth.isAdmin
       ? auth.session?.user.id
       : undefined;
   const currentAccount = useRef(accountId);
+  const pendingAction = useRef<{ accountId: string; deliveryId: string } | null>(
+    null,
+  );
+
+  const [processing, setProcessing] = useState(pendingAction.current);
+
   currentAccount.current = accountId;
-  const actionPending = useRef(false);
-  const pageOffset = useRef(0);
-  const requestVersion = useRef(0);
-  const [processingId, setProcessingId] = useState<string | null>(null);
-  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isOnline, setIsOnline] = useState(false);
-  const [error, setError] = useState("");
-  const [stats, setStats] = useState({ deliveredToday: 0, activeCount: 0 });
-  const [hasMore, setHasMore] = useState(false);
-  const refresh = async (append = false) => {
-    const account = currentAccount.current;
-    const requestId = ++requestVersion.current;
-    const isCurrentRequest = () =>
-      currentAccount.current === account && requestVersion.current === requestId;
 
-    if (!account) return;
-
-    try {
-      const data = await riderApi("list", {
-        offset: append ? pageOffset.current : 0,
-        limit: 20,
-      });
-      if (!isCurrentRequest()) return;
-      const page = (data.deliveries || []).map(mapDelivery);
-      setDeliveries((current) =>
-        append
-          ? [
-              ...current.filter(
-                (item) => !page.some((entry: Delivery) => entry.id === item.id),
-              ),
-              ...page,
-            ]
-          : page,
+  const dashboard = useQuery({
+    queryKey: dashboardKey(accountId),
+    enabled: Boolean(accountId),
+    queryFn: async ({ signal }) => {
+      const response = await riderApi(
+        "list",
+        { status: "offered", limit: 20 },
+        { accountId, signal },
       );
-      pageOffset.current = append
-        ? pageOffset.current + page.length
-        : page.length;
-      setHasMore(page.length === 20);
-      setIsOnline(Boolean(data.rider?.online));
-      setStats(data.stats || { deliveredToday: 0, activeCount: 0 });
-      setError("");
-    } catch (failure) {
-      if (!isCurrentRequest()) return;
 
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Unable to load deliveries.",
-      );
-    } finally {
-      if (isCurrentRequest()) setLoading(false);
-    }
-  };
+      return {
+        deliveries: (response.deliveries ?? []).map(mapDelivery) as Delivery[],
+        isOnline: Boolean(response.rider?.online),
+        stats: response.stats ?? emptyStats,
+      };
+    },
+  });
+
+  const refreshDeliveries = useCallback(
+    async (change?: MarketplaceChange) => {
+      if (!accountId) return;
+
+      const filters: QueryFilters = {
+        queryKey: deliveryListKey(accountId),
+      };
+
+      if (change && !change.allDetails) {
+        const affectedIds = new Set(change.detailIds);
+
+        filters.predicate = ({ queryKey }) => {
+          const scope = queryKey[2];
+
+          return (
+            (scope !== "detail" && scope !== "offer") ||
+            affectedIds.has(Number(queryKey[3]))
+          );
+        };
+      }
+
+      await queryClient.cancelQueries(filters);
+      if (currentAccount.current === accountId) {
+        await queryClient.invalidateQueries(filters);
+      }
+    },
+    [accountId, queryClient],
+  );
+
+  useMarketplaceBroadcast(supabase, "rider", accountId, refreshDeliveries);
 
   useEffect(() => {
-    requestVersion.current += 1;
-    pageOffset.current = 0;
-    setDeliveries([]);
-    setStats({ deliveredToday: 0, activeCount: 0 });
-    setIsOnline(false);
-    setHasMore(false);
-    setError("");
-    setLoading(Boolean(accountId));
-
-    if (accountId) void refresh();
+    if (!accountId) return;
 
     return () => {
-      requestVersion.current += 1;
-
-      if (accountId) {
-        queryClient.removeQueries({ queryKey: deliveryListKey(accountId) });
-      }
+      queryClient.removeQueries({ queryKey: deliveryListKey(accountId) });
     };
   }, [accountId, queryClient]);
 
-  const action = async (id: string, name: string) => {
-    if (!accountId || actionPending.current) return;
-    actionPending.current = true;
-    setProcessingId(id);
+  const refresh = useCallback(() => {
+    if (!accountId) return;
+
+    return queryClient.invalidateQueries({
+      queryKey: dashboardKey(accountId),
+      exact: true,
+    });
+  }, [accountId, queryClient]);
+
+  const action = async (
+    id: string,
+    name: RiderAction,
+    onError?: (failure: unknown) => void,
+  ) => {
+    if (!accountId || pendingAction.current?.accountId === accountId) {
+      return false;
+    }
+
+    const request = { accountId, deliveryId: id };
+
+    pendingAction.current = request;
+    setProcessing(request);
+
     try {
       await riderApi(name, { deliveryId: Number(id) }, { accountId });
-      await refreshAfterUpdate(accountId);
+      await refreshDeliveries({ detailIds: [Number(id)] });
+      return currentAccount.current === accountId;
     } catch (failure) {
-      Alert.alert(
-        "Delivery update",
-        failure instanceof Error ? failure.message : "Please try again.",
-      );
-    } finally {
-      actionPending.current = false;
-      setProcessingId(null);
-    }
-  };
+      if (currentAccount.current !== accountId) return false;
 
-  const updateDelivery = (id: string, status: DeliveryStatus) => {
-    const names = {
-      assigned: "accept",
-      declined: "decline",
-      picked_up: "pickup",
-      delivered: "complete",
-      offered: "",
-    };
-    void action(id, names[status]);
+      if (onError) onError(failure);
+      else {
+        Alert.alert(
+          "Delivery update",
+          failure instanceof Error ? failure.message : "Please try again.",
+        );
+      }
+
+      await refreshDeliveries({ detailIds: [Number(id)] });
+      return false;
+    } finally {
+      if (pendingAction.current === request) {
+        pendingAction.current = null;
+        setProcessing(null);
+      }
+    }
   };
 
   const setAvailability = async (online: boolean) => {
@@ -136,60 +156,27 @@ const useDeliveryState = () => {
 
     try {
       await riderApi("availability", { online }, { accountId });
-      await refreshAfterUpdate(accountId);
+      await refreshDeliveries();
     } catch (failure) {
-      Alert.alert(
-        "Availability",
-        failure instanceof Error ? failure.message : "Please try again.",
-      );
-    }
-  };
-
-  const refreshAfterUpdate = async (account: string) => {
-    const queryKey = deliveryListKey(account);
-
-    await queryClient.cancelQueries({ queryKey });
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey }),
-      currentAccount.current === account ? refresh() : undefined,
-    ]);
-  };
-
-  const loadDetail = async (id: string) => {
-    const account = currentAccount.current;
-    try {
-      const response = await riderApi("detail", { deliveryId: Number(id) });
-      if (currentAccount.current !== account) return;
-      const row = response.deliveries?.[0];
-      if (row) {
-        const delivery = mapDelivery(row);
-
-        setDeliveries((current) => [
-          ...current.filter((item) => item.id !== id),
-          delivery,
-        ]);
-        return delivery;
+      if (currentAccount.current === accountId) {
+        Alert.alert(
+          "Availability",
+          failure instanceof Error ? failure.message : "Please try again.",
+        );
       }
-    } catch (failure) {
-      if (currentAccount.current !== account) return;
-
-      setError(
-        failure instanceof Error ? failure.message : "Unable to load delivery.",
-      );
     }
   };
 
   return {
-    processingId,
-    stats,
-    loadDetail,
-    hasMore,
-    deliveries,
-    loading,
-    error,
-    isOnline,
+    accountId,
+    processingId:
+      processing?.accountId === accountId ? processing?.deliveryId : undefined,
+    stats: dashboard.data?.stats ?? emptyStats,
+    deliveries: dashboard.data?.deliveries ?? [],
+    loading: Boolean(accountId) && dashboard.isPending,
+    error: dashboard.error?.message ?? "",
+    isOnline: dashboard.data?.isOnline ?? false,
     refresh,
-    updateDelivery,
     action,
     setAvailability,
   };

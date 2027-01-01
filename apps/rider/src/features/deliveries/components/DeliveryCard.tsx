@@ -12,6 +12,7 @@ import {
   deliveryActionCopy,
   type RiderAction,
 } from "@/src/features/deliveries/deliveryActionCopy";
+import DeliveryOfferActions from "@/src/features/deliveries/components/DeliveryOfferActions";
 import DeliveryProductImage from "@/src/features/deliveries/components/DeliveryProductImage";
 import DeliveryStatusBadge from "@/src/features/deliveries/components/DeliveryStatusBadge";
 
@@ -22,8 +23,8 @@ const DeliveryCard = ({
   processing,
 }: {
   delivery: Delivery;
-  onPress: () => void;
-  onAction: (action: RiderAction) => void;
+  onPress?: () => void;
+  onAction?: (action: RiderAction) => void;
   processing: boolean;
 }) => {
   const [expandedStatus, setExpandedStatus] = useState<Delivery["status"] | null>(null);
@@ -39,7 +40,7 @@ const DeliveryCard = ({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? "button" : undefined}
       onPress={onPress}
       className="rounded-lg border border-white-600 bg-white p-4"
     >
@@ -124,21 +125,13 @@ const DeliveryCard = ({
           </View>
         ) : null}
       </View>
-      {nextAction && (
+      {onAction && delivery.status === "offered" && (
+        <View className="mt-4">
+          <DeliveryOfferActions onAction={onAction} processing={processing} />
+        </View>
+      )}
+      {onAction && nextAction && delivery.status !== "offered" && (
         <View className="mt-4 flex-row gap-3">
-          {delivery.status === "offered" && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={processing}
-              onPress={(event) => {
-                event.stopPropagation();
-                onAction("decline");
-              }}
-              className="flex-1 items-center rounded-lg border border-white-600 py-3"
-            >
-              <Text className="font-medium text-brandBlack-500">Decline</Text>
-            </Pressable>
-          )}
           <Pressable
             accessibilityRole="button"
             disabled={processing}
@@ -154,7 +147,7 @@ const DeliveryCard = ({
           </Pressable>
         </View>
       )}
-      {delivery.payment !== "Paid" && ["picked_up", "delivered"].includes(delivery.status) && (
+      {onAction && delivery.payment !== "Paid" && ["picked_up", "delivered"].includes(delivery.status) && (
         <Pressable
           accessibilityRole="button"
           disabled={processing}

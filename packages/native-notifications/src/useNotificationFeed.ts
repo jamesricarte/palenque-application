@@ -2,6 +2,13 @@ import { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import {
+  findUnseenRiderOffer,
+  getRiderOfferKey,
+  readSeenRiderOffers,
+  riderOfferCutoff,
+  saveSeenRiderOffers,
+} from "./riderOffers";
 import { notificationStorage } from "./storage";
 import type {
   NotificationAudience,
@@ -9,12 +16,14 @@ import type {
   NotificationRecord,
 } from "./types";
 
-const audiences = ["consumer", "vendor", "rider"] as const;
+const audiences = ["consumer", "vendor"] as const;
 const noUnseen = { consumer: 0, vendor: 0, rider: 0 };
 const seenKey = (userId: string, audience: NotificationAudience) =>
   `notifications.seen.${userId}.${audience}`;
 const countKey = (userId: string | undefined) =>
   ["notifications", userId, "counts"] as const;
+const riderOfferKey = (userId: string | undefined) =>
+  ["notifications", userId, "latest-offer"] as const;
 
 export function useNotificationFeed(
   client: NotificationClient,
@@ -24,6 +33,7 @@ export function useNotificationFeed(
   const queryClient = useQueryClient();
   const currentAccount = useRef(userId);
   const seenWrites = useRef(Promise.resolve());
+  const localRiderOffers = useRef(new Map<string, Set<string>>());
 
   currentAccount.current = userId;
 
@@ -40,8 +50,6 @@ export function useNotificationFeed(
 
       const countsByAudience = await Promise.all(
         audiences.map(async (audience) => {
-          if (audience === "rider") return [audience, 0] as const;
-
           const last = Number(
             await notificationStorage.get(seenKey(userId, audience)),
           );
@@ -57,38 +65,26 @@ export function useNotificationFeed(
         }),
       );
 
-      return Object.fromEntries(countsByAudience) as typeof noUnseen;
+      return { ...noUnseen, ...Object.fromEntries(countsByAudience) };
     },
   });
 
   const offer = useQuery({
-    queryKey: ["notifications", userId, "latest-offer"],
+    queryKey: riderOfferKey(userId),
     enabled: Boolean(userId) && rider,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!userId) return null;
 
-      const last = Number(await notificationStorage.get(seenKey(userId, "rider")));
-      const { data, error } = await client
-        .from("notifications")
-        .select(
-          "id, audience, type, title, body, entity_id, read_at, created_at",
-        )
-        .eq("user_id", userId)
-        .eq("audience", "rider")
-        .gt("id", last)
-        .is("read_at", null)
-        .gte("created_at", new Date(Date.now() - 15 * 60_000).toISOString())
-        .order("id", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const cutoff = riderOfferCutoff();
+      const localKeys = localRiderOffers.current.get(userId) ?? new Set<string>();
+      const seen = await readSeenRiderOffers(userId, localKeys, cutoff);
 
-      if (error) throw error;
-      return data as NotificationRecord | null;
+      return findUnseenRiderOffer(client, userId, seen, cutoff, signal);
     },
   });
 
   const markSeen = useCallback(
-    (audience: NotificationAudience, latestId: number) => {
+    (audience: Exclude<NotificationAudience, "rider">, latestId: number) => {
       if (!userId) return Promise.resolve();
 
       const operation = seenWrites.current.then(async () => {
@@ -100,15 +96,35 @@ export function useNotificationFeed(
         await notificationStorage.set(key, String(latestId));
 
         if (currentAccount.current === userId) {
-          void queryClient.invalidateQueries({
-            queryKey: audience === "rider"
-              ? ["notifications", userId, "latest-offer"]
-              : countKey(userId),
-          });
+          void queryClient.invalidateQueries({ queryKey: countKey(userId) });
         }
       });
 
       seenWrites.current = operation.catch(() => undefined);
+      return operation;
+    },
+    [queryClient, userId],
+  );
+
+  const markOfferSeen = useCallback(
+    (offer: Pick<NotificationRecord, "id" | "created_at">) => {
+      if (!userId) return Promise.resolve();
+
+      const localKeys = localRiderOffers.current.get(userId) ?? new Set<string>();
+
+      localKeys.add(getRiderOfferKey(offer));
+      localRiderOffers.current.set(userId, localKeys);
+
+      const operation = seenWrites.current.then(() =>
+        saveSeenRiderOffers(userId, localKeys),
+      );
+
+      seenWrites.current = operation.catch(() => undefined);
+
+      if (currentAccount.current === userId) {
+        void queryClient.invalidateQueries({ queryKey: riderOfferKey(userId) });
+      }
+
       return operation;
     },
     [queryClient, userId],
@@ -138,6 +154,7 @@ export function useNotificationFeed(
     unseen: counts.data ?? noUnseen,
     offer: offer.data,
     markSeen,
+    markOfferSeen,
     refresh,
   };
 }

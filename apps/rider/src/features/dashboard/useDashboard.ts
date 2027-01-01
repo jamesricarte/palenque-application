@@ -15,7 +15,7 @@ const useDashboard = () => {
   useFocusEffect(
     useCallback(() => {
       void state.refresh();
-    }, []),
+    }, [state.refresh]),
   );
   const offers = state.deliveries.filter(
     (delivery) => delivery.status === "offered",

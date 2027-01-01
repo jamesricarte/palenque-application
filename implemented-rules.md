@@ -98,3 +98,8 @@
 - Use the local Supabase startup command to recreate push worker Vault entries after clean database resets. Keep the worker secret in the ignored Edge Function environment file and out of migrations and seeds.
 
 - Use PostgreSQL enums for notification columns with a fixed set of values. Use text for open-ended values such as custom messages and provider errors.
+
+- Use private database Broadcast for marketplace refresh signals scoped to the affected role and account. Refresh only affected details during live operation, then catch up on reconnect and foreground.
+- Show new Rider requests in an app-wide modal with photos and direct accept, decline, and minimize actions. Minimize the modal after ten seconds and keep eligible requests available on Rider Home.
+- Keep Rider modal dismissal local to the installation and account. Identify each offer by its notification ID and creation time so fresh local databases can reuse IDs.
+- Ask the rider to confirm Accept and Decline from the global request modal using the same confirmation as the delivery screens.

@@ -68,6 +68,9 @@ const pageSize = 20;
 export const consumerOrdersKey = (userId: string | null) =>
   ["consumer-orders", userId] as const;
 
+export const consumerOrderDetailKey = (userId: string | null, orderId: string) =>
+  [...consumerOrdersKey(userId), "detail", orderId] as const;
+
 export const consumerOrdersStaleTime = (tab: OrderTab) =>
   tab === "Completed" || tab === "Cancelled" ? 60_000 : 5_000;
 

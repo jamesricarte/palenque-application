@@ -1,6 +1,6 @@
 import { createContext, useContext, type PropsWithChildren } from "react";
 
-import { DeliveryOfferBanner } from "@/src/features/notifications/DeliveryOfferBanner";
+import { DeliveryOfferModal } from "@/src/features/notifications/DeliveryOfferModal";
 import { useRiderNotifications } from "@/src/features/notifications/useRiderNotifications";
 
 const NotificationContext = createContext<ReturnType<
@@ -14,10 +14,9 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     <NotificationContext.Provider value={notifications}>
       {children}
       {notifications.offer ? (
-        <DeliveryOfferBanner
+        <DeliveryOfferModal
+          key={notifications.offer.key}
           offer={notifications.offer}
-          onOpen={() => void notifications.openOffer()}
-          onDismiss={notifications.dismissOffer}
         />
       ) : null}
     </NotificationContext.Provider>

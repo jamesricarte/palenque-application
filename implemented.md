@@ -278,3 +278,8 @@
 - `pnpm supabase:start` now restores the local mobile push worker Vault entries before restoring Storage, including after a clean stop with `--no-backup`. `pnpm supabase:push:vault` can restore just those entries while local Supabase is running.
 
 - Migrated notification audiences and types, push device applications and platforms, and push delivery statuses to PostgreSQL enums. Existing rows and push RPC signatures are preserved.
+
+- Added private Supabase database Broadcast to consumer and vendor order lists and details, vendor pending-order badges, and Rider deliveries, details, and Home requests. Signals are scoped to the affected account and role, and detail queries refetch for the affected record. The apps also refresh on reconnect and foreground.
+- Replaced the Rider request banner with a signed-in, app-wide modal using the Home delivery card and its images. Riders can accept, decline, open details, or minimize the modal. The ten-second countdown minimizes the offer locally while leaving it available in Home.
+- Rider tracks handled request modals by notification ID and creation time for the lifetime of each offer. A clean local Supabase reset can reuse notification IDs and the existing installation still shows new offers.
+- The global Rider request modal uses the existing delivery confirmation for Accept and Decline. The countdown pauses while confirmation is open and resumes if the rider cancels.

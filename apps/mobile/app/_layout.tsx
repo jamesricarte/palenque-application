@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { SnackbarProvider } from "@/src/providers/SnackbarProvider";
+import { MarketplaceRealtimeProvider } from "@/src/providers/MarketplaceRealtimeProvider";
 import { NotificationProvider } from "@/src/providers/NotificationProvider";
 import { AuthProvider } from "@/src/providers/AuthProvider";
 import { ServerStateProvider } from "@/src/providers/ServerStateProvider";
@@ -38,12 +39,14 @@ const RootLayout = () => {
       <SnackbarProvider>
         <AuthProvider>
           <ServerStateProvider>
-            <NotificationProvider>
-              <SelectedDeliveryAddressProvider>
-                <StatusBar style="dark" />
-                <Stack screenOptions={{ headerShown: false }} />
-              </SelectedDeliveryAddressProvider>
-            </NotificationProvider>
+            <MarketplaceRealtimeProvider>
+              <NotificationProvider>
+                <SelectedDeliveryAddressProvider>
+                  <StatusBar style="dark" />
+                  <Stack screenOptions={{ headerShown: false }} />
+                </SelectedDeliveryAddressProvider>
+              </NotificationProvider>
+            </MarketplaceRealtimeProvider>
           </ServerStateProvider>
         </AuthProvider>
       </SnackbarProvider>

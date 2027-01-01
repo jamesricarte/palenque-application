@@ -59,12 +59,12 @@ const RootLayout = () => {
         <AuthProvider>
           <ServerStateProvider>
             <SnackbarProvider>
-              <NotificationProvider>
-                <DeliveryProvider>
+              <DeliveryProvider>
+                <NotificationProvider>
                   <StatusBar style="dark" />
                   <RiderStack />
-                </DeliveryProvider>
-              </NotificationProvider>
+                </NotificationProvider>
+              </DeliveryProvider>
             </SnackbarProvider>
           </ServerStateProvider>
         </AuthProvider>
