@@ -195,6 +195,7 @@ const VendorOrdersScreen = ({ accessLoading }: VendorAccessScreenProps) => {
           alreadyPaid={orderList.confirmation.alreadyPaid}
           busy={orderList.processingOrderId !== null}
           error={orderList.actionError}
+          animationType="none"
           onClose={orderList.closeConfirmation}
           onConfirm={orderList.confirmOrderAction}
         />

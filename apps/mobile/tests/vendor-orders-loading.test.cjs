@@ -11,9 +11,10 @@ const typescript = require("typescript");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 notifyManager.setScheduler(queueMicrotask);
 
-test("vendor orders wait for the selected filter and retain results during refresh", async () => {
+test("vendor orders load the selected filter and switch after successful status updates", async () => {
   const auth = { isLoading: false, vendorData: { id: "3" } };
   const requests = [];
+  const actions = [];
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const mocks = {
     react: React,
@@ -58,7 +59,13 @@ test("vendor orders wait for the selected filter and retain results during refre
     },
     "@/src/features/app/ordering/pricing": { formatMoney: String },
     "@/src/features/app/orders/orderPresentation": { formatOrderPayment: String },
-    "@/src/features/app/vendor-screens/orders/vendorDeliveryApi": {},
+    "@/src/features/app/vendor-screens/orders/vendorDeliveryApi": {
+      requestVendorDelivery(payload) {
+        const request = Promise.withResolvers();
+        actions.push({ ...request, payload });
+        return request.promise;
+      },
+    },
     "@/src/features/app/checkout/pickupWindows": {},
   };
   const load = (filename) => {
@@ -139,6 +146,33 @@ test("vendor orders wait for the selected filter and retain results during refre
   await resolveOrders(requests[5], []);
   assert.equal(list.loading, false);
   assert.equal(list.orders.length, 0);
+
+  await renderer.act(async () => list.setActiveTab("Ready"));
+  await resolveOrders(requests.at(-1), [{ id: 3, status: "ready" }]);
+
+  await renderer.act(async () => list.openConfirmation("3", "paid"));
+  await renderer.act(async () => { void list.confirmOrderAction(); });
+  assert.equal(actions.at(-1).payload.action, "paid");
+  await renderer.act(async () => actions.at(-1).resolve());
+  assert.equal(list.activeTab, "Ready");
+  await resolveOrders(requests.at(-1), [{ id: 3, status: "ready" }]);
+
+  await renderer.act(async () => list.openConfirmation("3", "completed"));
+  await renderer.act(async () => { void list.confirmOrderAction(); });
+  assert.equal(list.activeTab, "Ready");
+  await renderer.act(async () => actions.at(-1).reject("Update failed"));
+  assert.equal(list.activeTab, "Ready");
+  assert.equal(list.confirmation.action, "completed");
+
+  await renderer.act(async () => { void list.confirmOrderAction(); });
+  assert.equal(actions.at(-1).payload.status, "completed");
+  await renderer.act(async () => actions.at(-1).resolve());
+  assert.equal(list.activeTab, "Completed");
+  assert.equal(list.confirmation, null);
+  assert.equal(requests.at(-1).filter, "completed");
+  await resolveOrders(requests.at(-1), [{ id: 3, status: "completed" }]);
+  assert.equal(list.orders[0].id, "3");
+
   await renderer.act(async () => root.unmount());
   queryClient.clear();
 });

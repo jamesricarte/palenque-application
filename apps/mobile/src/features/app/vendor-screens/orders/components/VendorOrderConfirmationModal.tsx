@@ -20,6 +20,7 @@ type Props = {
   alreadyPaid: boolean;
   busy: boolean;
   error: string;
+  animationType?: "none" | "fade";
   onClose: () => void;
   onConfirm: (pickedUpAt?: Date) => void;
 };
@@ -35,7 +36,7 @@ export default function VendorOrderConfirmationModal(props: Props) {
     <Modal
       visible
       transparent
-      animationType="fade"
+      animationType={props.animationType ?? "fade"}
       onRequestClose={props.busy ? undefined : props.onClose}
     >
       <View className="flex-1 items-center justify-center bg-black/50 px-5">

@@ -43,6 +43,9 @@ const statusByTab: Record<Exclude<OrderTab, "All">, VendorOrderStatus> = {
     Cancelled: "cancelled",
 };
 
+export const getVendorOrderTabForStatus = (status: VendorOrderStatus) =>
+    orderTabs.find((tab) => tab !== "All" && statusByTab[tab] === status);
+
 type VendorDelivery = {
     rider_id: string | null;
     accepted_at: string | null;

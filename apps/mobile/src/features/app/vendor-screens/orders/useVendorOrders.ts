@@ -9,6 +9,7 @@ import { usePullToRefresh } from "@/src/hooks/usePullToRefresh";
 import { requestVendorDelivery } from "@/src/features/app/vendor-screens/orders/vendorDeliveryApi";
 import {
     fetchVendorOrderPage,
+    getVendorOrderTabForStatus,
     orderTabs,
     vendorOrderDetailKey,
     vendorOrderListKey,
@@ -50,8 +51,10 @@ export const useVendorOrders = (
     const [processingOrderId, setProcessingOrderId] = useState<string | null>(
         null,
     );
+    const currentTab = useRef(activeTab);
 
     currentVendorId.current = vendorId;
+    currentTab.current = activeTab;
 
     const ordersQuery = useInfiniteQuery({
         queryKey: selectedOrderId
@@ -87,7 +90,7 @@ export const useVendorOrders = (
     );
 
     const setActiveTab = (tab: OrderTab) => {
-        if (activeTab === tab) return;
+        if (currentTab.current === tab) return;
 
         void queryClient.invalidateQueries({
             queryKey: vendorOrderListKey(vendorId, tab),
@@ -158,6 +161,15 @@ export const useVendorOrders = (
             await Promise.all(
                 affectedLists.map((list) => queryClient.cancelQueries(list)),
             );
+
+            const nextTab = !selectedOrderId && action !== "paid"
+                ? getVendorOrderTabForStatus(action)
+                : undefined;
+
+            if (nextTab && currentVendorId.current === vendorId) {
+                setActiveTab(nextTab);
+            }
+
             await Promise.all(
                 affectedLists.map((list) => queryClient.invalidateQueries(list)),
             );

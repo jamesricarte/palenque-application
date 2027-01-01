@@ -283,3 +283,5 @@
 - Replaced the Rider request banner with a signed-in, app-wide modal using the Home delivery card and its images. Riders can accept, decline, open details, or minimize the modal. The ten-second countdown minimizes the offer locally while leaving it available in Home.
 - Rider tracks handled request modals by notification ID and creation time for the lifetime of each offer. A clean local Supabase reset can reuse notification IDs and the existing installation still shows new offers.
 - The global Rider request modal uses the existing delivery confirmation for Accept and Decline. The countdown pauses while confirmation is open and resumes if the rider cancels.
+
+- Manage Orders selects the matching status filter after a successful status update and slides to it using the shared filter transition. Payment-only actions keep the current filter.
